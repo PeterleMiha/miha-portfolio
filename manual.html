@@ -2,6 +2,7 @@
 <html lang="sl">
 <head>
 <meta charset="UTF-8">
+<script>if (location.protocol === "http:") location.replace("https:" + location.href.slice(5));</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>HuntersFeeder – Navodila za uporabo</title>
 <link rel="canonical" href="https://huntersfeeder.com/manual.html">
@@ -768,27 +769,31 @@ footer{text-align:center;padding:34px 20px 90px;color:var(--ink3);font-size:14px
   </div>
 
   <h3 class="sub" id="vz-posodobitev">D · Posodobitev programa</h3>
-  <div class="step">
+  <div class="step noimg">
     <div>
-      <ol>
-        <li>Datoteko za posodobitev (<b>.hfu</b>) dobiš od razvijalca (<a href="index.html#kontakt">kontakt</a>). Shrani jo na telefon.</li>
-        <li>Poveži se na krmilnik: <span class="ui">Meni → Sistemski podatki → Posodobi program</span> (①) → <span class="ui">Izberi datoteko</span>.</li>
-        <li>Traja približno minuto. <b>Ne zapiraj strani in ostani blizu.</b> Krmilnik se nato sam ponovno zažene (~20 s), WiFi za trenutek izgine – poveži se znova.</li>
-      </ol>
-      <p>Krmilnik datoteko preveri, preden jo namesti. <b>Če karkoli ni v redu, program ostane nespremenjen.</b></p>
+      <div class="path">Meni <i>›</i> Naprava <i>›</i> Posodobitev programa</div>
+      <p><b>Zadnjo različico, prenos datoteke in vse korake najdeš na strani <a href="posodobitev.html">Posodobitev programa</a>.</b></p>
+      <div class="box warn"><b>Baterija krmilnika mora imeti vsaj 50 %.</b> Motor mora mirovati. <b>Med posodobitvijo krmilnika ne izklapljaj</b> – posodobitev in preizkus nove različice trajata nekaj minut. Nastavitve, kalibracija, osebe in zgodovina ostanejo.</div>
+      <p>Posodobiš lahko na tri načine; vsi trije namestijo isto:</p>
+      <ul>
+        <li><b>📶 Prek domačega WiFi</b> (najlažje) – krmilnik doma poveži na svoj WiFi (2,4 GHz). Sam pogleda na huntersfeeder.com in pokaže novo različico; tapni <span class="ui">Posodobi</span>.</li>
+        <li><b>📱 Prek dostopne točke telefona</b> – v gozdu: vpiši ime in geslo dostopne točke, nato jo vklopi. Krmilnik se v 5 minutah poveže in se posodobi sam.</li>
+        <li><b>📁 Iz datoteke</b> – datoteko <b>.hfu</b> najprej, dokler imaš internet, preneseš s strani <a href="posodobitev.html">Posodobitev programa</a>, nato jo pri krmilniku izbereš z <span class="ui">Izberi datoteko</span>.</li>
+      </ul>
+      <p><b>Po posodobitvi</b> krmilnik novo različico do 2,5 minute preizkuša (motor se ne vrti). Če kaj ne deluje, se <b>sam vrne na prejšnjo različico</b> – nič ni izgubljeno.</p>
       <table>
         <tr><th>Sporočilo</th><th>Rešitev</th></tr>
+        <tr><td>Baterija ima … %. Za posodobitev potrebuje vsaj 50 %</td><td>najprej napolni baterijo</td></tr>
+        <tr><td>Motor teče</td><td>počakaj, da se ustavi, in poskusi znova</td></tr>
+        <tr><td>Napačno geslo / Omrežja ni v dosegu</td><td>preveri geslo; omrežje mora biti 2,4 GHz</td></tr>
+        <tr><td>Omrežje nima interneta</td><td>poskusi drugo omrežje ali posodobitev iz datoteke</td></tr>
         <tr><td>To ni datoteka za posodobitev (.hfu)</td><td>izbral si napačno datoteko</td></tr>
-        <tr><td>Motor teče</td><td>počakaj, da se ustavi</td></tr>
-        <tr><td>Baterija je prešibka</td><td>najprej napolni baterijo</td></tr>
-        <tr><td>Datoteka ni uradna ali je poškodovana</td><td>prosi razvijalca za novo kopijo</td></tr>
-        <tr><td>Ta datoteka ni za ta krmilnik</td><td>napačna različica za tvojo napravo</td></tr>
-        <tr><td>Datoteka ni prišla cela</td><td>poskusi znova, bližje krmilniku</td></tr>
+        <tr><td>Datoteka ni uradna ali je poškodovana</td><td>prenesi jo znova s strani Posodobitev programa</td></tr>
+        <tr><td>Datoteka ni prišla cela / povezava se je prekinila</td><td>poskusi znova, bližje krmilniku</td></tr>
         <tr><td>To različico krmilnik že ima</td><td>posodobitev ni potrebna</td></tr>
       </table>
       <div class="box tip">Če se izbira datoteke ne odpre, odpri <kbd>192.168.4.1</kbd> v Safariju ali Chromu (ne v oknu, ki se odpre samo).</div>
     </div>
-    <figure class="shot"><img src="Slike/manual/12-posodobitev.webp" alt="Posodobitev programa" loading="lazy"><figcaption>Posodobitev programa</figcaption></figure>
   </div>
 
   <h3 class="sub" id="vz-sistem">E · Sistemski podatki in ponastavitev</h3>
@@ -863,7 +868,7 @@ footer{text-align:center;padding:34px 20px 90px;color:var(--ink3);font-size:14px
 
 <footer>
   Navodila veljajo za programsko opremo HuntersFeeder V3 (preizkusna izdaja, Slovenija). Posnetki zaslonov so iz <a href="app/">prave aplikacije z demo podatki</a> – številke na njih so zgled.<br>
-  © <span id="year"></span> HuntersFeeder · <a href="index.html">Domov</a> · <a href="galerija/index.html">Galerija</a>
+  © <span id="year"></span> HuntersFeeder · <a href="index.html">Domov</a> · <a href="galerija/index.html">Galerija</a> · <a href="posodobitev.html">Posodobitev programa</a>
 </footer>
 
 <div id="lb" role="dialog" aria-label="Povečana slika"><span class="x" aria-hidden="true">×</span><img alt=""></div>

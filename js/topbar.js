@@ -12,7 +12,7 @@
    data-home    "1" on the main page: logo instead of the back button
    data-fixed   "1": position:fixed (the main page's hero sits under it);
                 otherwise sticky, so sub-page layouts flow below it
-   data-page    gallery | app | manual — marks the current menu item
+   data-page    gallery | app | manual | update — marks the current menu item
    data-select  the page's own language <select>. It stays the source of truth
                 (hidden); picking a flag sets it and fires its "change", so the
                 page's existing language code keeps doing all the work.
@@ -32,11 +32,11 @@
   var LANGS = ['sl', 'en', 'hr', 'it', 'de'];
 
   var L = {
-    sl: { f:'Prednosti', h:'Delovanje', p:'Cena', q:'Vprašanja', c:'Kontakt', g:'Galerija', a:'Aplikacija', m:'Navodila', cta:'Rezerviraj', menu:'Meni', back:'Nazaj na HuntersFeeder', lang:'Jezik' },
-    en: { f:'Features', h:'How it works', p:'Price', q:'FAQ', c:'Contact', g:'Gallery', a:'App', m:'Manual', cta:'Reserve', menu:'Menu', back:'Back to HuntersFeeder', lang:'Language' },
-    hr: { f:'Prednosti', h:'Kako radi', p:'Cijena', q:'Pitanja', c:'Kontakt', g:'Galerija', a:'Aplikacija', m:'Upute', cta:'Rezerviraj', menu:'Izbornik', back:'Natrag na HuntersFeeder', lang:'Jezik' },
-    it: { f:'Vantaggi', h:'Come funziona', p:'Prezzo', q:'Domande', c:'Contatto', g:'Galleria', a:'App', m:'Istruzioni', cta:'Prenota', menu:'Menu', back:'Torna a HuntersFeeder', lang:'Lingua' },
-    de: { f:'Vorteile', h:'Funktionsweise', p:'Preis', q:'Fragen', c:'Kontakt', g:'Galerie', a:'App', m:'Anleitung', cta:'Reservieren', menu:'Menü', back:'Zurück zu HuntersFeeder', lang:'Sprache' }
+    sl: { f:'Prednosti', h:'Delovanje', p:'Cena', q:'Vprašanja', c:'Kontakt', g:'Galerija', a:'Aplikacija', m:'Navodila', u:'Posodobitev programa', cta:'Rezerviraj', menu:'Meni', back:'Nazaj na HuntersFeeder', lang:'Jezik' },
+    en: { f:'Features', h:'How it works', p:'Price', q:'FAQ', c:'Contact', g:'Gallery', a:'App', m:'Manual', u:'Software update', cta:'Reserve', menu:'Menu', back:'Back to HuntersFeeder', lang:'Language' },
+    hr: { f:'Prednosti', h:'Kako radi', p:'Cijena', q:'Pitanja', c:'Kontakt', g:'Galerija', a:'Aplikacija', m:'Upute', u:'Ažuriranje programa', cta:'Rezerviraj', menu:'Izbornik', back:'Natrag na HuntersFeeder', lang:'Jezik' },
+    it: { f:'Vantaggi', h:'Come funziona', p:'Prezzo', q:'Domande', c:'Contatto', g:'Galleria', a:'App', m:'Istruzioni', u:'Aggiornamento software', cta:'Prenota', menu:'Menu', back:'Torna a HuntersFeeder', lang:'Lingua' },
+    de: { f:'Vorteile', h:'Funktionsweise', p:'Preis', q:'Fragen', c:'Kontakt', g:'Galerie', a:'App', m:'Anleitung', u:'Software-Update', cta:'Reservieren', menu:'Menü', back:'Zurück zu HuntersFeeder', lang:'Sprache' }
   };
 
   /* Inline SVG flags, not emoji: Windows has no flag emoji and shows "SI". */
@@ -61,6 +61,7 @@
     g: '<rect x="3" y="4" width="18" height="16" rx="2.4"/><circle cx="8.6" cy="9.4" r="1.7"/><path d="M3.6 17.6l5.2-5.2 3.4 3.4 2.6-2.6 5.6 5.6"/>',
     a: '<rect x="6" y="2.5" width="12" height="19" rx="2.6"/><path d="M10.4 5.4h3.2M10.9 18.5h2.2"/>',
     m: '<path d="M4 4.5A1.5 1.5 0 0 1 5.5 3H20v16H5.5A1.5 1.5 0 0 0 4 20.5z"/><path d="M4 20.5A1.5 1.5 0 0 0 5.5 22H20v-3M8 7h8M8 11h6"/>',
+    u: '<path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 17v2.5A1.5 1.5 0 0 0 5.5 21h13a1.5 1.5 0 0 0 1.5-1.5V17"/>',
     x: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>'
   };
   var home_ = home ? '' : base + 'index.html';
@@ -68,7 +69,7 @@
     ['f', home_ + '#prednosti'], ['h', home_ + '#delovanje'], ['p', home_ + '#cena'],
     ['q', home_ + '#faq'], ['c', home_ + '#kontakt'], null,
     ['g', base + 'galerija/index.html', 'gallery'], ['a', base + 'app/index.html', 'app'],
-    ['m', base + 'manual.html', 'manual']
+    ['m', base + 'manual.html', 'manual'], ['u', base + 'posodobitev.html', 'update']
   ];
 
   /* ---------- markup ---------- */

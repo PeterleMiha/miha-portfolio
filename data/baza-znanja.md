@@ -574,21 +574,22 @@ Zadnja različica, prenos datoteke in vsi koraki: **https://huntersfeeder.com/po
 motor mora mirovati; **med posodobitvijo krmilnika ne izklapljaj** (posodobitev in preizkus
 trajata nekaj minut). Nastavitve, kalibracija, osebe in zgodovina ostanejo.
 
-V aplikaciji krmilnika: **Meni → Naprava → Posodobitev programa**. Trije načini, vsi namestijo isto:
+Stran https://huntersfeeder.com/posodobitev.html lovca vodi korak za korakom (najprej vpraša, kateri način).
+V aplikaciji krmilnika: **Meni → Posodobitev programa** (pri starejših različicah: Meni → Sistemski
+podatki → Vzdrževanje → Posodobi program). Dva načina, oba namestita isto:
 
 1. **📶 Prek domačega WiFi (najlažje):** krmilnik prinesi domov blizu usmerjevalnika, izberi
    Prek domačega WiFi → Poišči omrežja → svoj WiFi → geslo (samo 2,4 GHz). Krmilnik sam pogleda
-   na huntersfeeder.com in pokaže novo različico → Posodobi → potrdi.
-2. **📱 Prek dostopne točke telefona (v gozdu):** na telefonu pripravi osebno dostopno točko
-   (iPhone: »Maksimiziraj združljivost«; Android: pas 2,4 GHz), a je še ne vklopi. V aplikaciji
-   vpiši njeno ime in geslo, potrdi, nato jo vklopi. Krmilnik se v 5 minutah poveže, posodobi
-   sam in ponovno zažene.
-3. **📁 Iz datoteke:** dokler imaš internet, na telefon prenesi datoteko .hfu (gumb »Prenesi
+   na huntersfeeder.com in pokaže novo različico → Posodobi → potrdi. Če gumba »Prek domačega
+   WiFi« ni, ima krmilnik starejši program, ki zna samo posodobitev iz datoteke.
+   Posodobitve prek dostopne točke telefona NI (telefon ne more biti hkrati povezan na krmilnik
+   in deliti interneta).
+2. **📁 Iz datoteke:** dokler imaš internet, na telefon prenesi datoteko .hfu (gumb »Prenesi
    posodobitev« na https://huntersfeeder.com/posodobitev.html). Pri krmilniku: Iz datoteke →
    Izberi datoteko → Posodobi → potrdi. Ne zapiraj strani in ostani blizu.
 
-**Po posodobitvi** krmilnik novo različico do 2,5 minute preizkuša (motor se ne vrti; aplikacija
-piše »Preverjam novo različico … Ne izklopi krmilnika!«). Če kaj ne deluje, se **sam vrne na
+**Po posodobitvi** se krmilnik ponovno zažene in novo različico preizkusi (motor se ne vrti;
+krmilnika ne izklapljaj). Njegov WiFi za trenutek izgine. Če kaj ne deluje, se **sam vrne na
 prejšnjo različico** – nič ni izgubljeno.
 
 **Krmilnik datoteko preveri, preden jo namesti.** Če karkoli ni v redu, **ostane star program**:
@@ -598,7 +599,7 @@ prejšnjo različico** – nič ni izgubljeno.
 | Baterija ima … %. Za posodobitev potrebuje vsaj 50 % | najprej napolni baterijo |
 | Motor teče | počakaj, da se ustavi, in poskusi znova |
 | Napačno geslo / Omrežja ni v dosegu | preveri geslo; omrežje mora biti 2,4 GHz |
-| Omrežje nima interneta | poskusi drugo omrežje ali način iz datoteke |
+| Omrežje nima interneta | poskusi drugo omrežje ali posodobi iz datoteke |
 | To ni datoteka za posodobitev (.hfu) | izbral si napačno datoteko |
 | Datoteka ni uradna ali je poškodovana | prenesi jo znova s strani za posodobitev |
 | Ta datoteka ni za ta krmilnik | napačna datoteka za tvojo napravo |

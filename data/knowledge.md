@@ -290,14 +290,15 @@ The menu (burger, top right) has these items. Names in Slovenian, then English:
   firmware update) manual.html#vzdrzevanje; Težave in rešitve manual.html#tezave.
   Also linked in the footer.
 - "Posodobitev programa" / Software update: https://huntersfeeder.com/posodobitev.html
-  (menu and footer). Shows the latest feeder software version with a "Prenesi posodobitev"
-  download button, and the three ways to update. How to update the feeder: battery at least
+  (menu and footer). A step-by-step guide: shows the latest version (currently read from
+  fw/latest.json), asks how to update, and has the "Prenesi posodobitev" download button. How to update the feeder: battery at least
   50 %, motor still, do not switch the feeder off during the update; settings stay. In the
-  feeder app: Meni -> Naprava -> Posodobitev programa (English app: Menu -> Device -> Firmware
-  update), then (1) over home WiFi (2.4 GHz; the feeder checks huntersfeeder.com itself),
-  (2) over the phone's personal hotspot in the forest, or (3) from a .hfu file downloaded
-  beforehand on that page. Afterwards the feeder tests the new version for up to 2.5 minutes
-  (motor does not turn); if anything fails it returns to the previous version by itself.
+  feeder app: Meni -> Posodobitev programa (English app: Menu -> Firmware update; older
+  versions: Meni -> Sistemski podatki -> Vzdrževanje -> Posodobi program), then either
+  (1) over home WiFi (2.4 GHz; the feeder checks huntersfeeder.com itself; only on software
+  that shows that button) or (2) from a .hfu file downloaded beforehand on that page.
+  There is NO update over the phone's hotspot. Afterwards the feeder restarts and tests the
+  new version (motor does not turn); if anything fails it returns to the previous version.
   Always give the link https://huntersfeeder.com/posodobitev.html when someone asks how to update.
 
 The contact form (menu -> Kontakt, or the "Rezerviraj" button) has: Ime in priimek

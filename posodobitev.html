@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>HuntersFeeder – Posodobitev programa krmilnika</title>
 <link rel="canonical" href="https://huntersfeeder.com/posodobitev.html">
-<meta name="description" content="Prenesi zadnjo različico programa za krmilnik HuntersFeeder in ga posodobi: doma prek WiFi, v gozdu prek dostopne točke telefona ali iz datoteke.">
+<meta name="description" content="Prenesi zadnjo različico programa za krmilnik HuntersFeeder in ga posodobi korak za korakom: doma prek WiFi ali iz datoteke.">
 <meta property="og:site_name" content="HuntersFeeder">
 <meta property="og:title" content="HuntersFeeder – Posodobitev programa krmilnika">
 <meta name="theme-color" content="#0C110D">
@@ -20,136 +20,108 @@
 <link rel="stylesheet" href="css/chat.css">
 <style>
 /* ============================================================================
-   Posodobitev programa (firmware download + how to install it).
+   Posodobitev programa - a guided walk, one step per screen.
+
+   start -> prep -> how -> (WiFi: w1..w4 | file: f1..f4) -> wait -> ok | err
 
    The page reads fw/latest.json and fw/releases.json itself, so a new release
-   needs NO edit here: the release folder only replaces the files in /fw/.
-   Never edit anything in /fw/ by hand - the feeders read fw/latest.json over
-   plain http and refuse a file that differs by one byte from what
-   tools/hf_release.py (HuntersFeeder-V3) wrote.
-
-   Readers are hunters, many of whom read with effort: large type, short
-   lines, one idea per line, no technical words.
+   needs NO edit here. Never edit anything in /fw/ by hand: the feeders read
+   fw/latest.json over plain http and refuse a file that differs by one byte
+   from what tools/hf_release.py (HuntersFeeder-V3) wrote.
    ========================================================================= */
 :root{
-  --bg:#0C110D; --bg2:#10160F; --panel:#151D17; --panel2:#1A231C; --line:rgba(255,255,255,.09);
+  --bg:#0C110D; --bg2:#10160F; --panel:#151D17; --panel2:#1B251C; --line:rgba(255,255,255,.09);
   --ink:#EFEDE4; --ink2:#CDD3C6; --ink3:#A3AC9F; --gold:#E9C37B; --gold2:#F5D89E;
-  --ok:#7FC48A; --warn:#E9A25B; --bad:#E37468; --tb:76px;
+  --ok:#7FC48A; --warn:#E9A25B; --tb:76px;
 }
 @media (max-width:640px){ :root{ --tb:66px } }
 *{box-sizing:border-box}
-html{scroll-behavior:smooth}
-@media (prefers-reduced-motion:reduce){ html{scroll-behavior:auto} }
-body{margin:0;background:var(--bg);color:var(--ink);font:19px/1.6 'Instrument Sans',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;-webkit-font-smoothing:antialiased}
-@media (max-width:520px){ body{font-size:18px} }
+body{margin:0;background:var(--bg);color:var(--ink);font:20px/1.55 'Instrument Sans',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+@media (max-width:520px){ body{font-size:19px} }
 a{color:var(--gold)} a:hover{color:var(--gold2)}
-:focus-visible{outline:3px solid var(--gold2);outline-offset:3px;border-radius:6px}
-h1,h2,h3{font-family:'Bricolage Grotesque','Instrument Sans',system-ui,sans-serif;letter-spacing:-.015em;line-height:1.15;margin:0}
-.wrap{max-width:860px;margin:0 auto;padding:0 22px}
-.ui{font-weight:700;color:var(--ink)}
+:focus-visible{outline:3px solid var(--gold2);outline-offset:3px;border-radius:8px}
+h1,h2{font-family:'Bricolage Grotesque','Instrument Sans',system-ui,sans-serif;letter-spacing:-.015em;line-height:1.15;margin:0}
+b{color:var(--ink)}
 #langSelect{display:none}
 
-/* ---- head ---------------------------------------------------------------- */
-.hero{padding:44px 0 8px}
-.hero h1{font-size:clamp(34px,6vw,52px);font-weight:800}
-.hero p{color:var(--ink2);margin:14px 0 0;max-width:640px}
-.langnote{display:none;margin:16px 0 0;padding:12px 16px;border-radius:12px;background:rgba(233,195,123,.1);border:1px solid rgba(233,195,123,.35);color:var(--gold2);font-size:16px}
+.guide{max-width:640px;margin:0 auto;padding:22px 20px 40px;min-height:calc(100vh - var(--tb) - 120px);display:flex;flex-direction:column}
 
-/* ---- the release card: the one loud thing on the page --------------------- */
-.rel{margin:28px 0 0;border-radius:22px;padding:28px;background:linear-gradient(180deg,#1C2619,#151D17);border:1px solid rgba(233,195,123,.5);scroll-margin-top:calc(var(--tb) + 16px)}
-@media (max-width:520px){ .rel{padding:22px 18px} }
-.rel .lbl{font-size:16px;color:var(--gold);font-weight:700}
-.rel .ver{font-family:'Bricolage Grotesque',sans-serif;font-size:clamp(40px,8vw,58px);font-weight:800;line-height:1.05;margin:6px 0 8px;letter-spacing:-.02em}
-.rel .meta{color:var(--ink2);font-size:17px}
-.rel h2{font-size:20px;margin:22px 0 6px}
-.rel .notes{color:var(--ink2);white-space:pre-line;margin:0}
-.dl{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;max-width:520px;margin:26px 0 0;
-  background:var(--gold);color:#171204;text-decoration:none;font-weight:700;font-size:21px;line-height:1.25;text-align:center;
-  border-radius:16px;padding:20px 22px;min-height:68px;transition:background .15s}
-.dl:hover{background:var(--gold2);color:#171204}
-.dl svg{flex:0 0 auto;width:28px;height:28px}
-.rel .after{font-size:16px;color:var(--ink3);margin:10px 0 0}
-.rel .state{font-size:20px;color:var(--ink2);margin:0}
-.rel.empty{background:var(--panel);border-color:var(--line)}
+/* progress: a thin bar, no numbers - a hunter should not count screens */
+.prog{height:6px;border-radius:6px;background:rgba(255,255,255,.08);overflow:hidden;margin:4px 0 26px}
+.prog i{display:block;height:100%;width:0;background:var(--gold);border-radius:6px;transition:width .45s ease}
 
-/* ---- conditions ------------------------------------------------------------ */
-.must{margin:22px 0 0;border-radius:18px;padding:22px 24px;background:rgba(233,162,91,.09);border:2px solid rgba(233,162,91,.55)}
-.must h2{font-size:22px;margin-bottom:10px;color:#F6DDBE}
-.must ul{margin:0;padding:0;list-style:none}
-.must li{position:relative;padding-left:34px;margin:10px 0;color:#F2E0C8}
-.must li::before{content:"";position:absolute;left:4px;top:.5em;width:14px;height:14px;border-radius:50%;background:var(--warn)}
-.must li.keep::before{background:var(--ok)}
-.must b{color:#FFF3E0}
+.slide{display:none;flex:1}
+.slide.on{display:block;animation:in .38s ease both}
+.slide.on.back{animation-name:inb}
+@keyframes in{from{opacity:0;transform:translateX(26px)}to{opacity:1;transform:none}}
+@keyframes inb{from{opacity:0;transform:translateX(-26px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){ .slide.on{animation:none} .prog i{transition:none} }
 
-/* ---- method chooser -------------------------------------------------------- */
-.sec{padding:46px 0 0}
-.sec > h2{font-size:clamp(26px,4.4vw,34px);font-weight:800;margin-bottom:8px}
-.sec > p{color:var(--ink2);margin:0 0 6px}
-.ways{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:18px 0 0}
-@media (max-width:720px){ .ways{grid-template-columns:minmax(0,1fr)} }
-.way{display:flex;gap:14px;align-items:center;text-decoration:none;color:var(--ink);background:var(--panel);border:1px solid rgba(233,195,123,.22);border-radius:16px;padding:16px 18px;transition:border-color .15s,background .15s}
-.way:hover{border-color:var(--gold);background:var(--panel2);color:var(--ink)}
-.way .em{flex:0 0 auto;font-size:30px;line-height:1}
-.way b{display:block;font-size:18.5px;line-height:1.25}
-.way span{display:block;font-size:15.5px;color:var(--ink3);margin-top:2px}
-
-/* ---- one method ------------------------------------------------------------ */
-.m{margin-top:22px;background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:26px;scroll-margin-top:calc(var(--tb) + 16px)}
-@media (max-width:520px){ .m{padding:20px 16px} }
-.m h3{display:flex;gap:14px;align-items:center;font-size:clamp(22px,3.6vw,27px);margin-bottom:6px}
-.m h3 .em{font-size:32px;line-height:1}
-.m .sub{color:var(--ink3);margin:0 0 6px 46px;font-size:17px}
-@media (max-width:520px){ .m .sub{margin-left:0} }
-ol.steps{list-style:none;counter-reset:s;margin:16px 0 0;padding:0}
-ol.steps > li{counter-increment:s;position:relative;padding:0 0 0 54px;margin:0 0 18px;color:var(--ink2);min-height:38px}
-ol.steps > li::before{content:counter(s);position:absolute;left:0;top:-2px;width:38px;height:38px;border-radius:50%;background:var(--gold);color:#171204;font:800 19px/38px 'Bricolage Grotesque',sans-serif;text-align:center}
-ol.steps > li:last-child{margin-bottom:0}
-ol.steps b{color:var(--ink)}
-.path{display:inline-block;font-weight:700;color:var(--ink);background:#0E1510;border:1px solid rgba(233,195,123,.3);border-radius:10px;padding:2px 10px;margin:2px 0;white-space:normal}
+.em{font-size:54px;line-height:1;margin:0 0 14px}
+.slide h1{font-size:clamp(30px,6.4vw,42px);font-weight:800;margin-bottom:14px}
+.slide h2{font-size:clamp(28px,6vw,38px);font-weight:800;margin-bottom:14px;outline:none}
+.slide p{margin:0 0 14px;color:var(--ink2)}
+.path{display:inline-block;font-weight:700;color:var(--ink);background:#0E1510;border:1px solid rgba(233,195,123,.35);border-radius:10px;padding:2px 10px;margin:2px 0}
 .path i{font-style:normal;color:var(--gold);padding:0 3px}
-.box{border-radius:14px;padding:14px 18px;margin:16px 0 0;font-size:17px;line-height:1.55}
-.tip{background:rgba(127,196,138,.09);border:1px solid rgba(127,196,138,.35);color:#D3EAD6}
-.tip b{color:#EAF7EC}
-.info{background:rgba(233,195,123,.08);border:1px solid rgba(233,195,123,.3);color:var(--ink2)}
+.small{font-size:16.5px;color:var(--ink3)}
 
-/* ---- after the update ------------------------------------------------------ */
-.res{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin:16px 0 0}
-@media (max-width:640px){ .res{grid-template-columns:minmax(0,1fr)} }
-.res div{border-radius:16px;padding:16px 18px}
-.res .good{background:rgba(127,196,138,.10);border:1px solid rgba(127,196,138,.4);color:#D3EAD6}
-.res .back{background:rgba(233,195,123,.08);border:1px solid rgba(233,195,123,.35);color:var(--ink2)}
-.res b{color:var(--ink)}
+/* version card on the first screen */
+.ver{border-radius:20px;padding:22px;background:linear-gradient(180deg,#1C2619,#151D17);border:1px solid rgba(233,195,123,.45);margin:20px 0 6px}
+.ver .v{font-family:'Bricolage Grotesque',sans-serif;font-size:clamp(34px,8vw,46px);font-weight:800;line-height:1.05}
+.ver .m{color:var(--ink2);font-size:17px;margin-top:6px}
+.ver .n{color:var(--ink2);font-size:17px;margin-top:12px;white-space:pre-line}
+.ver.empty{background:var(--panel);border-color:var(--line)}
 
-table{width:100%;border-collapse:collapse;font-size:17px}
-th,td{text-align:left;padding:12px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+/* checklist */
+.check{list-style:none;margin:10px 0 0;padding:0}
+.check li{display:flex;gap:14px;align-items:flex-start;padding:14px 16px;margin:0 0 10px;background:var(--panel);border:1px solid var(--line);border-radius:16px;color:var(--ink2)}
+.check li::before{content:"";flex:0 0 auto;width:26px;height:26px;margin-top:2px;border-radius:50%;border:2px solid var(--gold);background:radial-gradient(circle,var(--gold) 0 42%,transparent 46%)}
+.check li.keep::before{border-color:var(--ok);background:radial-gradient(circle,var(--ok) 0 42%,transparent 46%)}
+
+/* the two choices */
+.choice{display:grid;gap:14px;margin:18px 0 0}
+.opt{display:flex;gap:16px;align-items:center;width:100%;text-align:left;font:inherit;color:var(--ink);cursor:pointer;
+  background:var(--panel);border:2px solid rgba(233,195,123,.3);border-radius:20px;padding:20px;transition:border-color .15s,background .15s}
+.opt:hover{border-color:var(--gold);background:var(--panel2)}
+.opt .e{flex:0 0 auto;font-size:40px;line-height:1}
+.opt b{display:block;font-size:22px;line-height:1.25}
+.opt span span{display:block;font-size:17px;color:var(--ink3);margin-top:3px}
+
+/* buttons */
+.nav{display:flex;gap:12px;align-items:center;margin-top:28px;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;font:inherit;font-weight:700;font-size:21px;cursor:pointer;text-decoration:none;
+  border-radius:16px;padding:16px 26px;min-height:62px;border:0;background:var(--gold);color:#171204;flex:1 1 auto}
+.btn:hover{background:var(--gold2);color:#171204}
+.btn.ghost{flex:0 0 auto;background:transparent;color:var(--ink2);border:1px solid var(--line);font-weight:600;font-size:18px;padding:14px 18px;min-height:62px}
+.btn.ghost:hover{color:var(--ink);border-color:rgba(233,195,123,.45);background:transparent}
+.btn.alt{background:transparent;color:var(--gold);border:2px solid rgba(233,195,123,.55)}
+.btn.alt:hover{background:rgba(233,195,123,.08);color:var(--gold2)}
+.btn svg{width:26px;height:26px;flex:0 0 auto}
+.dl{width:100%;margin:8px 0 6px;font-size:22px;min-height:72px}
+
+.box{border-radius:14px;padding:14px 16px;margin:16px 0 0;font-size:17.5px;line-height:1.5}
+.warn{background:rgba(233,162,91,.10);border:1px solid rgba(233,162,91,.5);color:#F2D9BC}
+.warn b{color:inherit}
+details.more{margin-top:16px;font-size:17px;color:var(--ink3)}
+details.more summary{cursor:pointer;color:var(--gold);font-weight:600}
+details.more p{margin:8px 0 0;color:var(--ink2);font-size:17px}
+
+table{width:100%;border-collapse:collapse;font-size:17px;margin-top:8px}
+td{padding:11px 4px;border-bottom:1px solid var(--line);vertical-align:top;color:var(--ink2)}
+td:first-child{color:var(--ink);font-weight:600;padding-right:14px;width:52%}
 tr:last-child td{border-bottom:0}
-th{color:var(--gold);font-weight:700;font-size:16px}
-td{color:var(--ink2)} td:first-child{color:var(--ink);font-weight:600}
-.tblwrap{overflow-x:auto;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:4px 12px;margin-top:16px}
-@media (max-width:560px){
-  table,tbody,tr,td{display:block;width:100%}
-  tr:first-child{display:none}
-  tr{padding:10px 2px;border-bottom:1px solid var(--line)} tr:last-child{border-bottom:0}
-  td{border:0;padding:2px 0}
-}
+@media (max-width:520px){ table,tbody,tr,td{display:block;width:100%!important} tr{padding:8px 0;border-bottom:1px solid var(--line)} td{border:0;padding:1px 0} }
 
-/* ---- older releases + the fine print -------------------------------------- */
-details.old{margin-top:16px;background:var(--panel);border:1px solid var(--line);border-radius:16px}
-details.old summary{cursor:pointer;list-style:none;padding:16px 18px;font-weight:700;display:flex;justify-content:space-between;gap:12px}
-details.old summary::-webkit-details-marker{display:none}
-details.old summary::after{content:"+";color:var(--gold);font-size:24px;line-height:1}
-details.old[open] summary::after{content:"–"}
-.olist{list-style:none;margin:0;padding:0 18px 12px}
-.olist li{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:baseline;padding:10px 0;border-top:1px solid var(--line);color:var(--ink2)}
-.olist li b{color:var(--ink);min-width:70px}
-.olist .gone{color:var(--ink3);font-size:16px}
-.olist p{margin:0;flex-basis:100%;font-size:16px;color:var(--ink3);white-space:pre-line}
-.fine{margin:40px 0 0;padding:22px 0 0;border-top:1px solid var(--line);font-size:15.5px;color:var(--ink3)}
-.fine p{margin:0 0 8px}
-.fine code{display:block;margin:4px 0 10px;font:13.5px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--ink2);word-break:break-all;background:#0E1510;border:1px solid var(--line);border-radius:10px;padding:8px 12px}
-.help{margin:30px 0 0;color:var(--ink2)}
-
-footer{text-align:center;padding:34px 20px 90px;margin-top:50px;color:var(--ink3);font-size:15px;border-top:1px solid var(--line);background:var(--bg2)}
+/* small print under the guide */
+.fine{max-width:640px;margin:0 auto;padding:0 20px 10px;font-size:15.5px;color:var(--ink3)}
+.fine details{border-top:1px solid var(--line);padding:14px 0}
+.fine summary{cursor:pointer;color:var(--ink2);font-weight:600}
+.fine p{margin:8px 0 0}
+.fine code{display:block;margin:8px 0 2px;font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--ink2);word-break:break-all}
+.olist{list-style:none;margin:8px 0 0;padding:0}
+.olist li{display:flex;flex-wrap:wrap;gap:4px 16px;padding:8px 0;border-top:1px solid var(--line)}
+.olist b{min-width:60px}
+footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3);font-size:15px;border-top:1px solid var(--line);background:var(--bg2)}
 </style>
 </head>
 <body>
@@ -159,111 +131,138 @@ footer{text-align:center;padding:34px 20px 90px;margin-top:50px;color:var(--ink3
   <option value="it">Italiano</option><option value="de">Deutsch</option>
 </select>
 
-<main class="wrap">
+<main class="guide" id="guide">
+  <div class="prog" aria-hidden="true"><i id="bar"></i></div>
 
-<header class="hero">
-  <h1 data-i18n="title">Posodobitev programa krmilnika</h1>
-  <p data-i18n="lead">Posodobiš lahko na tri načine. Vsi trije namestijo isto: krmilnik datoteko sam preveri, preden jo namesti.</p>
-  <div class="langnote" id="langnote"></div>
-</header>
+  <section class="slide" data-s="start" data-p="0">
+    <h1 data-i18n="t_title">Posodobitev programa krmilnika</h1>
+    <p data-i18n="t_lead">Vodim te korak za korakom. Traja približno 10 minut.</p>
+    <div class="ver empty" id="ver"></div>
+    <div class="nav"><button class="btn" data-go="prep" data-i18n="b_start">Začni</button></div>
+  </section>
 
-<!-- Filled from fw/latest.json; the markup below is what shows while loading. -->
-<section class="rel empty" id="rel" aria-live="polite">
-  <p class="state" id="relState">Preverjam zadnjo različico …</p>
-</section>
+  <section class="slide" data-s="prep" data-p="1">
+    <div class="em" aria-hidden="true">🔋</div>
+    <h2 tabindex="-1" data-i18n="p_h">Preden začneš</h2>
+    <ul class="check">
+      <li data-i18n="p_1"><span><b>Baterija krmilnika ima vsaj 50 %.</b> Če ima manj, jo najprej napolni.</span></li>
+      <li data-i18n="p_2"><span>Motor miruje.</span></li>
+      <li data-i18n="p_3"><span><b>Med posodobitvijo krmilnika ne izklapljaj.</b></span></li>
+      <li class="keep" data-i18n="p_4"><span>Nastavitve, kalibracija, osebe in zgodovina ostanejo.</span></li>
+    </ul>
+    <div class="nav"><button class="btn ghost" data-back data-i18n="b_back">Nazaj</button><button class="btn" data-go="how" data-i18n="b_ok">Vse drži, naprej</button></div>
+  </section>
 
-<section class="must" aria-labelledby="mustH">
-  <h2 id="mustH" data-i18n="must_h">Preden začneš</h2>
-  <ul>
-    <li data-i18n="must1"><b>Baterija krmilnika mora imeti vsaj 50 %</b> (aplikacija krmilnika to pokaže na strani za posodobitev). Če ima manj, jo najprej napolni.</li>
-    <li data-i18n="must2">Motor mora mirovati.</li>
-    <li data-i18n="must3"><b>Med posodobitvijo krmilnika ne izklapljaj.</b> Posodobitev in preizkus nove različice trajata nekaj minut.</li>
-    <li class="keep" data-i18n="must4">Nastavitve, kalibracija, osebe in zgodovina ostanejo.</li>
-  </ul>
-</section>
+  <section class="slide" data-s="how" data-p="2">
+    <h2 tabindex="-1" data-i18n="h_h">Kako želiš posodobiti?</h2>
+    <div class="choice">
+      <button class="opt" data-go="w1"><span class="e" aria-hidden="true">📶</span><span><b data-i18n="h_w">Doma, prek domačega WiFi</b><span data-i18n="h_ws">Najlažje. Krmilnik prinesi domov.</span></span></button>
+      <button class="opt" data-go="f1"><span class="e" aria-hidden="true">📁</span><span><b data-i18n="h_f">Iz datoteke</b><span data-i18n="h_fs">Datoteko preneseš na telefon, nato greš do krmilnika.</span></span></button>
+    </div>
+    <div class="nav"><button class="btn ghost" data-back data-i18n="b_back">Nazaj</button></div>
+  </section>
 
-<section class="sec" aria-labelledby="waysH">
-  <h2 id="waysH" data-i18n="ways_h">Izberi način</h2>
-  <p data-i18n="ways_p">Vse najdeš v aplikaciji krmilnika: <span class="path">Meni <i>›</i> Naprava <i>›</i> Posodobitev programa</span></p>
-  <nav class="ways">
-    <a class="way" href="#wifi"><span class="em" aria-hidden="true">📶</span><span><b data-i18n="w1">Doma, prek domačega WiFi</b><span data-i18n="w1s">Najlažje</span></span></a>
-    <a class="way" href="#dostopna-tocka"><span class="em" aria-hidden="true">📱</span><span><b data-i18n="w2">V gozdu, prek dostopne točke telefona</b><span data-i18n="w2s">Krmilnik ostane na mestu</span></span></a>
-    <a class="way" href="#datoteka"><span class="em" aria-hidden="true">📁</span><span><b data-i18n="w3">Iz datoteke</b><span data-i18n="w3s">Datoteko preneseš vnaprej</span></span></a>
-  </nav>
+  <section class="slide" data-s="w1" data-p="3">
+    <div class="em" aria-hidden="true">🏠</div>
+    <h2 tabindex="-1" data-i18n="w1_h">Krmilnik prinesi domov</h2>
+    <p data-i18n="w1_p">Postavi ga blizu usmerjevalnika (routerja), da ima dober WiFi signal.</p>
+    <div class="nav"><button class="btn ghost" data-back data-i18n="b_back">Nazaj</button><button class="btn" data-go="w2" data-i18n="b_next">Naprej</button></div>
+  </section>
+  <section class="slide" data-s="w2" data-p="4">
+    <div class="em" aria-hidden="true">📱</div>
+    <h2 tabindex="-1" data-i18n="w2_h">Odpri aplikacijo krmilnika</h2>
+    <p data-i18n="w2_p">S telefonom se poveži na WiFi krmilnika in odpri %PATH%.</p>
+    <div class="box warn" data-i18n="w2_old">Ni gumba <b>📶 Prek domačega WiFi</b>? Krmilnik ima starejši program, ki zna samo posodobitev iz datoteke.</div>
+    <div class="nav"><button class="btn ghost" data-back data-i18n="b_back">Nazaj</button><button class="btn alt" data-go="f1" data-i18n="b_tofile">Posodobi iz datoteke</button><button class="btn" data-go="w3" data-i18n="b_next">Naprej</button></div>
+  </section>
+  <section class="slide" data-s="w3" data-p="5">
+    <div class="em" aria-hidden="true">📶</div>
+    <h2 tabindex="-1" data-i18n="w3_h">Izberi svoj WiFi</h2>
+    <p data-i18n="w3_p">Tapni <b>📶 Prek domačega WiFi</b> → <b>Poišči omrežja</b> → izberi svoj WiFi → vpiši geslo.</p>
+    <p class="small" data-i18n="w3_s">Krmilnik vidi samo omrežja 2,4 GHz. Če želiš, obkljukaj »Zapomni si«.</p>
+    <div class="nav"><button class="btn ghost" data-back data-i18n="b_back">Nazaj</button><button class="btn" data-go="w4" data-i18n="b_next">Naprej</button></div>
+  </section>
+  <section class="slide" data-s="w4" data-p="6">
+    <div class="em" aria-hidden="true">⬇️</div>
+    <h2 tabindex="-1" data-i18n="w4_h">Tapni Posodobi</h2>
+    <p data-i18n="w4_p">Krmilnik sam pogleda na huntersfeeder.com in pokaže novo različico <b class="d-ver"></b>. Tapni <b>Posodobi</b> in potrdi.</p>
+    <div class="nav"><button class="btn ghost" data-back data-i18n="b_back">Nazaj</button><button class="btn" data-go="wait" data-i18n="b_tapped">Tapnil sem Posodobi</button></div>
+  </section>
 
-  <article class="m" id="wifi">
-    <h3><span class="em" aria-hidden="true">📶</span><span data-i18n="m1h">Način 1 – doma, prek domačega WiFi (najlažje)</span></h3>
-    <ol class="steps">
-      <li data-i18n="m1s1">Krmilnik prinesi domov, blizu usmerjevalnika.</li>
-      <li data-i18n="m1s2">S telefonom se poveži na WiFi krmilnika in odpri aplikacijo krmilnika → <span class="path">Meni <i>›</i> Naprava <i>›</i> Posodobitev programa</span>.</li>
-      <li data-i18n="m1s3">Izberi <b>📶 Prek domačega WiFi</b> → <b>Poišči omrežja</b> → izberi svoj WiFi → vpiši geslo. Če želiš, obkljukaj <b>Zapomni si</b>. Krmilnik vidi samo omrežja 2,4 GHz.</li>
-      <li data-i18n="m1s4">Krmilnik sam pogleda na huntersfeeder.com. Če je na voljo nova različica, jo pokaže.</li>
-      <li data-i18n="m1s5">Tapni <b>Posodobi</b> in potrdi. Počakaj, da se krmilnik ponovno zažene.</li>
-    </ol>
-  </article>
+  <section class="slide" data-s="f1" data-p="3">
+    <div class="em" aria-hidden="true">⬇️</div>
+    <h2 tabindex="-1" data-i18n="f1_h">Najprej prenesi datoteko</h2>
+    <p data-i18n="f1_p">Zdaj, dokler imaš internet. Ko boš povezan na krmilnik, telefon interneta ne bo imel.</p>
+    <div id="dlSlot"></div>
+    <p class="small" data-i18n="f1_s">Datoteka se shrani na telefon, navadno v mapo Prenosi.</p>
+    <div class="nav"><button class="btn ghost" data-back data-i18n="b_back">Nazaj</button><button class="btn alt" data-go="f2" data-i18n="b_got">Prenesel sem, naprej</button></div>
+  </section>
+  <section class="slide" data-s="f2" data-p="4">
+    <div class="em" aria-hidden="true">🌲</div>
+    <h2 tabindex="-1" data-i18n="f2_h">Pojdi do krmilnika</h2>
+    <p data-i18n="f2_p">S telefonom se poveži na WiFi krmilnika in odpri aplikacijo krmilnika.</p>
+    <div class="nav"><button class="btn ghost" data-back data-i18n="b_back">Nazaj</button><button class="btn" data-go="f3" data-i18n="b_next">Naprej</button></div>
+  </section>
+  <section class="slide" data-s="f3" data-p="5">
+    <div class="em" aria-hidden="true">📁</div>
+    <h2 tabindex="-1" data-i18n="f3_h">Izberi datoteko</h2>
+    <p data-i18n="f3_p">Odpri %PATH% → <b>📁 Iz datoteke</b> → <b>Izberi datoteko</b> in izberi preneseno datoteko <b class="d-file"></b>.</p>
+    <details class="more"><summary data-i18n="f3_q">Izbira datoteke se ne odpre?</summary><p data-i18n="f3_a">Odpri naslov <b>192.168.4.1</b> v brskalniku (Safari ali Chrome), ne v oknu, ki se odpre samo ob povezavi na WiFi, in poskusi tam.</p></details>
+    <details class="more"><summary data-i18n="f3_oq">Tega v meniju ni?</summary><p data-i18n="f3_oa">Pri starejših različicah: <b>Meni → Sistemski podatki → Vzdrževanje → Posodobi program</b>.</p></details>
+    <div class="nav"><button class="btn ghost" data-back data-i18n="b_back">Nazaj</button><button class="btn" data-go="f4" data-i18n="b_next">Naprej</button></div>
+  </section>
+  <section class="slide" data-s="f4" data-p="6">
+    <div class="em" aria-hidden="true">✅</div>
+    <h2 tabindex="-1" data-i18n="f4_h">Tapni Posodobi</h2>
+    <p data-i18n="f4_p">Aplikacija pokaže novo različico <b class="d-ver"></b>. Tapni <b>Posodobi</b> in potrdi.</p>
+    <div class="box warn" data-i18n="f4_w"><b>Ne zapiraj strani in ostani blizu krmilnika.</b></div>
+    <div class="nav"><button class="btn ghost" data-back data-i18n="b_back">Nazaj</button><button class="btn" data-go="wait" data-i18n="b_tapped">Tapnil sem Posodobi</button></div>
+  </section>
 
-  <article class="m" id="dostopna-tocka">
-    <h3><span class="em" aria-hidden="true">📱</span><span data-i18n="m2h">Način 2 – v gozdu, prek dostopne točke telefona</span></h3>
-    <ol class="steps">
-      <li data-i18n="m2s1">Na telefonu pripravi osebno dostopno točko (iPhone: vklopi »Maksimiziraj združljivost«; Android: pas 2,4 GHz), a je še ne vklopi.</li>
-      <li data-i18n="m2s2">Poveži se na WiFi krmilnika, odpri <span class="path">Meni <i>›</i> Naprava <i>›</i> Posodobitev programa</span> → <b>📱 Prek dostopne točke telefona</b>, vpiši ime in geslo dostopne točke in potrdi.</li>
-      <li data-i18n="m2s3">Zdaj vklopi dostopno točko. Krmilnik se v 5 minutah poveže, novo različico namesti sam in se ponovno zažene. Čez nekaj minut se znova poveži na WiFi krmilnika in poglej rezultat.</li>
-    </ol>
-  </article>
-
-  <article class="m" id="datoteka">
-    <h3><span class="em" aria-hidden="true">📁</span><span data-i18n="m3h">Način 3 – iz datoteke</span></h3>
-    <ol class="steps">
-      <li data-i18n="m3s1"><b>Najprej, dokler imaš internet:</b> na telefon prenesi datoteko <b class="d-file"></b> (gumb <a href="#rel">»Prenesi posodobitev«</a> na tej strani).</li>
-      <li data-i18n="m3s2">Pojdi do krmilnika in se s telefonom poveži na njegov WiFi.</li>
-      <li data-i18n="m3s3">Odpri aplikacijo → <span class="path">Meni <i>›</i> Naprava <i>›</i> Posodobitev programa</span> → <b>📁 Iz datoteke</b>.</li>
-      <li data-i18n="m3s4">Tapni <b>Izberi datoteko</b> in izberi preneseno datoteko (navadno v mapi Prenosi). Aplikacija pokaže novo različico <b class="d-ver"></b>.</li>
-      <li data-i18n="m3s5">Tapni <b>Posodobi</b> in potrdi. Ne zapiraj strani in ostani blizu krmilnika.</li>
-    </ol>
-    <div class="box tip" data-i18n="m3tip"><b>Če se izbira datoteke ne odpre:</b> odpri naslov <b>192.168.4.1</b> v brskalniku (Safari ali Chrome), ne v oknu, ki se odpre samo ob povezavi na WiFi, in poskusi tam.</div>
-  </article>
-</section>
-
-<section class="sec" id="po-posodobitvi" aria-labelledby="afterH">
-  <h2 id="afterH" data-i18n="after_h">Po posodobitvi: preizkus nove različice</h2>
-  <p data-i18n="after_p">Krmilnik se ponovno zažene in novo različico <b>do 2,5 minute preizkuša</b> (aplikacija, baterija, modem, kartica SIM, senzor, ura …). Motor se pri tem ne vrti. V aplikaciji piše »Preverjam novo različico … Ne izklopi krmilnika!«.</p>
-  <div class="res">
-    <div class="good" data-i18n="after_ok">Če je vse v redu: »Nova različica <b class="d-ver"></b> deluje.«</div>
-    <div class="back" data-i18n="after_bad">Če kaj ne deluje: krmilnik se <b>sam vrne na prejšnjo različico</b> in aplikacija pove, kaj ni šlo. Nič ni izgubljeno.</div>
-  </div>
-</section>
-
-<section class="sec" id="ce-ne-uspe" aria-labelledby="failH">
-  <h2 id="failH" data-i18n="fail_h">Če posodobitev ne uspe</h2>
-  <p data-i18n="fail_p">Če karkoli ni v redu, <b>ostane star program</b> in krmilnik dela naprej kot prej.</p>
-  <div class="tblwrap"><table>
-    <tr><th data-i18n="fail_c1">Sporočilo</th><th data-i18n="fail_c2">Kaj narediti</th></tr>
-    <tr><td data-i18n="f1a">Baterija ima … %. Za posodobitev potrebuje vsaj 50 %</td><td data-i18n="f1b">najprej napolni baterijo</td></tr>
-    <tr><td data-i18n="f2a">Motor teče</td><td data-i18n="f2b">počakaj, da se ustavi, in poskusi znova</td></tr>
-    <tr><td data-i18n="f3a">Napačno geslo / Omrežja ni v dosegu</td><td data-i18n="f3b">preveri geslo; omrežje mora biti 2,4 GHz</td></tr>
-    <tr><td data-i18n="f4a">Omrežje nima interneta</td><td data-i18n="f4b">poskusi drugo omrežje ali način 3</td></tr>
-    <tr><td data-i18n="f5a">To ni datoteka za posodobitev (.hfu)</td><td data-i18n="f5b">izbral si napačno datoteko</td></tr>
-    <tr><td data-i18n="f6a">Datoteka ni uradna ali je poškodovana</td><td data-i18n="f6b">prenesi jo znova s te strani</td></tr>
-    <tr><td data-i18n="f7a">Datoteka ni prišla cela / povezava se je prekinila</td><td data-i18n="f7b">poskusi znova, bližje krmilniku</td></tr>
-    <tr><td data-i18n="f8a">To različico krmilnik že ima</td><td data-i18n="f8b">posodobitev ni potrebna</td></tr>
-  </table></div>
-  <p class="help" data-i18n="help">Še vedno ne gre? Vprašaj pomočnika Bambija (spodaj desno) ali nam <a href="index.html?m=test#kontakt">piši</a>. Podrobnejša navodila za aplikacijo so v <a href="manual.html#vzdrzevanje">priročniku</a>.</p>
-</section>
-
-<section class="sec" id="prejsnje" aria-labelledby="oldH" hidden>
-  <details class="old">
-    <summary id="oldH" data-i18n="old_h">Prejšnje izdaje</summary>
-    <ul class="olist" id="oldList"></ul>
-  </details>
-</section>
-
-<section class="fine" aria-labelledby="safeH">
-  <p><b id="safeH" data-i18n="safe_h">Je datoteka varna?</b></p>
-  <p data-i18n="safe_p">Datoteka je šifrirana in podpisana – uporabna je samo za krmilnik HuntersFeeder, zato je varno, da je javna. Krmilnik sprejme le uradno podpisano datoteko.</p>
-  <div id="shaWrap" hidden><span data-i18n="sha">Kontrolna vsota SHA-256 zadnje datoteke:</span><code id="sha"></code></div>
-</section>
-
+  <section class="slide" data-s="wait" data-p="7">
+    <div class="em" aria-hidden="true">⏳</div>
+    <h2 tabindex="-1" data-i18n="x_h">Počakaj nekaj minut</h2>
+    <p data-i18n="x_p"><b>Krmilnika ne izklapljaj.</b> Krmilnik se ponovno zažene in novo različico preizkusi. Motor se pri tem ne vrti. Njegov WiFi za trenutek izgine – nato se znova poveži in poglej v aplikacijo.</p>
+    <p data-i18n="x_s">Če kaj ne deluje, se krmilnik <b>sam vrne na prejšnjo različico</b>. Nič ni izgubljeno.</p>
+    <h2 style="font-size:24px;margin-top:22px" data-i18n="x_q">Kaj piše v aplikaciji?</h2>
+    <div class="choice">
+      <button class="opt" data-go="ok"><span class="e" aria-hidden="true">👍</span><span><b data-i18n="x_ok">Nova različica deluje</b></span></button>
+      <button class="opt" data-go="err"><span class="e" aria-hidden="true">⚠️</span><span><b data-i18n="x_err">Pokazalo se je sporočilo o napaki</b></span></button>
+    </div>
+    <div class="nav"><button class="btn ghost" data-back data-i18n="b_back">Nazaj</button></div>
+  </section>
+  <section class="slide" data-s="ok" data-p="8">
+    <div class="em" aria-hidden="true">🦌</div>
+    <h2 tabindex="-1" data-i18n="ok_h">Končano!</h2>
+    <p data-i18n="ok_p">Krmilnik ima novo različico in krmi naprej kot prej. Dober pogled!</p>
+    <div class="nav"><a class="btn alt" href="index.html" data-i18n="b_home">Na domačo stran</a></div>
+  </section>
+  <section class="slide" data-s="err" data-p="8">
+    <div class="em" aria-hidden="true">🛠️</div>
+    <h2 tabindex="-1" data-i18n="e_h">Brez skrbi – star program ostane</h2>
+    <p data-i18n="e_p">Krmilnik dela naprej kot prej. Poišči sporočilo:</p>
+    <table>
+      <tr><td data-i18n="e1a">Baterija ima … %</td><td data-i18n="e1b">najprej napolni baterijo</td></tr>
+      <tr><td data-i18n="e2a">Motor teče</td><td data-i18n="e2b">počakaj, da se ustavi, in poskusi znova</td></tr>
+      <tr><td data-i18n="e3a">Napačno geslo / Omrežja ni v dosegu</td><td data-i18n="e3b">preveri geslo; omrežje mora biti 2,4 GHz</td></tr>
+      <tr><td data-i18n="e4a">Omrežje nima interneta</td><td data-i18n="e4b">poskusi drugo omrežje ali posodobi iz datoteke</td></tr>
+      <tr><td data-i18n="e5a">To ni datoteka za posodobitev (.hfu)</td><td data-i18n="e5b">izbral si napačno datoteko</td></tr>
+      <tr><td data-i18n="e6a">Datoteka ni uradna ali je poškodovana</td><td data-i18n="e6b">prenesi jo znova s te strani</td></tr>
+      <tr><td data-i18n="e7a">Datoteka ni prišla cela / povezava se je prekinila</td><td data-i18n="e7b">poskusi znova, bližje krmilniku</td></tr>
+      <tr><td data-i18n="e8a">To različico krmilnik že ima</td><td data-i18n="e8b">posodobitev ni potrebna</td></tr>
+    </table>
+    <p class="small" style="margin-top:16px" data-i18n="e_help">Še vedno ne gre? Vprašaj pomočnika Bambija (spodaj desno) ali nam <a href="index.html?m=test#kontakt">piši</a>.</p>
+    <div class="nav"><button class="btn ghost" data-back data-i18n="b_back">Nazaj</button><button class="btn alt" data-go="how" data-i18n="b_again">Poskusi znova</button></div>
+  </section>
 </main>
+
+<div class="fine">
+  <details id="oldWrap" hidden><summary data-i18n="o_h">Prejšnje izdaje</summary><ul class="olist" id="oldList"></ul></details>
+  <details><summary data-i18n="s_h">Je datoteka varna?</summary>
+    <p data-i18n="s_p">Datoteka je šifrirana in podpisana – uporabna je samo za krmilnik HuntersFeeder, zato je varno, da je javna. Krmilnik sprejme le uradno podpisano datoteko.</p>
+    <div id="shaWrap" hidden><p>SHA-256</p><code id="sha"></code></div>
+  </details>
+</div>
 
 <footer>
   © <span id="year"></span> HuntersFeeder · <a href="index.html" data-i18n="ft_home">Domov</a> · <a href="manual.html" data-i18n="ft_man">Navodila</a> · <a href="galerija/index.html" data-i18n="ft_gal">Galerija</a>
@@ -276,255 +275,198 @@ footer{text-align:center;padding:34px 20px 90px;margin-top:50px;color:var(--ink3
   var LOCALE = { sl: 'sl-SI', en: 'en-GB', hr: 'hr-HR', it: 'it-IT', de: 'de-DE' };
   var P = '<span class="path">';
   var PATH = {
-    sl: P + 'Meni <i>›</i> Naprava <i>›</i> Posodobitev programa</span>',
-    en: P + 'Menu <i>›</i> Device <i>›</i> Firmware update</span>'
+    sl: P + 'Meni <i>›</i> Posodobitev programa</span>',
+    en: P + 'Menu <i>›</i> Firmware update</span>'
   };
 
-  /* Slovenian lives in the HTML; these replace it. %PATH% = the app path above.
-     The feeder app exists in Slovenian and English only, so every other page
-     language quotes the ENGLISH app's buttons and messages, word for word as
-     in V3's ui/src/lang/en.json - a hunter must find on the screen exactly
-     what the page names. */
+  /* Slovenian lives in the HTML. The feeder app exists in Slovenian and English
+     only, so every other page language quotes the ENGLISH app's buttons word for
+     word (V3 ui/src/lang/en.json): the hunter must find on screen what we name. */
   var TR = {
     en: {
-      title: 'Updating the feeder software',
-      lead: 'There are three ways to update. All three install the same thing: the feeder checks the file itself before it installs it.',
-      must_h: 'Before you start',
-      must1: '<b>The feeder battery must be at least 50 %</b> (the feeder app shows it on the update page). If it is lower, charge it first.',
-      must2: 'The motor must be standing still.',
-      must3: '<b>Do not switch the feeder off during the update.</b> The update and the test of the new version take a few minutes.',
-      must4: 'Settings, calibration, people and history are kept.',
-      ways_h: 'Choose a way',
-      ways_p: 'You find everything in the feeder app: %PATH%',
-      w1: 'At home, over your home WiFi', w1s: 'The easiest',
-      w2: 'In the forest, over your phone’s hotspot', w2s: 'The feeder stays where it is',
-      w3: 'From a file', w3s: 'You download the file beforehand',
-      m1h: 'Way 1 – at home, over your home WiFi (the easiest)',
-      m1s1: 'Bring the feeder home, close to your router.',
-      m1s2: 'Connect your phone to the feeder’s WiFi and open the feeder app → %PATH%.',
-      m1s3: 'Choose <b>📶 Over the home WiFi</b> → <b>Search for networks</b> → pick your WiFi → enter the password. If you like, tick <b>Remember this network</b>. The feeder only sees 2.4 GHz networks.',
-      m1s4: 'The feeder checks huntersfeeder.com by itself. If a new version is available, it shows it.',
-      m1s5: 'Tap <b>Update</b> and confirm. Wait until the feeder restarts.',
-      m2h: 'Way 2 – in the forest, over your phone’s hotspot',
-      m2s1: 'On your phone, set up a personal hotspot (iPhone: turn on “Maximise Compatibility”; Android: 2.4 GHz band), but do not turn it on yet.',
-      m2s2: 'Connect to the feeder’s WiFi, open %PATH% → <b>📱 Over the phone\'s hotspot</b>, enter the hotspot’s name and password and confirm.',
-      m2s3: 'Now turn the hotspot on. Within 5 minutes the feeder connects, installs the new version by itself and restarts. A few minutes later, connect to the feeder’s WiFi again and look at the result.',
-      m3h: 'Way 3 – from a file',
-      m3s1: '<b>First, while you have internet:</b> download the file <b class="d-file"></b> to your phone (the <a href="#rel">“Download update”</a> button on this page).',
-      m3s2: 'Go to the feeder and connect your phone to its WiFi.',
-      m3s3: 'Open the app → %PATH% → <b>📁 From a file</b>.',
-      m3s4: 'Tap <b>Choose file</b> and pick the downloaded file (usually in the Downloads folder). The app shows the new version <b class="d-ver"></b>.',
-      m3s5: 'Tap <b>Update</b> and confirm. Do not close the page and stay close to the feeder.',
-      m3tip: '<b>If choosing a file does not open:</b> open the address <b>192.168.4.1</b> in the browser (Safari or Chrome), not in the window that opens by itself when you connect to the WiFi, and try there.',
-      after_h: 'After the update: testing the new version',
-      after_p: 'The feeder restarts and <b>tests the new version for up to 2.5 minutes</b> (app, battery, modem, SIM card, sensor, clock …). The motor does not turn meanwhile. The app says “Checking the new version … Do not switch the feeder off!”.',
-      after_ok: 'If all is well: “The new version <b class="d-ver"></b> works.”',
-      after_bad: 'If something does not work: the feeder <b>goes back to the previous version by itself</b> and the app tells you what went wrong. Nothing is lost.',
-      fail_h: 'If the update fails',
-      fail_p: 'If anything is wrong, <b>the old software stays</b> and the feeder keeps working as before.',
-      fail_c1: 'Message', fail_c2: 'What to do',
-      f1a: 'The battery is at … %. An update needs at least 50 %', f1b: 'charge the battery first',
-      f2a: 'The motor is running', f2b: 'wait until it stops and try again',
-      f3a: 'Wrong password / Network out of range', f3b: 'check the password; the network must be 2.4 GHz',
-      f4a: 'The network has no internet', f4b: 'try another network or way 3',
-      f5a: 'This is not a HuntersFeeder update file (.hfu)', f5b: 'you picked the wrong file',
-      f6a: 'The file is not official or is damaged', f6b: 'download it again from this page',
-      f7a: 'The file did not arrive whole / The connection dropped', f7b: 'try again, closer to the feeder',
-      f8a: 'The feeder already has this version', f8b: 'no update needed',
-      help: 'Still stuck? Ask Bambi, the assistant at the bottom right, or <a href="index.html?m=test#kontakt">write to us</a>. More about the app is in the <a href="manual.html#vzdrzevanje">manual</a> (Slovenian).',
-      old_h: 'Earlier releases',
-      safe_h: 'Is the file safe?',
-      safe_p: 'The file is encrypted and signed – it is only usable by a HuntersFeeder feeder, so it is safe for it to be public. The feeder only accepts an officially signed file.',
-      sha: 'SHA-256 checksum of the latest file:',
+      t_title: 'Updating the feeder software', t_lead: 'I will guide you step by step. It takes about 10 minutes.',
+      b_start: 'Start', b_back: 'Back', b_next: 'Next', b_ok: 'All true, next', b_got: 'Downloaded, next', b_tapped: 'I tapped Update', b_tofile: 'Update from a file', b_home: 'To the home page', b_again: 'Try again',
+      p_h: 'Before you start',
+      p_1: '<span><b>The feeder battery is at least 50 %.</b> If it is lower, charge it first.</span>',
+      p_2: '<span>The motor is standing still.</span>',
+      p_3: '<span><b>Do not switch the feeder off during the update.</b></span>',
+      p_4: '<span>Settings, calibration, people and history are kept.</span>',
+      h_h: 'How do you want to update?',
+      h_w: 'At home, over your home WiFi', h_ws: 'The easiest. Bring the feeder home.',
+      h_f: 'From a file', h_fs: 'Download the file to your phone, then go to the feeder.',
+      w1_h: 'Bring the feeder home', w1_p: 'Put it close to your router, so it has a good WiFi signal.',
+      w2_h: 'Open the feeder app', w2_p: 'Connect your phone to the feeder’s WiFi and open %PATH%.',
+      w2_old: 'No <b>📶 Over the home WiFi</b> button? The feeder has older software that can only update from a file.',
+      w3_h: 'Choose your WiFi', w3_p: 'Tap <b>📶 Over the home WiFi</b> → <b>Search for networks</b> → pick your WiFi → enter the password.',
+      w3_s: 'The feeder only sees 2.4 GHz networks. If you like, tick “Remember this network”.',
+      w4_h: 'Tap Update', w4_p: 'The feeder checks huntersfeeder.com by itself and shows the new version <b class="d-ver"></b>. Tap <b>Update</b> and confirm.',
+      f1_h: 'First, download the file', f1_p: 'Now, while you have internet. Once you are connected to the feeder, your phone has no internet.',
+      f1_s: 'The file is saved on your phone, usually in the Downloads folder.',
+      f2_h: 'Go to the feeder', f2_p: 'Connect your phone to the feeder’s WiFi and open the feeder app.',
+      f3_h: 'Choose the file', f3_p: 'Open %PATH% → <b>📁 From a file</b> → <b>Choose file</b> and pick the downloaded file <b class="d-file"></b>.',
+      f3_q: 'Choosing a file does not open?', f3_a: 'Open the address <b>192.168.4.1</b> in the browser (Safari or Chrome), not in the window that opens by itself when you connect to the WiFi, and try there.',
+      f3_oq: 'Not in the menu?', f3_oa: 'On older versions: <b>Menu → System info → Maintenance → Update firmware</b>.',
+      f4_h: 'Tap Update', f4_p: 'The app shows the new version <b class="d-ver"></b>. Tap <b>Update</b> and confirm.',
+      f4_w: '<b>Do not close the page and stay close to the feeder.</b>',
+      x_h: 'Wait a few minutes', x_p: '<b>Do not switch the feeder off.</b> The feeder restarts and tests the new version. The motor does not turn meanwhile. Its WiFi disappears for a moment – then connect again and look at the app.',
+      x_s: 'If something does not work, the feeder <b>goes back to the previous version by itself</b>. Nothing is lost.',
+      x_q: 'What does the app say?', x_ok: 'The new version works', x_err: 'An error message appeared',
+      ok_h: 'Done!', ok_p: 'The feeder has the new version and keeps feeding as before. Good hunting!',
+      e_h: 'No worries – the old software stays', e_p: 'The feeder keeps working as before. Find the message:',
+      e1a: 'The battery is at … %', e1b: 'charge the battery first',
+      e2a: 'The motor is running', e2b: 'wait until it stops and try again',
+      e3a: 'Wrong password / Network out of range', e3b: 'check the password; the network must be 2.4 GHz',
+      e4a: 'The network has no internet', e4b: 'try another network or update from a file',
+      e5a: 'This is not a HuntersFeeder update file (.hfu)', e5b: 'you picked the wrong file',
+      e6a: 'The file is not official or is damaged', e6b: 'download it again from this page',
+      e7a: 'The file did not arrive whole / The connection dropped', e7b: 'try again, closer to the feeder',
+      e8a: 'The feeder already has this version', e8b: 'no update needed',
+      e_help: 'Still stuck? Ask Bambi, the assistant at the bottom right, or <a href="index.html?m=test#kontakt">write to us</a>.',
+      o_h: 'Earlier releases', s_h: 'Is the file safe?',
+      s_p: 'The file is encrypted and signed – it is only usable by a HuntersFeeder feeder, so it is safe for it to be public. The feeder only accepts an officially signed file.',
       ft_home: 'Home', ft_man: 'Manual', ft_gal: 'Gallery'
     },
     hr: {
-      title: 'Ažuriranje programa hranilice',
-      lead: 'Ažurirati možeš na tri načina. Sva tri instaliraju isto: hranilica sama provjeri datoteku prije nego što je instalira.',
-      must_h: 'Prije nego počneš',
-      must1: '<b>Baterija hranilice mora imati najmanje 50 %</b> (aplikacija hranilice to prikazuje na stranici za ažuriranje). Ako ima manje, najprije je napuni.',
-      must2: 'Motor mora mirovati.',
-      must3: '<b>Tijekom ažuriranja ne isključuj hranilicu.</b> Ažuriranje i provjera nove verzije traju nekoliko minuta.',
-      must4: 'Postavke, kalibracija, osobe i povijest ostaju.',
-      ways_h: 'Odaberi način',
-      ways_p: 'Sve pronalaziš u aplikaciji hranilice: %PATH%',
-      w1: 'Kod kuće, preko kućnog WiFi-ja', w1s: 'Najlakše',
-      w2: 'U šumi, preko pristupne točke mobitela', w2s: 'Hranilica ostaje na mjestu',
-      w3: 'Iz datoteke', w3s: 'Datoteku preuzmeš unaprijed',
-      m1h: 'Način 1 – kod kuće, preko kućnog WiFi-ja (najlakše)',
-      m1s1: 'Donesi hranilicu kući, blizu usmjerivača (routera).',
-      m1s2: 'Mobitelom se spoji na WiFi hranilice i otvori aplikaciju hranilice → %PATH%.',
-      m1s3: 'Odaberi <b>📶 Over the home WiFi</b> → <b>Search for networks</b> → odaberi svoj WiFi → upiši lozinku. Ako želiš, označi <b>Remember this network</b>. Hranilica vidi samo mreže od 2,4 GHz.',
-      m1s4: 'Hranilica sama provjeri huntersfeeder.com. Ako je dostupna nova verzija, prikaže je.',
-      m1s5: 'Dodirni <b>Update</b> i potvrdi. Pričekaj da se hranilica ponovno pokrene.',
-      m2h: 'Način 2 – u šumi, preko pristupne točke mobitela',
-      m2s1: 'Na mobitelu pripremi osobnu pristupnu točku (iPhone: uključi „Maksimiziraj kompatibilnost”; Android: pojas 2,4 GHz), ali je još ne uključuj.',
-      m2s2: 'Spoji se na WiFi hranilice, otvori %PATH% → <b>📱 Over the phone\'s hotspot</b>, upiši naziv i lozinku pristupne točke i potvrdi.',
-      m2s3: 'Sada uključi pristupnu točku. Hranilica se u roku od 5 minuta spoji, sama instalira novu verziju i ponovno se pokrene. Nakon nekoliko minuta ponovno se spoji na WiFi hranilice i pogledaj rezultat.',
-      m3h: 'Način 3 – iz datoteke',
-      m3s1: '<b>Najprije, dok imaš internet:</b> na mobitel preuzmi datoteku <b class="d-file"></b> (gumb <a href="#rel">„Preuzmi ažuriranje”</a> na ovoj stranici).',
-      m3s2: 'Idi do hranilice i mobitelom se spoji na njezin WiFi.',
-      m3s3: 'Otvori aplikaciju → %PATH% → <b>📁 From a file</b>.',
-      m3s4: 'Dodirni <b>Choose file</b> i odaberi preuzetu datoteku (obično u mapi Preuzimanja). Aplikacija prikazuje novu verziju <b class="d-ver"></b>.',
-      m3s5: 'Dodirni <b>Update</b> i potvrdi. Ne zatvaraj stranicu i ostani blizu hranilice.',
-      m3tip: '<b>Ako se odabir datoteke ne otvori:</b> otvori adresu <b>192.168.4.1</b> u pregledniku (Safari ili Chrome), a ne u prozoru koji se sam otvori pri spajanju na WiFi, i pokušaj tamo.',
-      after_h: 'Nakon ažuriranja: provjera nove verzije',
-      after_p: 'Hranilica se ponovno pokrene i novu verziju <b>provjerava do 2,5 minute</b> (aplikacija, baterija, modem, SIM kartica, senzor, sat …). Motor se pritom ne okreće. U aplikaciji piše „Checking the new version … Do not switch the feeder off!”.',
-      after_ok: 'Ako je sve u redu: „The new version <b class="d-ver"></b> works.”',
-      after_bad: 'Ako nešto ne radi: hranilica se <b>sama vrati na prethodnu verziju</b> i aplikacija kaže što nije uspjelo. Ništa nije izgubljeno.',
-      fail_h: 'Ako ažuriranje ne uspije',
-      fail_p: 'Ako bilo što nije u redu, <b>ostaje stari program</b> i hranilica radi dalje kao prije.',
-      fail_c1: 'Poruka', fail_c2: 'Što učiniti',
-      f1a: 'The battery is at … %. An update needs at least 50 %', f1b: 'najprije napuni bateriju',
-      f2a: 'The motor is running', f2b: 'pričekaj da se zaustavi i pokušaj ponovno',
-      f3a: 'Wrong password / Network out of range', f3b: 'provjeri lozinku; mreža mora biti 2,4 GHz',
-      f4a: 'The network has no internet', f4b: 'pokušaj drugu mrežu ili način 3',
-      f5a: 'This is not a HuntersFeeder update file (.hfu)', f5b: 'odabrao si pogrešnu datoteku',
-      f6a: 'The file is not official or is damaged', f6b: 'ponovno je preuzmi s ove stranice',
-      f7a: 'The file did not arrive whole / The connection dropped', f7b: 'pokušaj ponovno, bliže hranilici',
-      f8a: 'The feeder already has this version', f8b: 'ažuriranje nije potrebno',
-      help: 'I dalje ne ide? Pitaj asistenta Bambija (dolje desno) ili nam <a href="index.html?m=test#kontakt">piši</a>. Više o aplikaciji je u <a href="manual.html#vzdrzevanje">priručniku</a> (na slovenskom).',
-      old_h: 'Prethodna izdanja',
-      safe_h: 'Je li datoteka sigurna?',
-      safe_p: 'Datoteka je šifrirana i potpisana – upotrebljiva je samo za hranilicu HuntersFeeder, zato je sigurno da je javna. Hranilica prihvaća samo službeno potpisanu datoteku.',
-      sha: 'Kontrolni zbroj SHA-256 zadnje datoteke:',
+      t_title: 'Ažuriranje programa hranilice', t_lead: 'Vodim te korak po korak. Traje oko 10 minuta.',
+      b_start: 'Počni', b_back: 'Natrag', b_next: 'Dalje', b_ok: 'Sve štima, dalje', b_got: 'Preuzeo sam, dalje', b_tapped: 'Dodirnuo sam Update', b_tofile: 'Ažuriraj iz datoteke', b_home: 'Na početnu stranicu', b_again: 'Pokušaj ponovno',
+      p_h: 'Prije nego počneš',
+      p_1: '<span><b>Baterija hranilice ima najmanje 50 %.</b> Ako ima manje, najprije je napuni.</span>',
+      p_2: '<span>Motor miruje.</span>',
+      p_3: '<span><b>Tijekom ažuriranja ne isključuj hranilicu.</b></span>',
+      p_4: '<span>Postavke, kalibracija, osobe i povijest ostaju.</span>',
+      h_h: 'Kako želiš ažurirati?',
+      h_w: 'Kod kuće, preko kućnog WiFi-ja', h_ws: 'Najlakše. Donesi hranilicu kući.',
+      h_f: 'Iz datoteke', h_fs: 'Preuzmi datoteku na mobitel, zatim idi do hranilice.',
+      w1_h: 'Donesi hranilicu kući', w1_p: 'Stavi je blizu usmjerivača (routera) da ima dobar WiFi signal.',
+      w2_h: 'Otvori aplikaciju hranilice', w2_p: 'Mobitelom se spoji na WiFi hranilice i otvori %PATH%.',
+      w2_old: 'Nema gumba <b>📶 Over the home WiFi</b>? Hranilica ima stariji program koji zna samo ažuriranje iz datoteke.',
+      w3_h: 'Odaberi svoj WiFi', w3_p: 'Dodirni <b>📶 Over the home WiFi</b> → <b>Search for networks</b> → odaberi svoj WiFi → upiši lozinku.',
+      w3_s: 'Hranilica vidi samo mreže od 2,4 GHz. Ako želiš, označi „Remember this network”.',
+      w4_h: 'Dodirni Update', w4_p: 'Hranilica sama provjeri huntersfeeder.com i prikaže novu verziju <b class="d-ver"></b>. Dodirni <b>Update</b> i potvrdi.',
+      f1_h: 'Najprije preuzmi datoteku', f1_p: 'Sada, dok imaš internet. Kad budeš spojen na hranilicu, mobitel neće imati interneta.',
+      f1_s: 'Datoteka se sprema na mobitel, obično u mapu Preuzimanja.',
+      f2_h: 'Idi do hranilice', f2_p: 'Mobitelom se spoji na WiFi hranilice i otvori aplikaciju hranilice.',
+      f3_h: 'Odaberi datoteku', f3_p: 'Otvori %PATH% → <b>📁 From a file</b> → <b>Choose file</b> i odaberi preuzetu datoteku <b class="d-file"></b>.',
+      f3_q: 'Odabir datoteke se ne otvara?', f3_a: 'Otvori adresu <b>192.168.4.1</b> u pregledniku (Safari ili Chrome), a ne u prozoru koji se sam otvori pri spajanju na WiFi, i pokušaj tamo.',
+      f3_oq: 'Toga nema u izborniku?', f3_oa: 'Na starijim verzijama: <b>Menu → System info → Maintenance → Update firmware</b>.',
+      f4_h: 'Dodirni Update', f4_p: 'Aplikacija prikazuje novu verziju <b class="d-ver"></b>. Dodirni <b>Update</b> i potvrdi.',
+      f4_w: '<b>Ne zatvaraj stranicu i ostani blizu hranilice.</b>',
+      x_h: 'Pričekaj nekoliko minuta', x_p: '<b>Ne isključuj hranilicu.</b> Hranilica se ponovno pokrene i provjeri novu verziju. Motor se pritom ne okreće. Njezin WiFi na trenutak nestane – zatim se ponovno spoji i pogledaj aplikaciju.',
+      x_s: 'Ako nešto ne radi, hranilica se <b>sama vrati na prethodnu verziju</b>. Ništa nije izgubljeno.',
+      x_q: 'Što piše u aplikaciji?', x_ok: 'Nova verzija radi', x_err: 'Pojavila se poruka o pogrešci',
+      ok_h: 'Gotovo!', ok_p: 'Hranilica ima novu verziju i hrani dalje kao prije. Dobar lov!',
+      e_h: 'Bez brige – stari program ostaje', e_p: 'Hranilica radi dalje kao prije. Pronađi poruku:',
+      e1a: 'The battery is at … %', e1b: 'najprije napuni bateriju',
+      e2a: 'The motor is running', e2b: 'pričekaj da se zaustavi i pokušaj ponovno',
+      e3a: 'Wrong password / Network out of range', e3b: 'provjeri lozinku; mreža mora biti 2,4 GHz',
+      e4a: 'The network has no internet', e4b: 'pokušaj drugu mrežu ili ažuriraj iz datoteke',
+      e5a: 'This is not a HuntersFeeder update file (.hfu)', e5b: 'odabrao si pogrešnu datoteku',
+      e6a: 'The file is not official or is damaged', e6b: 'ponovno je preuzmi s ove stranice',
+      e7a: 'The file did not arrive whole / The connection dropped', e7b: 'pokušaj ponovno, bliže hranilici',
+      e8a: 'The feeder already has this version', e8b: 'ažuriranje nije potrebno',
+      e_help: 'I dalje ne ide? Pitaj asistenta Bambija (dolje desno) ili nam <a href="index.html?m=test#kontakt">piši</a>.',
+      o_h: 'Prethodna izdanja', s_h: 'Je li datoteka sigurna?',
+      s_p: 'Datoteka je šifrirana i potpisana – upotrebljiva je samo za hranilicu HuntersFeeder, zato je sigurno da je javna. Hranilica prihvaća samo službeno potpisanu datoteku.',
       ft_home: 'Početna', ft_man: 'Upute', ft_gal: 'Galerija'
     },
     it: {
-      title: 'Aggiornare il software del distributore',
-      lead: 'Puoi aggiornare in tre modi. Tutti e tre installano la stessa cosa: il distributore controlla da solo il file prima di installarlo.',
-      must_h: 'Prima di iniziare',
-      must1: '<b>La batteria del distributore deve essere almeno al 50 %</b> (l’app del distributore lo mostra nella pagina di aggiornamento). Se è più bassa, caricala prima.',
-      must2: 'Il motore deve essere fermo.',
-      must3: '<b>Non spegnere il distributore durante l’aggiornamento.</b> L’aggiornamento e la prova della nuova versione durano alcuni minuti.',
-      must4: 'Impostazioni, calibrazione, persone e cronologia restano.',
-      ways_h: 'Scegli un modo',
-      ways_p: 'Trovi tutto nell’app del distributore: %PATH%',
-      w1: 'A casa, con il WiFi di casa', w1s: 'Il più semplice',
-      w2: 'Nel bosco, con l’hotspot del telefono', w2s: 'Il distributore resta al suo posto',
-      w3: 'Da file', w3s: 'Scarichi il file prima',
-      m1h: 'Modo 1 – a casa, con il WiFi di casa (il più semplice)',
-      m1s1: 'Porta il distributore a casa, vicino al router.',
-      m1s2: 'Con il telefono collegati al WiFi del distributore e apri l’app del distributore → %PATH%.',
-      m1s3: 'Scegli <b>📶 Over the home WiFi</b> → <b>Search for networks</b> → scegli il tuo WiFi → inserisci la password. Se vuoi, spunta <b>Remember this network</b>. Il distributore vede solo reti a 2,4 GHz.',
-      m1s4: 'Il distributore controlla da solo huntersfeeder.com. Se c’è una nuova versione, la mostra.',
-      m1s5: 'Tocca <b>Update</b> e conferma. Attendi che il distributore si riavvii.',
-      m2h: 'Modo 2 – nel bosco, con l’hotspot del telefono',
-      m2s1: 'Sul telefono prepara l’hotspot personale (iPhone: attiva “Massimizza compatibilità”; Android: banda 2,4 GHz), ma non attivarlo ancora.',
-      m2s2: 'Collegati al WiFi del distributore, apri %PATH% → <b>📱 Over the phone\'s hotspot</b>, inserisci nome e password dell’hotspot e conferma.',
-      m2s3: 'Ora attiva l’hotspot. Entro 5 minuti il distributore si collega, installa da solo la nuova versione e si riavvia. Dopo qualche minuto ricollegati al WiFi del distributore e guarda il risultato.',
-      m3h: 'Modo 3 – da file',
-      m3s1: '<b>Prima, finché hai internet:</b> scarica sul telefono il file <b class="d-file"></b> (il pulsante <a href="#rel">“Scarica l’aggiornamento”</a> in questa pagina).',
-      m3s2: 'Vai al distributore e collega il telefono al suo WiFi.',
-      m3s3: 'Apri l’app → %PATH% → <b>📁 From a file</b>.',
-      m3s4: 'Tocca <b>Choose file</b> e seleziona il file scaricato (di solito nella cartella Download). L’app mostra la nuova versione <b class="d-ver"></b>.',
-      m3s5: 'Tocca <b>Update</b> e conferma. Non chiudere la pagina e resta vicino al distributore.',
-      m3tip: '<b>Se la scelta del file non si apre:</b> apri l’indirizzo <b>192.168.4.1</b> nel browser (Safari o Chrome), non nella finestra che si apre da sola quando ti colleghi al WiFi, e riprova lì.',
-      after_h: 'Dopo l’aggiornamento: prova della nuova versione',
-      after_p: 'Il distributore si riavvia e <b>prova la nuova versione per al massimo 2,5 minuti</b> (app, batteria, modem, scheda SIM, sensore, orologio …). Nel frattempo il motore non gira. Nell’app c’è scritto “Checking the new version … Do not switch the feeder off!”.',
-      after_ok: 'Se tutto va bene: “The new version <b class="d-ver"></b> works.”',
-      after_bad: 'Se qualcosa non funziona: il distributore <b>torna da solo alla versione precedente</b> e l’app dice cosa non è andato. Non si perde nulla.',
-      fail_h: 'Se l’aggiornamento non riesce',
-      fail_p: 'Se qualcosa non va, <b>resta il vecchio software</b> e il distributore continua a funzionare come prima.',
-      fail_c1: 'Messaggio', fail_c2: 'Cosa fare',
-      f1a: 'The battery is at … %. An update needs at least 50 %', f1b: 'prima carica la batteria',
-      f2a: 'The motor is running', f2b: 'attendi che si fermi e riprova',
-      f3a: 'Wrong password / Network out of range', f3b: 'controlla la password; la rete deve essere a 2,4 GHz',
-      f4a: 'The network has no internet', f4b: 'prova un’altra rete o il modo 3',
-      f5a: 'This is not a HuntersFeeder update file (.hfu)', f5b: 'hai scelto il file sbagliato',
-      f6a: 'The file is not official or is damaged', f6b: 'scaricalo di nuovo da questa pagina',
-      f7a: 'The file did not arrive whole / The connection dropped', f7b: 'riprova, più vicino al distributore',
-      f8a: 'The feeder already has this version', f8b: 'l’aggiornamento non serve',
-      help: 'Ancora problemi? Chiedi a Bambi, l’assistente in basso a destra, oppure <a href="index.html?m=test#kontakt">scrivici</a>. Altro sull’app è nel <a href="manual.html#vzdrzevanje">manuale</a> (in sloveno).',
-      old_h: 'Versioni precedenti',
-      safe_h: 'Il file è sicuro?',
-      safe_p: 'Il file è cifrato e firmato – è utilizzabile solo da un distributore HuntersFeeder, quindi è sicuro che sia pubblico. Il distributore accetta solo un file con firma ufficiale.',
-      sha: 'Checksum SHA-256 dell’ultimo file:',
+      t_title: 'Aggiornare il software del distributore', t_lead: 'Ti guido passo dopo passo. Ci vogliono circa 10 minuti.',
+      b_start: 'Inizia', b_back: 'Indietro', b_next: 'Avanti', b_ok: 'Tutto ok, avanti', b_got: 'Scaricato, avanti', b_tapped: 'Ho toccato Update', b_tofile: 'Aggiorna da file', b_home: 'Alla home page', b_again: 'Riprova',
+      p_h: 'Prima di iniziare',
+      p_1: '<span><b>La batteria del distributore è almeno al 50 %.</b> Se è più bassa, caricala prima.</span>',
+      p_2: '<span>Il motore è fermo.</span>',
+      p_3: '<span><b>Non spegnere il distributore durante l’aggiornamento.</b></span>',
+      p_4: '<span>Impostazioni, calibrazione, persone e cronologia restano.</span>',
+      h_h: 'Come vuoi aggiornare?',
+      h_w: 'A casa, con il WiFi di casa', h_ws: 'Il più semplice. Porta il distributore a casa.',
+      h_f: 'Da file', h_fs: 'Scarica il file sul telefono, poi vai al distributore.',
+      w1_h: 'Porta il distributore a casa', w1_p: 'Mettilo vicino al router, così ha un buon segnale WiFi.',
+      w2_h: 'Apri l’app del distributore', w2_p: 'Con il telefono collegati al WiFi del distributore e apri %PATH%.',
+      w2_old: 'Non c’è il pulsante <b>📶 Over the home WiFi</b>? Il distributore ha un software più vecchio che si aggiorna solo da file.',
+      w3_h: 'Scegli il tuo WiFi', w3_p: 'Tocca <b>📶 Over the home WiFi</b> → <b>Search for networks</b> → scegli il tuo WiFi → inserisci la password.',
+      w3_s: 'Il distributore vede solo reti a 2,4 GHz. Se vuoi, spunta “Remember this network”.',
+      w4_h: 'Tocca Update', w4_p: 'Il distributore controlla da solo huntersfeeder.com e mostra la nuova versione <b class="d-ver"></b>. Tocca <b>Update</b> e conferma.',
+      f1_h: 'Prima scarica il file', f1_p: 'Adesso, finché hai internet. Quando sarai collegato al distributore, il telefono non avrà internet.',
+      f1_s: 'Il file viene salvato sul telefono, di solito nella cartella Download.',
+      f2_h: 'Vai al distributore', f2_p: 'Collega il telefono al WiFi del distributore e apri la sua app.',
+      f3_h: 'Scegli il file', f3_p: 'Apri %PATH% → <b>📁 From a file</b> → <b>Choose file</b> e seleziona il file scaricato <b class="d-file"></b>.',
+      f3_q: 'La scelta del file non si apre?', f3_a: 'Apri l’indirizzo <b>192.168.4.1</b> nel browser (Safari o Chrome), non nella finestra che si apre da sola quando ti colleghi al WiFi, e riprova lì.',
+      f3_oq: 'Non è nel menu?', f3_oa: 'Nelle versioni più vecchie: <b>Menu → System info → Maintenance → Update firmware</b>.',
+      f4_h: 'Tocca Update', f4_p: 'L’app mostra la nuova versione <b class="d-ver"></b>. Tocca <b>Update</b> e conferma.',
+      f4_w: '<b>Non chiudere la pagina e resta vicino al distributore.</b>',
+      x_h: 'Attendi qualche minuto', x_p: '<b>Non spegnere il distributore.</b> Il distributore si riavvia e prova la nuova versione. Nel frattempo il motore non gira. Il suo WiFi sparisce per un momento – poi ricollegati e guarda l’app.',
+      x_s: 'Se qualcosa non funziona, il distributore <b>torna da solo alla versione precedente</b>. Non si perde nulla.',
+      x_q: 'Cosa dice l’app?', x_ok: 'La nuova versione funziona', x_err: 'È comparso un messaggio di errore',
+      ok_h: 'Fatto!', ok_p: 'Il distributore ha la nuova versione e continua a foraggiare come prima. In bocca al lupo!',
+      e_h: 'Niente paura – resta il vecchio software', e_p: 'Il distributore funziona come prima. Cerca il messaggio:',
+      e1a: 'The battery is at … %', e1b: 'prima carica la batteria',
+      e2a: 'The motor is running', e2b: 'attendi che si fermi e riprova',
+      e3a: 'Wrong password / Network out of range', e3b: 'controlla la password; la rete deve essere a 2,4 GHz',
+      e4a: 'The network has no internet', e4b: 'prova un’altra rete o aggiorna da file',
+      e5a: 'This is not a HuntersFeeder update file (.hfu)', e5b: 'hai scelto il file sbagliato',
+      e6a: 'The file is not official or is damaged', e6b: 'scaricalo di nuovo da questa pagina',
+      e7a: 'The file did not arrive whole / The connection dropped', e7b: 'riprova, più vicino al distributore',
+      e8a: 'The feeder already has this version', e8b: 'l’aggiornamento non serve',
+      e_help: 'Ancora problemi? Chiedi a Bambi, l’assistente in basso a destra, oppure <a href="index.html?m=test#kontakt">scrivici</a>.',
+      o_h: 'Versioni precedenti', s_h: 'Il file è sicuro?',
+      s_p: 'Il file è cifrato e firmato – è utilizzabile solo da un distributore HuntersFeeder, quindi è sicuro che sia pubblico. Il distributore accetta solo un file con firma ufficiale.',
       ft_home: 'Home', ft_man: 'Istruzioni', ft_gal: 'Galleria'
     },
     de: {
-      title: 'Software des Futterautomaten aktualisieren',
-      lead: 'Du kannst auf drei Wegen aktualisieren. Alle drei installieren dasselbe: Der Futterautomat prüft die Datei selbst, bevor er sie installiert.',
-      must_h: 'Bevor du beginnst',
-      must1: '<b>Der Akku des Futterautomaten muss mindestens 50 % haben</b> (die App des Futterautomaten zeigt das auf der Update-Seite). Ist es weniger, lade ihn zuerst.',
-      must2: 'Der Motor muss stillstehen.',
-      must3: '<b>Schalte den Futterautomaten während des Updates nicht aus.</b> Das Update und der Test der neuen Version dauern einige Minuten.',
-      must4: 'Einstellungen, Kalibrierung, Personen und Verlauf bleiben erhalten.',
-      ways_h: 'Wähle einen Weg',
-      ways_p: 'Alles findest du in der App des Futterautomaten: %PATH%',
-      w1: 'Zu Hause, über das Heim-WLAN', w1s: 'Am einfachsten',
-      w2: 'Im Wald, über den Hotspot des Handys', w2s: 'Der Futterautomat bleibt an seinem Platz',
-      w3: 'Aus einer Datei', w3s: 'Du lädst die Datei vorher herunter',
-      m1h: 'Weg 1 – zu Hause, über das Heim-WLAN (am einfachsten)',
-      m1s1: 'Bring den Futterautomaten nach Hause, in die Nähe des Routers.',
-      m1s2: 'Verbinde dein Handy mit dem WLAN des Futterautomaten und öffne dessen App → %PATH%.',
-      m1s3: 'Wähle <b>📶 Over the home WiFi</b> → <b>Search for networks</b> → wähle dein WLAN → gib das Passwort ein. Wenn du willst, hake <b>Remember this network</b> an. Der Futterautomat sieht nur 2,4-GHz-Netze.',
-      m1s4: 'Der Futterautomat schaut selbst auf huntersfeeder.com nach. Gibt es eine neue Version, zeigt er sie an.',
-      m1s5: 'Tippe auf <b>Update</b> und bestätige. Warte, bis der Futterautomat neu startet.',
-      m2h: 'Weg 2 – im Wald, über den Hotspot des Handys',
-      m2s1: 'Richte auf dem Handy einen persönlichen Hotspot ein (iPhone: „Kompatibilität maximieren“ einschalten; Android: 2,4-GHz-Band), schalte ihn aber noch nicht ein.',
-      m2s2: 'Verbinde dich mit dem WLAN des Futterautomaten, öffne %PATH% → <b>📱 Over the phone\'s hotspot</b>, gib Name und Passwort des Hotspots ein und bestätige.',
-      m2s3: 'Schalte jetzt den Hotspot ein. Innerhalb von 5 Minuten verbindet sich der Futterautomat, installiert die neue Version selbst und startet neu. Verbinde dich nach einigen Minuten wieder mit seinem WLAN und sieh dir das Ergebnis an.',
-      m3h: 'Weg 3 – aus einer Datei',
-      m3s1: '<b>Zuerst, solange du Internet hast:</b> lade die Datei <b class="d-file"></b> auf dein Handy (die Schaltfläche <a href="#rel">„Update herunterladen“</a> auf dieser Seite).',
-      m3s2: 'Geh zum Futterautomaten und verbinde dein Handy mit seinem WLAN.',
-      m3s3: 'Öffne die App → %PATH% → <b>📁 From a file</b>.',
-      m3s4: 'Tippe auf <b>Choose file</b> und wähle die heruntergeladene Datei (meist im Ordner Downloads). Die App zeigt die neue Version <b class="d-ver"></b>.',
-      m3s5: 'Tippe auf <b>Update</b> und bestätige. Schließe die Seite nicht und bleib in der Nähe des Futterautomaten.',
-      m3tip: '<b>Wenn sich die Dateiauswahl nicht öffnet:</b> öffne die Adresse <b>192.168.4.1</b> im Browser (Safari oder Chrome), nicht in dem Fenster, das sich beim Verbinden mit dem WLAN von selbst öffnet, und versuche es dort.',
-      after_h: 'Nach dem Update: Test der neuen Version',
-      after_p: 'Der Futterautomat startet neu und <b>testet die neue Version bis zu 2,5 Minuten</b> (App, Akku, Modem, SIM-Karte, Sensor, Uhr …). Der Motor dreht sich dabei nicht. In der App steht „Checking the new version … Do not switch the feeder off!“.',
-      after_ok: 'Wenn alles passt: „The new version <b class="d-ver"></b> works.“',
-      after_bad: 'Wenn etwas nicht funktioniert: Der Futterautomat <b>kehrt selbst zur vorherigen Version zurück</b>, und die App sagt, was nicht geklappt hat. Nichts geht verloren.',
-      fail_h: 'Wenn das Update nicht klappt',
-      fail_p: 'Wenn irgendetwas nicht stimmt, <b>bleibt die alte Software</b>, und der Futterautomat arbeitet wie bisher weiter.',
-      fail_c1: 'Meldung', fail_c2: 'Was tun',
-      f1a: 'The battery is at … %. An update needs at least 50 %', f1b: 'zuerst den Akku laden',
-      f2a: 'The motor is running', f2b: 'warten, bis er stoppt, und erneut versuchen',
-      f3a: 'Wrong password / Network out of range', f3b: 'Passwort prüfen; das Netz muss 2,4 GHz sein',
-      f4a: 'The network has no internet', f4b: 'ein anderes Netz oder Weg 3 versuchen',
-      f5a: 'This is not a HuntersFeeder update file (.hfu)', f5b: 'du hast die falsche Datei gewählt',
-      f6a: 'The file is not official or is damaged', f6b: 'lade sie erneut von dieser Seite herunter',
-      f7a: 'The file did not arrive whole / The connection dropped', f7b: 'erneut versuchen, näher am Futterautomaten',
-      f8a: 'The feeder already has this version', f8b: 'kein Update nötig',
-      help: 'Klappt es immer noch nicht? Frag Bambi, den Assistenten unten rechts, oder <a href="index.html?m=test#kontakt">schreib uns</a>. Mehr zur App steht in der <a href="manual.html#vzdrzevanje">Anleitung</a> (auf Slowenisch).',
-      old_h: 'Frühere Versionen',
-      safe_h: 'Ist die Datei sicher?',
-      safe_p: 'Die Datei ist verschlüsselt und signiert – sie ist nur für einen HuntersFeeder-Futterautomaten nutzbar, daher kann sie bedenkenlos öffentlich sein. Der Futterautomat akzeptiert nur eine offiziell signierte Datei.',
-      sha: 'SHA-256-Prüfsumme der neuesten Datei:',
+      t_title: 'Software des Futterautomaten aktualisieren', t_lead: 'Ich führe dich Schritt für Schritt. Es dauert etwa 10 Minuten.',
+      b_start: 'Los geht’s', b_back: 'Zurück', b_next: 'Weiter', b_ok: 'Alles passt, weiter', b_got: 'Heruntergeladen, weiter', b_tapped: 'Ich habe Update getippt', b_tofile: 'Aus Datei aktualisieren', b_home: 'Zur Startseite', b_again: 'Erneut versuchen',
+      p_h: 'Bevor du beginnst',
+      p_1: '<span><b>Der Akku des Futterautomaten hat mindestens 50 %.</b> Ist es weniger, lade ihn zuerst.</span>',
+      p_2: '<span>Der Motor steht still.</span>',
+      p_3: '<span><b>Schalte den Futterautomaten während des Updates nicht aus.</b></span>',
+      p_4: '<span>Einstellungen, Kalibrierung, Personen und Verlauf bleiben erhalten.</span>',
+      h_h: 'Wie möchtest du aktualisieren?',
+      h_w: 'Zu Hause, über das Heim-WLAN', h_ws: 'Am einfachsten. Bring den Futterautomaten nach Hause.',
+      h_f: 'Aus einer Datei', h_fs: 'Lade die Datei aufs Handy, dann geh zum Futterautomaten.',
+      w1_h: 'Bring den Futterautomaten nach Hause', w1_p: 'Stell ihn in die Nähe des Routers, damit er guten WLAN-Empfang hat.',
+      w2_h: 'Öffne die App des Futterautomaten', w2_p: 'Verbinde dein Handy mit dem WLAN des Futterautomaten und öffne %PATH%.',
+      w2_old: 'Keine Schaltfläche <b>📶 Over the home WiFi</b>? Der Futterautomat hat ältere Software, die nur aus einer Datei aktualisiert.',
+      w3_h: 'Wähle dein WLAN', w3_p: 'Tippe auf <b>📶 Over the home WiFi</b> → <b>Search for networks</b> → wähle dein WLAN → gib das Passwort ein.',
+      w3_s: 'Der Futterautomat sieht nur 2,4-GHz-Netze. Wenn du willst, hake „Remember this network“ an.',
+      w4_h: 'Tippe auf Update', w4_p: 'Der Futterautomat schaut selbst auf huntersfeeder.com nach und zeigt die neue Version <b class="d-ver"></b>. Tippe auf <b>Update</b> und bestätige.',
+      f1_h: 'Zuerst die Datei herunterladen', f1_p: 'Jetzt, solange du Internet hast. Wenn du mit dem Futterautomaten verbunden bist, hat das Handy kein Internet.',
+      f1_s: 'Die Datei wird auf dem Handy gespeichert, meist im Ordner Downloads.',
+      f2_h: 'Geh zum Futterautomaten', f2_p: 'Verbinde dein Handy mit seinem WLAN und öffne die App des Futterautomaten.',
+      f3_h: 'Datei wählen', f3_p: 'Öffne %PATH% → <b>📁 From a file</b> → <b>Choose file</b> und wähle die heruntergeladene Datei <b class="d-file"></b>.',
+      f3_q: 'Die Dateiauswahl öffnet sich nicht?', f3_a: 'Öffne die Adresse <b>192.168.4.1</b> im Browser (Safari oder Chrome), nicht in dem Fenster, das sich beim Verbinden mit dem WLAN von selbst öffnet, und versuche es dort.',
+      f3_oq: 'Nicht im Menü?', f3_oa: 'Bei älteren Versionen: <b>Menu → System info → Maintenance → Update firmware</b>.',
+      f4_h: 'Tippe auf Update', f4_p: 'Die App zeigt die neue Version <b class="d-ver"></b>. Tippe auf <b>Update</b> und bestätige.',
+      f4_w: '<b>Schließe die Seite nicht und bleib in der Nähe des Futterautomaten.</b>',
+      x_h: 'Warte ein paar Minuten', x_p: '<b>Schalte den Futterautomaten nicht aus.</b> Er startet neu und testet die neue Version. Der Motor dreht sich dabei nicht. Sein WLAN verschwindet kurz – dann verbinde dich wieder und schau in die App.',
+      x_s: 'Wenn etwas nicht funktioniert, <b>kehrt der Futterautomat selbst zur vorherigen Version zurück</b>. Nichts geht verloren.',
+      x_q: 'Was steht in der App?', x_ok: 'Die neue Version funktioniert', x_err: 'Eine Fehlermeldung ist erschienen',
+      ok_h: 'Fertig!', ok_p: 'Der Futterautomat hat die neue Version und füttert weiter wie bisher. Waidmannsheil!',
+      e_h: 'Keine Sorge – die alte Software bleibt', e_p: 'Der Futterautomat arbeitet weiter wie bisher. Such die Meldung:',
+      e1a: 'The battery is at … %', e1b: 'zuerst den Akku laden',
+      e2a: 'The motor is running', e2b: 'warten, bis er stoppt, und erneut versuchen',
+      e3a: 'Wrong password / Network out of range', e3b: 'Passwort prüfen; das Netz muss 2,4 GHz sein',
+      e4a: 'The network has no internet', e4b: 'ein anderes Netz versuchen oder aus Datei aktualisieren',
+      e5a: 'This is not a HuntersFeeder update file (.hfu)', e5b: 'du hast die falsche Datei gewählt',
+      e6a: 'The file is not official or is damaged', e6b: 'lade sie erneut von dieser Seite herunter',
+      e7a: 'The file did not arrive whole / The connection dropped', e7b: 'erneut versuchen, näher am Futterautomaten',
+      e8a: 'The feeder already has this version', e8b: 'kein Update nötig',
+      e_help: 'Klappt es immer noch nicht? Frag Bambi, den Assistenten unten rechts, oder <a href="index.html?m=test#kontakt">schreib uns</a>.',
+      o_h: 'Frühere Versionen', s_h: 'Ist die Datei sicher?',
+      s_p: 'Die Datei ist verschlüsselt und signiert – sie ist nur für einen HuntersFeeder-Futterautomaten nutzbar, daher kann sie bedenkenlos öffentlich sein. Der Futterautomat akzeptiert nur eine offiziell signierte Datei.',
       ft_home: 'Startseite', ft_man: 'Anleitung', ft_gal: 'Galerie'
     }
   };
-
-  /* strings the script writes into the release card */
   var D = {
-    sl: { load: 'Preverjam zadnjo različico …', none: 'Posodobitev še ni objavljena.', err: 'Podatkov o posodobitvi ni bilo mogoče naložiti. Preveri povezavo in osveži stran.',
-          lbl: 'Zadnja različica', ver: 'Različica', rel: 'izdana', file: 'datoteka', news: 'Kaj je novega', nonews: 'Popravki in izboljšave',
-          dl: 'Prenesi posodobitev', after: 'Datoteka se shrani na telefon, navadno v mapo Prenosi. Nato nadaljuj pri načinu 3.', gone: 'datoteka ni več na voljo', get: 'Prenesi', fileX: 'za posodobitev (.hfu)' },
-    en: { load: 'Checking the latest version …', none: 'No update has been published yet.', err: 'The update information could not be loaded. Check your connection and reload the page.',
-          lbl: 'Latest version', ver: 'Version', rel: 'released', file: 'file', news: 'What’s new', nonews: 'Fixes and improvements',
-          dl: 'Download update', after: 'The file is saved on your phone, usually in the Downloads folder. Then continue with way 3.', gone: 'file no longer available', get: 'Download', fileX: 'for the update (.hfu)' },
-    hr: { load: 'Provjeravam zadnju verziju …', none: 'Ažuriranje još nije objavljeno.', err: 'Podaci o ažuriranju nisu se mogli učitati. Provjeri vezu i osvježi stranicu.',
-          lbl: 'Zadnja verzija', ver: 'Verzija', rel: 'objavljena', file: 'datoteka', news: 'Što je novo', nonews: 'Popravci i poboljšanja',
-          dl: 'Preuzmi ažuriranje', after: 'Datoteka se sprema na mobitel, obično u mapu Preuzimanja. Zatim nastavi s načinom 3.', gone: 'datoteka više nije dostupna', get: 'Preuzmi', fileX: 'za ažuriranje (.hfu)' },
-    it: { load: 'Controllo l’ultima versione …', none: 'Nessun aggiornamento è ancora pubblicato.', err: 'Non è stato possibile caricare i dati dell’aggiornamento. Controlla la connessione e ricarica la pagina.',
-          lbl: 'Ultima versione', ver: 'Versione', rel: 'pubblicata il', file: 'file', news: 'Novità', nonews: 'Correzioni e miglioramenti',
-          dl: 'Scarica l’aggiornamento', after: 'Il file viene salvato sul telefono, di solito nella cartella Download. Poi continua con il modo 3.', gone: 'file non più disponibile', get: 'Scarica', fileX: 'di aggiornamento (.hfu)' },
-    de: { load: 'Prüfe die neueste Version …', none: 'Es wurde noch kein Update veröffentlicht.', err: 'Die Update-Daten konnten nicht geladen werden. Prüfe die Verbindung und lade die Seite neu.',
-          lbl: 'Neueste Version', ver: 'Version', rel: 'veröffentlicht am', file: 'Datei', news: 'Was ist neu', nonews: 'Fehlerbehebungen und Verbesserungen',
-          dl: 'Update herunterladen', after: 'Die Datei wird auf dem Handy gespeichert, meist im Ordner Downloads. Dann weiter mit Weg 3.', gone: 'Datei nicht mehr verfügbar', get: 'Herunterladen', fileX: 'für das Update (.hfu)' }
-  };
-  var NOTE = {
-    en: 'Button names are as in the English feeder app. If your app is in Slovenian, the path is Meni › Naprava › Posodobitev programa.',
-    hr: 'Aplikacija hranilice postoji na slovenskom i engleskom. Nazivi gumba i poruke ovdje su kao u engleskoj aplikaciji. Na slovenskom je put Meni › Naprava › Posodobitev programa.',
-    it: 'L’app del distributore esiste in sloveno e in inglese. Nomi dei pulsanti e messaggi qui sono come nell’app inglese. In sloveno il percorso è Meni › Naprava › Posodobitev programa.',
-    de: 'Die App des Futterautomaten gibt es auf Slowenisch und Englisch. Schaltflächen und Meldungen stehen hier wie in der englischen App. Auf Slowenisch lautet der Weg Meni › Naprava › Posodobitev programa.'
+    sl: { load: 'Preverjam zadnjo različico …', none: 'Posodobitev še ni objavljena.', err: 'Podatkov o posodobitvi ni bilo mogoče naložiti. Preveri povezavo in osveži stran.', ver: 'Različica', rel: 'izdana', nonews: 'Popravki in izboljšave', dl: 'Prenesi posodobitev', get: 'Prenesi', gone: 'datoteka ni več na voljo' },
+    en: { load: 'Checking the latest version …', none: 'No update has been published yet.', err: 'The update information could not be loaded. Check your connection and reload the page.', ver: 'Version', rel: 'released', nonews: 'Fixes and improvements', dl: 'Download update', get: 'Download', gone: 'file no longer available' },
+    hr: { load: 'Provjeravam zadnju verziju …', none: 'Ažuriranje još nije objavljeno.', err: 'Podaci o ažuriranju nisu se mogli učitati. Provjeri vezu i osvježi stranicu.', ver: 'Verzija', rel: 'objavljena', nonews: 'Popravci i poboljšanja', dl: 'Preuzmi ažuriranje', get: 'Preuzmi', gone: 'datoteka više nije dostupna' },
+    it: { load: 'Controllo l’ultima versione …', none: 'Nessun aggiornamento è ancora pubblicato.', err: 'Non è stato possibile caricare i dati dell’aggiornamento. Controlla la connessione e ricarica la pagina.', ver: 'Versione', rel: 'pubblicata il', nonews: 'Correzioni e miglioramenti', dl: 'Scarica l’aggiornamento', get: 'Scarica', gone: 'file non più disponibile' },
+    de: { load: 'Prüfe die neueste Version …', none: 'Es wurde noch kein Update veröffentlicht.', err: 'Die Update-Daten konnten nicht geladen werden. Prüfe die Verbindung und lade die Seite neu.', ver: 'Version', rel: 'veröffentlicht am', nonews: 'Fehlerbehebungen und Verbesserungen', dl: 'Update herunterladen', get: 'Herunterladen', gone: 'Datei nicht mehr verfügbar' }
   };
 
   var $ = function (id) { return document.getElementById(id); };
   var SL = {};
   document.querySelectorAll('[data-i18n]').forEach(function (el) { SL[el.getAttribute('data-i18n')] = el.innerHTML; });
-
   var lang = 'sl', latest = null, releases = null, state = 'load';
 
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -533,100 +475,85 @@ footer{text-align:center;padding:34px 20px 90px;margin-top:50px;color:var(--ink3
     if (!m) return esc(s || '');
     var d = new Date(+m[1], +m[2] - 1, +m[3]);   // local date: no UTC day shift
     try { return d.toLocaleDateString(LOCALE[lang], { day: 'numeric', month: 'long', year: 'numeric' }); }
-    catch (e) { return m[3].replace(/^0/, '') + '. ' + m[2].replace(/^0/, '') + '. ' + m[1]; }
+    catch (e) { return +m[3] + '. ' + +m[2] + '. ' + m[1]; }
   }
-  /* MB exactly as tools/hf_release.py writes {SIZE_MB}: bytes / 1048576, 2 decimals */
+  /* MB as tools/hf_release.py writes {SIZE_MB}: bytes / 1048576, 2 decimals */
   function fmtMB(b) {
     var x = b / 1048576;
-    try { return x.toLocaleString(LOCALE[lang], { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
-    catch (e) { return x.toFixed(2); }
+    try { return x.toLocaleString(LOCALE[lang], { minimumFractionDigits: 2, maximumFractionDigits: 2 }); } catch (e) { return x.toFixed(2); }
   }
-  function notesOf(r) {
-    var n = r && r.notes || {};
-    var t = (lang === 'sl' ? n.sl : (n.en || n.sl)) || '';
-    return String(t).trim();
-  }
+  function notesOf(r) { var n = r && r.notes || {}; return String((lang === 'sl' ? n.sl : (n.en || n.sl)) || '').trim(); }
   var okFile = function (f) { return typeof f === 'string' && /^[A-Za-z0-9._-]+\.hfu$/.test(f); };
   var okVer = function (v) { return typeof v === 'string' && /^[0-9A-Za-z.+_-]{1,16}$/.test(v); };
-
   var DL_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 17v2.5A1.5 1.5 0 0 0 5.5 21h13a1.5 1.5 0 0 0 1.5-1.5V17"/></svg>';
 
-  function renderCard() {
-    var t = D[lang], box = $('rel');
-    if (state !== 'ok') {
-      box.className = 'rel empty';
-      box.innerHTML = '<p class="state">' + esc(t[state]) + '</p>';
-      return;
+  function render() {
+    var t = D[lang], v = $('ver');
+    if (state === 'ok') {
+      var r = latest;
+      v.className = 'ver';
+      v.innerHTML = '<div class="v">' + esc(t.ver) + ' ' + esc(r.ver) + '</div>' +
+        '<div class="m">' + esc(t.rel) + ' ' + fmtDate(r.date) + (typeof r.size === 'number' ? ' · ' + fmtMB(r.size) + ' MB' : '') + '</div>' +
+        '<div class="n">' + esc(notesOf(r) || t.nonews) + '</div>';
+      /* permanent URL, saved under the versioned name the steps mention */
+      $('dlSlot').innerHTML = '<a class="btn dl" href="fw/HuntersFeeder-latest.hfu" download="' + esc(r.file) + '">' + DL_ICON +
+        '<span>' + esc(t.dl) + ' (' + esc(r.ver) + ')</span></a>';
+    } else {
+      v.className = 'ver empty';
+      v.innerHTML = '<span class="small">' + esc(t[state]) + '</span>';
+      $('dlSlot').innerHTML = state === 'load' ? '' : '<div class="box warn">' + esc(t[state]) + '</div>';
     }
-    var r = latest, news = notesOf(r);
-    box.className = 'rel';
-    box.innerHTML =
-      '<div class="lbl">' + esc(t.lbl) + '</div>' +
-      '<div class="ver">' + esc(t.ver) + ' ' + esc(r.ver) + '</div>' +
-      '<div class="meta">' + esc(t.rel) + ' ' + fmtDate(r.date) +
-        (typeof r.size === 'number' ? ' · ' + esc(t.file) + ' ' + fmtMB(r.size) + ' MB' : '') + '</div>' +
-      '<h2>' + esc(t.news) + '</h2>' +
-      '<p class="notes">' + esc(news || t.nonews) + '</p>' +
-      /* the permanent name, saved under the versioned name the steps mention */
-      '<a class="dl" href="fw/HuntersFeeder-latest.hfu" download="' + esc(r.file) + '">' + DL_ICON +
-        '<span>' + esc(t.dl) + ' (' + esc(r.ver) + ')</span></a>' +
-      '<p class="after">' + esc(t.after) + '</p>';
-  }
-
-  function renderOld() {
-    var sec = $('prejsnje');
-    if (!Array.isArray(releases)) { sec.hidden = true; return; }
-    var t = D[lang];
-    var rows = releases.filter(function (r) {
-      return r && okVer(r.ver) && !(latest && r.ver === latest.ver);
-    }).map(function (r) {
-      var link = (!r.gone && okFile(r.file))
-        ? '<a href="fw/' + esc(r.file) + '" download="' + esc(r.file) + '">' + esc(t.get) + '</a>'
-        : '<span class="gone">' + esc(t.gone) + '</span>';
-      var n = notesOf(r);
-      return '<li><b>' + esc(r.ver) + '</b><span>' + fmtDate(r.date) + '</span>' + link +
-        (n ? '<p>' + esc(n) + '</p>' : '') + '</li>';
-    });
-    sec.hidden = rows.length === 0;
+    document.querySelectorAll('.d-ver').forEach(function (e) { e.textContent = latest ? latest.ver : ''; });
+    document.querySelectorAll('.d-file').forEach(function (e) { e.textContent = latest ? latest.file : '(.hfu)'; });
+    if (latest && /^[0-9a-fA-F]{64}$/.test(latest.sha256 || '')) { $('sha').textContent = latest.sha256.toLowerCase(); $('shaWrap').hidden = false; }
+    var rows = Array.isArray(releases) ? releases.filter(function (r) { return r && okVer(r.ver) && !(latest && r.ver === latest.ver); }).map(function (r) {
+      var link = (!r.gone && okFile(r.file)) ? '<a href="fw/' + esc(r.file) + '" download="' + esc(r.file) + '">' + esc(t.get) + '</a>' : '<span>' + esc(t.gone) + '</span>';
+      return '<li><b>' + esc(r.ver) + '</b><span>' + fmtDate(r.date) + '</span>' + link + '</li>';
+    }) : [];
+    $('oldWrap').hidden = rows.length === 0;
     $('oldList').innerHTML = rows.join('');
-  }
-
-  function fillDyn() {
-    var v = latest ? latest.ver : '';
-    document.querySelectorAll('.d-ver').forEach(function (e) { e.textContent = v || '…'; });
-    document.querySelectorAll('.d-file').forEach(function (e) { e.textContent = latest ? latest.file : D[lang].fileX; });
-    if (latest && typeof latest.sha256 === 'string' && /^[0-9a-fA-F]{64}$/.test(latest.sha256)) {
-      $('sha').textContent = latest.sha256.toLowerCase(); $('shaWrap').hidden = false;
-    } else { $('shaWrap').hidden = true; }
   }
 
   function applyLang(l) {
     lang = LANGS.indexOf(l) >= 0 ? l : 'sl';
-    var tr = TR[lang] || {};
+    var tr = TR[lang] || {}, path = PATH[lang] || PATH.en;
     document.querySelectorAll('[data-i18n]').forEach(function (el) {
       var k = el.getAttribute('data-i18n');
-      var v = tr[k] != null ? tr[k] : SL[k];
-      el.innerHTML = String(v).replace(/%PATH%/g, (PATH[lang] || PATH.en));
+      el.innerHTML = String(tr[k] != null ? tr[k] : SL[k]).replace(/%PATH%/g, path);
     });
     document.documentElement.lang = lang;
-    var n = $('langnote');
-    if (NOTE[lang]) { n.textContent = NOTE[lang]; n.style.display = 'block'; } else n.style.display = 'none';
-    document.title = 'HuntersFeeder – ' + (tr.title || SL.title);
+    document.title = 'HuntersFeeder – ' + (tr.t_title || 'Posodobitev programa krmilnika');
     $('langSelect').value = lang;
-    renderCard(); renderOld(); fillDyn();
+    render();
   }
 
-  /* ---- language: ?lang= wins, then the one picked anywhere on the site ---- */
+  /* ---- the walk: one slide at a time, Back retraces the path taken ---- */
+  var slides = {}, hist = [], LAST = 8;
+  document.querySelectorAll('.slide').forEach(function (s) { slides[s.getAttribute('data-s')] = s; });
+  function show(id, back) {
+    Object.keys(slides).forEach(function (k) { slides[k].classList.remove('on', 'back'); });
+    var s = slides[id];
+    s.classList.add('on'); if (back) s.classList.add('back');
+    $('bar').style.width = Math.round(100 * (+s.getAttribute('data-p')) / LAST) + '%';
+    if (id !== 'start' || back) {
+      var y = $('guide').getBoundingClientRect().top + window.pageYOffset - 90;
+      if (window.pageYOffset > y) window.scrollTo(0, Math.max(0, y));
+      var h = s.querySelector('h2'); if (h) h.focus({ preventScroll: true });
+    }
+  }
+  document.addEventListener('click', function (e) {
+    var g = e.target.closest('[data-go]');
+    if (g) { hist.push(document.querySelector('.slide.on').getAttribute('data-s')); show(g.getAttribute('data-go')); return; }
+    if (e.target.closest('[data-back]') && hist.length) show(hist.pop(), true);
+  });
+
   var l0 = new URLSearchParams(location.search).get('lang');
   if (LANGS.indexOf(l0) < 0) { try { l0 = localStorage.getItem('hf_lang'); } catch (e) {} }
   applyLang(l0 || 'sl');
-  $('langSelect').addEventListener('change', function () {
-    try { localStorage.setItem('hf_lang', this.value); } catch (e) {}
-    applyLang(this.value);
-  });
+  show('start');
+  $('langSelect').addEventListener('change', function () { try { localStorage.setItem('hf_lang', this.value); } catch (e) {} applyLang(this.value); });
   $('year').textContent = new Date().getFullYear();
 
-  /* ---- data ---- */
   function getJSON(url) {
     return fetch(url, { cache: 'no-store' }).then(function (r) {
       if (r.status === 404) return null;
@@ -639,9 +566,9 @@ footer{text-align:center;padding:34px 20px 90px;margin-top:50px;color:var(--ink3
     if (j.product !== 'HuntersFeeder' || !okVer(j.ver) || !okFile(j.file)) throw new Error('bad latest.json');
     latest = j; state = 'ok';
   }).catch(function () { state = 'err'; }).then(function () {
-    renderCard(); fillDyn();
-    return getJSON('fw/releases.json').then(function (a) { releases = Array.isArray(a) ? a : null; }, function () { releases = null; });
-  }).then(renderOld);
+    render();
+    return getJSON('fw/releases.json').then(function (a) { releases = Array.isArray(a) ? a : null; }, function () {});
+  }).then(render);
 })();
 </script>
 <script src="js/chat.js"></script>

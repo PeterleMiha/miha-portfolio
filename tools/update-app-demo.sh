@@ -79,6 +79,15 @@ i = html.rfind("</body>")
 if i < 0: sys.exit("no </body> in " + sys.argv[1])
 html = html[:i] + "<script>\n" + js + "\n</script>\n" + html[i:]
 html = html.replace('<html lang="en"', '<html lang="%s"' % sys.argv[4], 1)
+# Visitors on http:// go to https:// (GitHub Pages' "Enforce HTTPS" is off so
+# that /fw/ stays plain http for the feeders). Must be the first <script> in
+# <head>, right after <meta charset>, on every HTML page of the site.
+import re
+REDIR = '<script>if (location.protocol === "http:") location.replace("https:" + location.href.slice(5));</script>'
+if REDIR not in html:
+    m = re.search(r'<meta charset[^>]*>\n?', html, re.I) or re.search(r'<head[^>]*>\n?', html, re.I)
+    if not m: sys.exit("no <head> in " + sys.argv[1])
+    html = html[:m.end()] + ('' if html[m.end()-1] == '\n' else '\n') + REDIR + '\n' + html[m.end():]
 open(sys.argv[3], "w", encoding="utf-8", newline="\n").write(html)
 EOF
 done

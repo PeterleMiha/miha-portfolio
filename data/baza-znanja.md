@@ -566,28 +566,47 @@ Krmilnik potrebuje pravo uro za urnik. Viri ure, od najbolj zaupanja vrednega:
 
 ---
 
-## 17. Posodobitev programa
+## 17. Posodobitev programa – kako posodobim krmilnik
 
-1. Datoteko za posodobitev (**.hfu**) dobiš od razvijalca (pišite prek kontaktnega obrazca ali na
-   mihapeterlea@gmail.com). Javne povezave za prenos zaenkrat ni. Shrani jo na telefon.
-2. Poveži se na WiFi krmilnika → Meni → Sistemski podatki → **Posodobi program** → izberi datoteko.
-3. Traja približno minuto. **Ne zapiraj strani in ostani blizu krmilnika.** Nato se krmilnik sam
-   ponovno zažene (~20 s); WiFi za trenutek izgine, poveži se znova.
+Zadnja različica, prenos datoteke in vsi koraki: **https://huntersfeeder.com/posodobitev.html**
 
-**Krmilnik datoteko preveri, preden jo namesti.** Če karkoli ni v redu, **program ostane
-nespremenjen**:
+**Preden začneš:** baterija krmilnika mora imeti **vsaj 50 %** (če manj, jo najprej napolni);
+motor mora mirovati; **med posodobitvijo krmilnika ne izklapljaj** (posodobitev in preizkus
+trajata nekaj minut). Nastavitve, kalibracija, osebe in zgodovina ostanejo.
+
+V aplikaciji krmilnika: **Meni → Naprava → Posodobitev programa**. Trije načini, vsi namestijo isto:
+
+1. **📶 Prek domačega WiFi (najlažje):** krmilnik prinesi domov blizu usmerjevalnika, izberi
+   Prek domačega WiFi → Poišči omrežja → svoj WiFi → geslo (samo 2,4 GHz). Krmilnik sam pogleda
+   na huntersfeeder.com in pokaže novo različico → Posodobi → potrdi.
+2. **📱 Prek dostopne točke telefona (v gozdu):** na telefonu pripravi osebno dostopno točko
+   (iPhone: »Maksimiziraj združljivost«; Android: pas 2,4 GHz), a je še ne vklopi. V aplikaciji
+   vpiši njeno ime in geslo, potrdi, nato jo vklopi. Krmilnik se v 5 minutah poveže, posodobi
+   sam in ponovno zažene.
+3. **📁 Iz datoteke:** dokler imaš internet, na telefon prenesi datoteko .hfu (gumb »Prenesi
+   posodobitev« na https://huntersfeeder.com/posodobitev.html). Pri krmilniku: Iz datoteke →
+   Izberi datoteko → Posodobi → potrdi. Ne zapiraj strani in ostani blizu.
+
+**Po posodobitvi** krmilnik novo različico do 2,5 minute preizkuša (motor se ne vrti; aplikacija
+piše »Preverjam novo različico … Ne izklopi krmilnika!«). Če kaj ne deluje, se **sam vrne na
+prejšnjo različico** – nič ni izgubljeno.
+
+**Krmilnik datoteko preveri, preden jo namesti.** Če karkoli ni v redu, **ostane star program**:
 
 | Sporočilo | Pomen in rešitev |
 |---|---|
+| Baterija ima … %. Za posodobitev potrebuje vsaj 50 % | najprej napolni baterijo |
+| Motor teče | počakaj, da se ustavi, in poskusi znova |
+| Napačno geslo / Omrežja ni v dosegu | preveri geslo; omrežje mora biti 2,4 GHz |
+| Omrežje nima interneta | poskusi drugo omrežje ali način iz datoteke |
 | To ni datoteka za posodobitev (.hfu) | izbral si napačno datoteko |
-| Motor teče | počakaj, da se ustavi |
-| Baterija je prešibka | najprej napolni baterijo |
-| Datoteka ni uradna ali je poškodovana | prosi razvijalca za novo kopijo |
-| Ta datoteka ni za ta krmilnik | napačna različica za tvojo napravo |
+| Datoteka ni uradna ali je poškodovana | prenesi jo znova s strani za posodobitev |
+| Ta datoteka ni za ta krmilnik | napačna datoteka za tvojo napravo |
 | Datoteka ni prišla cela / povezava se je prekinila | poskusi znova, bližje krmilniku |
 | To različico krmilnik že ima | posodobitev ni potrebna |
 
 Če se izbira datoteke ne odpre, odpri 192.168.4.1 v Safariju ali Chromu (ne v vgrajenem oknu portala).
+Datoteka .hfu je šifrirana in podpisana – uporabna je samo za krmilnik HuntersFeeder, zato je javna.
 
 ---
 

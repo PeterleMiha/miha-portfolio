@@ -317,7 +317,7 @@ footer{text-align:center;padding:34px 20px 90px;color:var(--ink3);font-size:14px
       <div class="path">Meni <i>›</i> Naprava <i>›</i> Kalibracija</div>
       <p>Zaženi kalibracijo motorja <b>s polnim sodom</b>. Motor se vrti približno <b>10 sekund</b> in iztrese nekaj krme. Krmilnik si zapomni, kaj je za motor normalno, in kasneje sam prepozna zamašen ali zagozden polž.</p>
       <div class="box stop"><b>Varnost:</b> med kalibracijo in krmljenjem imej roke stran od polža.</div>
-      <div class="box info">Brez kalibracije krmilnik ne zazna, če se polž zatakne. Ponovi jo po menjavi motorja, polža ali vrste krme.</div>
+      <div class="box info">Brez kalibracije krmilnik ne zazna, če se polž zatakne. Ponovi jo po menjavi motorja, polža ali vrste krme. Ko baterijo ponovno priklopiš (nova ali izpraznjena), te aplikacija sama vpraša <span class="ui">Kalibriram motor?</span> – vsak baterijski paket poganja motor malo drugače, zato pritisni <span class="ui">Kalibriraj zdaj</span>.</div>
     </div>
     <figure class="shot"><img src="Slike/manual/10-kalibracija.webp" alt="Stran Kalibracija z gumbom za kalibracijo motorja" loading="lazy"><figcaption>Gumb za kalibracijo motorja</figcaption></figure>
   </div>
@@ -329,7 +329,7 @@ footer{text-align:center;padding:34px 20px 90px;color:var(--ink3);font-size:14px
       <ol>
         <li><b>Vklopi Samodejno krmljenje</b> (①) – ob prvem zagonu je <b>izklopljeno</b>.</li>
         <li>Izberi <b>Kdaj</b> (②): ob fiksni uri ali <b>zamik od mraka</b> (③, od 4 ure prej do 4 ure kasneje). Poletni in zimski čas se upoštevata sama.</li>
-        <li>Pod <b>Koliko</b> nastavi čas delovanja motorja (privzeto 5 s) in hitrost. Več o tem v <a href="#nastavitve" data-go="nastavitve">Osnovnih nastavitvah</a>.</li>
+        <li>Pod <b>Koliko</b> nastavi <b>čas izmeta</b> (privzeto 5 s) in <b>širino raztrosa</b>. Več o tem v <a href="#nastavitve" data-go="nastavitve">Osnovnih nastavitvah</a>.</li>
       </ol>
       <p>Nastavitve se shranijo same, ko spustiš drsnik ali pritisneš stikalo.</p>
     </div>
@@ -341,15 +341,16 @@ footer{text-align:center;padding:34px 20px 90px;color:var(--ink3);font-size:14px
       <h3><span class="n">8</span>Preveri, da vse deluje</h3>
       <p>Na prvi strani (<span class="ui">Pregled</span>) preveri:</p>
       <ol>
+        <li><b>Baterija</b>: šest črtic in napetost (npr. 12,40 V). Približen odstotek pokaže <span class="ui">?</span>. Ko ostane ena črtica, jo napolni.</li>
+        <li><b>Signal</b>: črtice, odstotek, tehnologija (Cat-M, 2G ali NB-IoT) in ime omrežja, npr. »HoT · A1«. Dotik kartice odpre <span class="ui">SIM in omrežje</span>.</li>
         <li><b>Količina krme</b>: »Hrana zaznana«, kartica je zelena.</li>
-        <li><b>Baterija</b>: odstotek; pod 20 % jo napolni.</li>
-        <li><b>Signal</b>: črtice in tehnologija (Cat-M, 2G ali NB-IoT) ter ime omrežja, npr. »HoT · A1«.</li>
         <li><b>Naslednje krmljenje</b>: prava ura.</li>
+        <li><b>Krmi zdaj</b>: ročno krmljenje takoj.</li>
       </ol>
       <p><b>Preizkusi SMS:</b> s svojega telefona pošlji na številko kartice v krmilniku <kbd>INFO</kbd>. V minuti dobiš odgovor z baterijo, signalom, hrano in naslednjim krmljenjem.</p>
       <div class="box tip">Ne dobiš odgovora? Poglej <a href="#tezave" data-go="tezave">Težave → SMS ne pride</a>. Pri kartici Telemach preberi <a href="#omrezje-telemach" data-go="omrezje">to opombo</a>.</div>
     </div>
-    <figure class="shot"><img src="Slike/manual/02-pregled.webp" alt="Prva stran: količina krme, baterija, signal, naslednje krmljenje, Krmi zdaj" loading="lazy"><figcaption>① krma · ② baterija · ③ signal · ④ naslednje krmljenje · ⑤ Krmi zdaj</figcaption></figure>
+    <figure class="shot"><img src="Slike/manual/02-pregled.webp" alt="Prva stran: baterija, signal, količina krme, naslednje krmljenje, Krmi zdaj" loading="lazy"><figcaption>① baterija · ② signal · ③ krma · ④ naslednje krmljenje · ⑤ Krmi zdaj</figcaption></figure>
   </div>
 
   <div class="step noimg">
@@ -574,12 +575,12 @@ footer{text-align:center;padding:34px 20px 90px;color:var(--ink3);font-size:14px
     <div>
       <div class="path">Krmljenje <i>›</i> Koliko</div>
       <ul>
-        <li><b>Čas delovanja motorja</b> (①) – 1 do 120 sekund na krmljenje (privzeto 5 s).</li>
-        <li><b>Hitrost motorja</b> (②) – 0–100 %. Ko premakneš drsnik, se pokaže gumb <span class="ui">Testiraj 2,5 s</span>, da vidiš, koliko pade.</li>
+        <li><b>Čas izmeta</b> (①) – koliko sekund motor meče krmo pri enem krmljenju: v aplikaciji 1 do 20 s (privzeto 5 s), s SMS-om do 120 s.</li>
+        <li><b>Širina raztrosa</b> (②) – hitrost motorja 0–100 %: hitreje vrže krmo dlje in širše. Ko premakneš drsnik, se pokaže gumb <span class="ui">Testiraj 2,5 s</span>, da vidiš, koliko pade.</li>
       </ul>
-      <div class="box tip">Najprej nastavi hitrost, nato s časom določi količino. Vlažna ali sprijeta krma pada slabše – če pade premalo, najprej preveri krmo.</div>
+      <div class="box tip">Najprej nastavi širino raztrosa, nato s časom izmeta določi količino. Vlažna ali sprijeta krma pada slabše – če pade premalo, najprej preveri krmo.</div>
     </div>
-    <figure class="shot"><img src="Slike/manual/04b-koliko.webp" alt="Čas delovanja motorja in hitrost motorja" loading="lazy"><figcaption>① čas · ② hitrost</figcaption></figure>
+    <figure class="shot"><img src="Slike/manual/04b-koliko.webp" alt="Čas izmeta in širina raztrosa" loading="lazy"><figcaption>① čas izmeta · ② širina raztrosa</figcaption></figure>
   </div>
 
   <h3 class="sub" id="nast-rocno">C · Ročno krmljenje</h3>
@@ -764,6 +765,7 @@ footer{text-align:center;padding:34px 20px 90px;color:var(--ink3);font-size:14px
       </ol>
       <div class="box warn"><b>»Šibkeje kot ob nastavitvi«</b> pomeni zamašen polž, vlažno krmo ali nizko baterijo. Očisti, napolni in ponovi kalibracijo.</div>
       <div class="box stop"><b>Prenapetost motorja:</b> krmilnik motor izklopi sam. Ponovi kalibracijo; če se ponovi, <b>ne krmi več in pokliči podporo</b>.</div>
+      <div class="box warn"><b>»Motor ni dobil napetosti«</b> (pri kalibraciji): baterijski booster ne deluje. Izklopi baterijo, počakaj 10 sekund, jo ponovno vklopi in ponovi kalibracijo. Če aplikacija nato pokaže <b>»Težava je v bateriji«</b>, je kriv baterijski paket – obrni se na podporo.</div>
     </div>
     <figure class="shot"><img src="Slike/manual/10-kalibracija.webp" alt="Kalibracija motorja" loading="lazy"><figcaption>Meni › Kalibracija</figcaption></figure>
   </div>
@@ -771,27 +773,38 @@ footer{text-align:center;padding:34px 20px 90px;color:var(--ink3);font-size:14px
   <h3 class="sub" id="vz-posodobitev">D · Posodobitev programa</h3>
   <div class="step noimg">
     <div>
-      <div class="path">Meni <i>›</i> Posodobitev programa</div>
-      <p><b>Stran <a href="posodobitev.html">Posodobitev programa</a> te vodi korak za korakom</b> in ima gumb za prenos zadnje različice.</p>
-      <div class="box warn"><b>Baterija krmilnika mora imeti vsaj 50 %.</b> Motor mora mirovati. <b>Med posodobitvijo krmilnika ne izklapljaj</b> – posodobitev in preizkus nove različice trajata nekaj minut. Nastavitve, kalibracija, osebe in zgodovina ostanejo.</div>
-      <p>Posodobiš lahko na dva načina; oba namestita isto:</p>
-      <ul>
-        <li><b>📶 Prek domačega WiFi</b> (najlažje) – krmilnik doma poveži na svoj WiFi (2,4 GHz). Sam pogleda na huntersfeeder.com in pokaže novo različico; tapni <span class="ui">Posodobi</span>.</li>
-        <li><b>📁 Iz datoteke</b> – datoteko <b>.hfu</b> najprej, dokler imaš internet, preneseš s strani <a href="posodobitev.html">Posodobitev programa</a>, nato jo pri krmilniku izbereš z <span class="ui">Izberi datoteko</span>.</li>
-      </ul>
-      <p><b>Po posodobitvi</b> se krmilnik ponovno zažene in novo različico preizkusi (motor se ne vrti; krmilnika ne izklapljaj). Če kaj ne deluje, se <b>sam vrne na prejšnjo različico</b> – nič ni izgubljeno.</p>
+      <div class="path">Meni <i>›</i> Naprava <i>›</i> Posodobitev programa</div>
+      <p>Aplikacija te vodi <b>korak za korakom</b>, en korak na zaslon. Datoteko za prenos in enak vodič najdeš tudi na strani <a href="posodobitev.html">Posodobitev programa</a>.</p>
+      <div class="box warn"><b>Baterija krmilnika mora imeti vsaj 50 %</b> (aplikacija na prvem zaslonu pokaže odstotek). Motor mora mirovati. <b>Med posodobitvijo krmilnika ne izklapljaj.</b> Nastavitve, kalibracija, osebe in zgodovina ostanejo.</div>
+      <ol>
+        <li>Odpri <span class="ui">Meni → Posodobitev programa</span> (skupina Naprava) in tapni <span class="ui">Začni</span>.</li>
+        <li>Izberi način: <b>📶 Doma prek domačega WiFi</b> (najlažje – krmilnik sam prenese zadnjo različico) ali <b>📁 Iz datoteke</b> (datoteko .hfu si prej prenesel na telefon).</li>
+        <li><b>WiFi:</b> krmilnik sam poišče omrežja. Tapni svoje, vpiši geslo in <span class="ui">Poveži</span>. Krmilnik se poveže, preveri huntersfeeder.com in pokaže <b>»Na voljo je nova različica«</b>.<br><b>Datoteka:</b> tapni <span class="ui">Izberi datoteko</span> in izberi preneseno datoteko (navadno v mapi Prenosi).</li>
+        <li>Tapni <span class="ui">Posodobi</span> in potrdi. Ne zapiraj strani.</li>
+        <li>Krmilnik se ponovno zažene in novo različico do 2,5 minute preizkuša (motor se ne vrti). Ko se znova povežeš, aplikacija pove <b>»Nova različica … deluje«</b>. Če kaj ne deluje, se <b>sam vrne na prejšnjo različico</b> – nič ni izgubljeno.</li>
+      </ol>
+      <div class="strip-hint">← podrsaj za naslednji korak →</div>
+      <div class="shots strip">
+        <figure class="shot"><img src="Slike/manual/12a-meni-posodobitev.webp" alt="Meni: Posodobitev programa v skupini Naprava" loading="lazy"><figcaption><b>1.</b> Meni › Posodobitev programa</figcaption></figure>
+        <figure class="shot"><img src="Slike/manual/12b-nacin.webp" alt="Kako želiš posodobiti: doma prek WiFi ali iz datoteke" loading="lazy"><figcaption><b>2.</b> ① doma prek WiFi · ② iz datoteke</figcaption></figure>
+        <figure class="shot"><img src="Slike/manual/12c-omrezja.webp" alt="Seznam omrežij WiFi, ki jih vidi krmilnik" loading="lazy"><figcaption><b>3.</b> Izberi svoj WiFi in vpiši geslo</figcaption></figure>
+        <figure class="shot"><img src="Slike/manual/12d-nova.webp" alt="Na voljo je nova različica, gumb Posodobi" loading="lazy"><figcaption><b>4.</b> Nova različica · Posodobi</figcaption></figure>
+        <figure class="shot"><img src="Slike/manual/12e-datoteka.webp" alt="Iz datoteke: gumb Izberi datoteko" loading="lazy"><figcaption>Iz datoteke: Izberi datoteko</figcaption></figure>
+      </div>
+      <p style="margin-top:18px">Če ne uspe, aplikacija pokaže sporočilo in rešitev; <b>star program ostane</b>:</p>
       <table>
         <tr><th>Sporočilo</th><th>Rešitev</th></tr>
         <tr><td>Baterija ima … %. Za posodobitev potrebuje vsaj 50 %</td><td>najprej napolni baterijo</td></tr>
-        <tr><td>Motor teče</td><td>počakaj, da se ustavi, in poskusi znova</td></tr>
+        <tr><td>Krmilnik ne vidi nobenega omrežja</td><td>prinesi ga bližje usmerjevalniku; vidi samo omrežja 2,4 GHz</td></tr>
         <tr><td>Napačno geslo / Omrežja ni v dosegu</td><td>preveri geslo; omrežje mora biti 2,4 GHz</td></tr>
-        <tr><td>Omrežje nima interneta</td><td>poskusi drugo omrežje ali posodobitev iz datoteke</td></tr>
+        <tr><td>Omrežje nima interneta</td><td>poskusi drugo omrežje ali posodobi iz datoteke</td></tr>
+        <tr><td>Motor teče</td><td>počakaj, da se ustavi, in poskusi znova</td></tr>
         <tr><td>To ni datoteka za posodobitev (.hfu)</td><td>izbral si napačno datoteko</td></tr>
         <tr><td>Datoteka ni uradna ali je poškodovana</td><td>prenesi jo znova s strani Posodobitev programa</td></tr>
         <tr><td>Datoteka ni prišla cela / povezava se je prekinila</td><td>poskusi znova, bližje krmilniku</td></tr>
-        <tr><td>To različico krmilnik že ima</td><td>posodobitev ni potrebna</td></tr>
+        <tr><td>To ni novejša različica / To različico krmilnik že ima</td><td>posodobitev ni potrebna</td></tr>
       </table>
-      <div class="box tip">Če se izbira datoteke ne odpre, odpri <kbd>192.168.4.1</kbd> v Safariju ali Chromu (ne v oknu, ki se odpre samo).</div>
+      <div class="box tip">Ni izbire »Doma prek domačega WiFi«? Krmilnik ima starejši program (do 3.0.1), ki zna samo posodobitev iz datoteke – pri starejših je tudi pot <span class="ui">Meni → Sistemski podatki → Vzdrževanje → Posodobi program</span>. Če se izbira datoteke ne odpre, odpri <kbd>192.168.4.1</kbd> v Safariju ali Chromu (ne v oknu, ki se odpre samo).</div>
     </div>
   </div>
 
@@ -839,7 +852,7 @@ footer{text-align:center;padding:34px 20px 90px;color:var(--ink3);font-size:14px
   <h3 class="sub">Krmljenje in motor</h3>
   <details class="q"><summary>Krmilnik ni krmil ob nastavljeni uri</summary><div class="a">Preveri po vrsti: je <b>samodejno krmljenje vklopljeno</b>? Je baterija nad 5 %? Motor ni zagozden? Sod ni »zaklenjen« zaradi praznega senzorja? Ima krmilnik pravo uro (Pregled)? Odpri aplikacijo – telefon nastavi uro.</div></details>
   <details class="q"><summary>Pošilja »PRESKOCENO, PRAZNO - dopolni!«</summary><div class="a">Senzor je trikrat zapored zaznal prazen sod, zato je krmljenje po urniku ustavljeno. Napolni sod; ob naslednjem času se odklene sam, ali pritisni <span class="ui">Napolnil sod</span>.</div></details>
-  <details class="q"><summary>Pade premalo ali preveč krme</summary><div class="a">Spremeni čas delovanja ali hitrost v <span class="ui">Krmljenje → Koliko</span> in preizkusi s <span class="ui">Testiraj 2,5 s</span>. Vlažna ali sprijeta krma pada slabše.</div></details>
+  <details class="q"><summary>Pade premalo ali preveč krme</summary><div class="a">Spremeni čas izmeta ali širino raztrosa v <span class="ui">Krmljenje → Koliko</span> in preizkusi s <span class="ui">Testiraj 2,5 s</span>. Vlažna ali sprijeta krma pada slabše.</div></details>
   <details class="q"><summary>Prišel je SMS »motor blokiran«</summary><div class="a">Motor stoji? Odstrani oviro iz polža, nato pošlji <kbd>KALIBRIRAJ</kbd>. Podrobno: <a href="#vz-motor" data-go="vzdrzevanje">Zagozden motor</a>. Če ostane blokiran, je motor ali polž morda poškodovan – pokliči podporo.</div></details>
 
   <h3 class="sub">Baterija, WiFi in aplikacija</h3>

@@ -72,6 +72,11 @@ b{color:var(--ink)}
 .ver .n{color:var(--ink2);font-size:17px;margin-top:12px;white-space:pre-line}
 .ver.empty{background:var(--panel);border-color:var(--line)}
 
+/* the app's own screen for this step (Slike/manual = Slovene app, Slike/posodobitev/en = English app) */
+.scr{margin:18px auto 0;width:min(240px,62vw)}
+.scr img{display:block;width:100%;height:auto;max-height:52vh;object-fit:contain;object-position:top;border-radius:22px;
+  border:1px solid rgba(233,195,123,.28);box-shadow:0 12px 30px rgba(0,0,0,.45);background:#ECEBE4}
+
 /* checklist */
 .check{list-style:none;margin:10px 0 0;padding:0}
 .check li{display:flex;gap:14px;align-items:flex-start;padding:14px 16px;margin:0 0 10px;background:var(--panel);border:1px solid var(--line);border-radius:16px;color:var(--ink2)}
@@ -169,23 +174,23 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
     <div class="nav"><button class="btn ghost" data-back data-i18n="b_back">Nazaj</button><button class="btn" data-go="w2" data-i18n="b_next">Naprej</button></div>
   </section>
   <section class="slide" data-s="w2" data-p="4">
-    <div class="em" aria-hidden="true">📱</div>
     <h2 tabindex="-1" data-i18n="w2_h">Odpri aplikacijo krmilnika</h2>
-    <p data-i18n="w2_p">S telefonom se poveži na WiFi krmilnika in odpri %PATH%.</p>
-    <div class="box warn" data-i18n="w2_old">Ni gumba <b>📶 Prek domačega WiFi</b>? Krmilnik ima starejši program, ki zna samo posodobitev iz datoteke.</div>
+    <p data-i18n="w2_p">S telefonom se poveži na WiFi krmilnika, odpri %PATH% in tapni <b>Začni</b>.</p>
+    <div class="box warn" data-i18n="w2_old">Ni izbire <b>📶 Doma prek domačega WiFi</b>? Krmilnik ima starejši program (do 3.0.1), ki zna samo posodobitev iz datoteke.</div>
+    <figure class="scr"><img data-scr="12a-meni-posodobitev" alt="" loading="lazy" width="390" height="844"></figure>
     <div class="nav"><button class="btn ghost" data-back data-i18n="b_back">Nazaj</button><button class="btn alt" data-go="f1" data-i18n="b_tofile">Posodobi iz datoteke</button><button class="btn" data-go="w3" data-i18n="b_next">Naprej</button></div>
   </section>
   <section class="slide" data-s="w3" data-p="5">
-    <div class="em" aria-hidden="true">📶</div>
     <h2 tabindex="-1" data-i18n="w3_h">Izberi svoj WiFi</h2>
-    <p data-i18n="w3_p">Tapni <b>📶 Prek domačega WiFi</b> → <b>Poišči omrežja</b> → izberi svoj WiFi → vpiši geslo.</p>
-    <p class="small" data-i18n="w3_s">Krmilnik vidi samo omrežja 2,4 GHz. Če želiš, obkljukaj »Zapomni si«.</p>
+    <p data-i18n="w3_p">Tapni <b>📶 Doma prek domačega WiFi</b>. Krmilnik sam poišče omrežja: tapni svoj WiFi, vpiši geslo in tapni <b>Poveži</b>.</p>
+    <p class="small" data-i18n="w3_s">Krmilnik vidi samo omrežja 2,4 GHz. Tvojega ni na seznamu? Tapni »Poišči znova« ali prinesi krmilnik bližje usmerjevalniku.</p>
+    <figure class="scr"><img data-scr="12c-omrezja" alt="" loading="lazy" width="390" height="844"></figure>
     <div class="nav"><button class="btn ghost" data-back data-i18n="b_back">Nazaj</button><button class="btn" data-go="w4" data-i18n="b_next">Naprej</button></div>
   </section>
   <section class="slide" data-s="w4" data-p="6">
-    <div class="em" aria-hidden="true">⬇️</div>
     <h2 tabindex="-1" data-i18n="w4_h">Tapni Posodobi</h2>
-    <p data-i18n="w4_p">Krmilnik sam pogleda na huntersfeeder.com in pokaže novo različico <b class="d-ver"></b>. Tapni <b>Posodobi</b> in potrdi.</p>
+    <p data-i18n="w4_p">Krmilnik se poveže, sam preveri huntersfeeder.com in pokaže »Na voljo je nova različica« <b class="d-ver"></b>. Tapni <b>Posodobi</b> in potrdi.</p>
+    <figure class="scr"><img data-scr="12d-nova" alt="" loading="lazy" width="390" height="844"></figure>
     <div class="nav"><button class="btn ghost" data-back data-i18n="b_back">Nazaj</button><button class="btn" data-go="wait" data-i18n="b_tapped">Tapnil sem Posodobi</button></div>
   </section>
 
@@ -204,11 +209,11 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
     <div class="nav"><button class="btn ghost" data-back data-i18n="b_back">Nazaj</button><button class="btn" data-go="f3" data-i18n="b_next">Naprej</button></div>
   </section>
   <section class="slide" data-s="f3" data-p="5">
-    <div class="em" aria-hidden="true">📁</div>
     <h2 tabindex="-1" data-i18n="f3_h">Izberi datoteko</h2>
-    <p data-i18n="f3_p">Odpri %PATH% → <b>📁 Iz datoteke</b> → <b>Izberi datoteko</b> in izberi preneseno datoteko <b class="d-file"></b>.</p>
+    <p data-i18n="f3_p">Odpri %PATH% → <b>Začni</b> → <b>📁 Iz datoteke</b> → <b>Izberi datoteko</b> in izberi preneseno datoteko <b class="d-file"></b>.</p>
     <details class="more"><summary data-i18n="f3_q">Izbira datoteke se ne odpre?</summary><p data-i18n="f3_a">Odpri naslov <b>192.168.4.1</b> v brskalniku (Safari ali Chrome), ne v oknu, ki se odpre samo ob povezavi na WiFi, in poskusi tam.</p></details>
     <details class="more"><summary data-i18n="f3_oq">Tega v meniju ni?</summary><p data-i18n="f3_oa">Pri starejših različicah: <b>Meni → Sistemski podatki → Vzdrževanje → Posodobi program</b>.</p></details>
+    <figure class="scr"><img data-scr="12e-datoteka" alt="" loading="lazy" width="390" height="844"></figure>
     <div class="nav"><button class="btn ghost" data-back data-i18n="b_back">Nazaj</button><button class="btn" data-go="f4" data-i18n="b_next">Naprej</button></div>
   </section>
   <section class="slide" data-s="f4" data-p="6">
@@ -244,6 +249,7 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
     <table>
       <tr><td data-i18n="e1a">Baterija ima … %</td><td data-i18n="e1b">najprej napolni baterijo</td></tr>
       <tr><td data-i18n="e2a">Motor teče</td><td data-i18n="e2b">počakaj, da se ustavi, in poskusi znova</td></tr>
+      <tr><td data-i18n="e9a">Krmilnik ne vidi nobenega omrežja</td><td data-i18n="e9b">prinesi ga bližje usmerjevalniku; vidi samo omrežja 2,4 GHz</td></tr>
       <tr><td data-i18n="e3a">Napačno geslo / Omrežja ni v dosegu</td><td data-i18n="e3b">preveri geslo; omrežje mora biti 2,4 GHz</td></tr>
       <tr><td data-i18n="e4a">Omrežje nima interneta</td><td data-i18n="e4b">poskusi drugo omrežje ali posodobi iz datoteke</td></tr>
       <tr><td data-i18n="e5a">To ni datoteka za posodobitev (.hfu)</td><td data-i18n="e5b">izbral si napačno datoteko</td></tr>
@@ -275,8 +281,8 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
   var LOCALE = { sl: 'sl-SI', en: 'en-GB', hr: 'hr-HR', it: 'it-IT', de: 'de-DE' };
   var P = '<span class="path">';
   var PATH = {
-    sl: P + 'Meni <i>›</i> Posodobitev programa</span>',
-    en: P + 'Menu <i>›</i> Firmware update</span>'
+    sl: P + 'Meni <i>›</i> Naprava <i>›</i> Posodobitev programa</span>',
+    en: P + 'Menu <i>›</i> Device <i>›</i> Firmware update</span>'
   };
 
   /* Slovenian lives in the HTML. The feeder app exists in Slovenian and English
@@ -295,15 +301,15 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
       h_w: 'At home, over your home WiFi', h_ws: 'The easiest. Bring the feeder home.',
       h_f: 'From a file', h_fs: 'Download the file to your phone, then go to the feeder.',
       w1_h: 'Bring the feeder home', w1_p: 'Put it close to your router, so it has a good WiFi signal.',
-      w2_h: 'Open the feeder app', w2_p: 'Connect your phone to the feeder’s WiFi and open %PATH%.',
-      w2_old: 'No <b>📶 Over the home WiFi</b> button? The feeder has older software that can only update from a file.',
-      w3_h: 'Choose your WiFi', w3_p: 'Tap <b>📶 Over the home WiFi</b> → <b>Search for networks</b> → pick your WiFi → enter the password.',
-      w3_s: 'The feeder only sees 2.4 GHz networks. If you like, tick “Remember this network”.',
-      w4_h: 'Tap Update', w4_p: 'The feeder checks huntersfeeder.com by itself and shows the new version <b class="d-ver"></b>. Tap <b>Update</b> and confirm.',
+      w2_h: 'Open the feeder app', w2_p: 'Connect your phone to the feeder’s WiFi, open %PATH% and tap <b>Start</b>.',
+      w2_old: 'No <b>📶 At home, over your WiFi</b> choice? The feeder has older software (up to 3.0.1) that can only update from a file.',
+      w3_h: 'Choose your WiFi', w3_p: 'Tap <b>📶 At home, over your WiFi</b>. The feeder searches for networks itself: tap your WiFi, enter the password and tap <b>Connect</b>.',
+      w3_s: 'The feeder only sees 2.4 GHz networks. Yours is not in the list? Tap “Search again” or bring the feeder closer to the router.',
+      w4_h: 'Tap Update', w4_p: 'The feeder connects, checks huntersfeeder.com by itself and shows “A new version is available” <b class="d-ver"></b>. Tap <b>Update</b> and confirm.',
       f1_h: 'First, download the file', f1_p: 'Now, while you have internet. Once you are connected to the feeder, your phone has no internet.',
       f1_s: 'The file is saved on your phone, usually in the Downloads folder.',
       f2_h: 'Go to the feeder', f2_p: 'Connect your phone to the feeder’s WiFi and open the feeder app.',
-      f3_h: 'Choose the file', f3_p: 'Open %PATH% → <b>📁 From a file</b> → <b>Choose file</b> and pick the downloaded file <b class="d-file"></b>.',
+      f3_h: 'Choose the file', f3_p: 'Open %PATH% → <b>Start</b> → <b>📁 From a file</b> → <b>Choose file</b> and pick the downloaded file <b class="d-file"></b>.',
       f3_q: 'Choosing a file does not open?', f3_a: 'Open the address <b>192.168.4.1</b> in the browser (Safari or Chrome), not in the window that opens by itself when you connect to the WiFi, and try there.',
       f3_oq: 'Not in the menu?', f3_oa: 'On older versions: <b>Menu → System info → Maintenance → Update firmware</b>.',
       f4_h: 'Tap Update', f4_p: 'The app shows the new version <b class="d-ver"></b>. Tap <b>Update</b> and confirm.',
@@ -315,6 +321,8 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
       e_h: 'No worries – the old software stays', e_p: 'The feeder keeps working as before. Find the message:',
       e1a: 'The battery is at … %', e1b: 'charge the battery first',
       e2a: 'The motor is running', e2b: 'wait until it stops and try again',
+      e9a: 'The feeder does not see any network',
+      e9b: 'bring it closer to the router; it only sees 2.4 GHz networks',
       e3a: 'Wrong password / Network out of range', e3b: 'check the password; the network must be 2.4 GHz',
       e4a: 'The network has no internet', e4b: 'try another network or update from a file',
       e5a: 'This is not a HuntersFeeder update file (.hfu)', e5b: 'you picked the wrong file',
@@ -338,15 +346,15 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
       h_w: 'Kod kuće, preko kućnog WiFi-ja', h_ws: 'Najlakše. Donesi hranilicu kući.',
       h_f: 'Iz datoteke', h_fs: 'Preuzmi datoteku na mobitel, zatim idi do hranilice.',
       w1_h: 'Donesi hranilicu kući', w1_p: 'Stavi je blizu usmjerivača (routera) da ima dobar WiFi signal.',
-      w2_h: 'Otvori aplikaciju hranilice', w2_p: 'Mobitelom se spoji na WiFi hranilice i otvori %PATH%.',
-      w2_old: 'Nema gumba <b>📶 Over the home WiFi</b>? Hranilica ima stariji program koji zna samo ažuriranje iz datoteke.',
-      w3_h: 'Odaberi svoj WiFi', w3_p: 'Dodirni <b>📶 Over the home WiFi</b> → <b>Search for networks</b> → odaberi svoj WiFi → upiši lozinku.',
-      w3_s: 'Hranilica vidi samo mreže od 2,4 GHz. Ako želiš, označi „Remember this network”.',
-      w4_h: 'Dodirni Update', w4_p: 'Hranilica sama provjeri huntersfeeder.com i prikaže novu verziju <b class="d-ver"></b>. Dodirni <b>Update</b> i potvrdi.',
+      w2_h: 'Otvori aplikaciju hranilice', w2_p: 'Mobitelom se spoji na WiFi hranilice, otvori %PATH% i dodirni <b>Start</b>.',
+      w2_old: 'Nema izbora <b>📶 At home, over your WiFi</b>? Hranilica ima stariji program (do 3.0.1) koji zna samo ažuriranje iz datoteke.',
+      w3_h: 'Odaberi svoj WiFi', w3_p: 'Dodirni <b>📶 At home, over your WiFi</b>. Hranilica sama traži mreže: dodirni svoj WiFi, upiši lozinku i dodirni <b>Connect</b>.',
+      w3_s: 'Hranilica vidi samo mreže od 2,4 GHz. Tvoje mreže nema na popisu? Dodirni „Search again” ili donesi hranilicu bliže usmjerivaču.',
+      w4_h: 'Dodirni Update', w4_p: 'Hranilica se spoji, sama provjeri huntersfeeder.com i prikaže „A new version is available” <b class="d-ver"></b>. Dodirni <b>Update</b> i potvrdi.',
       f1_h: 'Najprije preuzmi datoteku', f1_p: 'Sada, dok imaš internet. Kad budeš spojen na hranilicu, mobitel neće imati interneta.',
       f1_s: 'Datoteka se sprema na mobitel, obično u mapu Preuzimanja.',
       f2_h: 'Idi do hranilice', f2_p: 'Mobitelom se spoji na WiFi hranilice i otvori aplikaciju hranilice.',
-      f3_h: 'Odaberi datoteku', f3_p: 'Otvori %PATH% → <b>📁 From a file</b> → <b>Choose file</b> i odaberi preuzetu datoteku <b class="d-file"></b>.',
+      f3_h: 'Odaberi datoteku', f3_p: 'Otvori %PATH% → <b>Start</b> → <b>📁 From a file</b> → <b>Choose file</b> i odaberi preuzetu datoteku <b class="d-file"></b>.',
       f3_q: 'Odabir datoteke se ne otvara?', f3_a: 'Otvori adresu <b>192.168.4.1</b> u pregledniku (Safari ili Chrome), a ne u prozoru koji se sam otvori pri spajanju na WiFi, i pokušaj tamo.',
       f3_oq: 'Toga nema u izborniku?', f3_oa: 'Na starijim verzijama: <b>Menu → System info → Maintenance → Update firmware</b>.',
       f4_h: 'Dodirni Update', f4_p: 'Aplikacija prikazuje novu verziju <b class="d-ver"></b>. Dodirni <b>Update</b> i potvrdi.',
@@ -358,6 +366,8 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
       e_h: 'Bez brige – stari program ostaje', e_p: 'Hranilica radi dalje kao prije. Pronađi poruku:',
       e1a: 'The battery is at … %', e1b: 'najprije napuni bateriju',
       e2a: 'The motor is running', e2b: 'pričekaj da se zaustavi i pokušaj ponovno',
+      e9a: 'The feeder does not see any network',
+      e9b: 'donesi je bliže usmjerivaču; vidi samo mreže od 2,4 GHz',
       e3a: 'Wrong password / Network out of range', e3b: 'provjeri lozinku; mreža mora biti 2,4 GHz',
       e4a: 'The network has no internet', e4b: 'pokušaj drugu mrežu ili ažuriraj iz datoteke',
       e5a: 'This is not a HuntersFeeder update file (.hfu)', e5b: 'odabrao si pogrešnu datoteku',
@@ -381,15 +391,15 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
       h_w: 'A casa, con il WiFi di casa', h_ws: 'Il più semplice. Porta il distributore a casa.',
       h_f: 'Da file', h_fs: 'Scarica il file sul telefono, poi vai al distributore.',
       w1_h: 'Porta il distributore a casa', w1_p: 'Mettilo vicino al router, così ha un buon segnale WiFi.',
-      w2_h: 'Apri l’app del distributore', w2_p: 'Con il telefono collegati al WiFi del distributore e apri %PATH%.',
-      w2_old: 'Non c’è il pulsante <b>📶 Over the home WiFi</b>? Il distributore ha un software più vecchio che si aggiorna solo da file.',
-      w3_h: 'Scegli il tuo WiFi', w3_p: 'Tocca <b>📶 Over the home WiFi</b> → <b>Search for networks</b> → scegli il tuo WiFi → inserisci la password.',
-      w3_s: 'Il distributore vede solo reti a 2,4 GHz. Se vuoi, spunta “Remember this network”.',
-      w4_h: 'Tocca Update', w4_p: 'Il distributore controlla da solo huntersfeeder.com e mostra la nuova versione <b class="d-ver"></b>. Tocca <b>Update</b> e conferma.',
+      w2_h: 'Apri l’app del distributore', w2_p: 'Con il telefono collegati al WiFi del distributore, apri %PATH% e tocca <b>Start</b>.',
+      w2_old: 'Non c’è la scelta <b>📶 At home, over your WiFi</b>? Il distributore ha un software più vecchio (fino a 3.0.1) che si aggiorna solo da file.',
+      w3_h: 'Scegli il tuo WiFi', w3_p: 'Tocca <b>📶 At home, over your WiFi</b>. Il distributore cerca da solo le reti: tocca il tuo WiFi, inserisci la password e tocca <b>Connect</b>.',
+      w3_s: 'Il distributore vede solo reti a 2,4 GHz. La tua non è nell’elenco? Tocca “Search again” o avvicina il distributore al router.',
+      w4_h: 'Tocca Update', w4_p: 'Il distributore si collega, controlla da solo huntersfeeder.com e mostra “A new version is available” <b class="d-ver"></b>. Tocca <b>Update</b> e conferma.',
       f1_h: 'Prima scarica il file', f1_p: 'Adesso, finché hai internet. Quando sarai collegato al distributore, il telefono non avrà internet.',
       f1_s: 'Il file viene salvato sul telefono, di solito nella cartella Download.',
       f2_h: 'Vai al distributore', f2_p: 'Collega il telefono al WiFi del distributore e apri la sua app.',
-      f3_h: 'Scegli il file', f3_p: 'Apri %PATH% → <b>📁 From a file</b> → <b>Choose file</b> e seleziona il file scaricato <b class="d-file"></b>.',
+      f3_h: 'Scegli il file', f3_p: 'Apri %PATH% → <b>Start</b> → <b>📁 From a file</b> → <b>Choose file</b> e seleziona il file scaricato <b class="d-file"></b>.',
       f3_q: 'La scelta del file non si apre?', f3_a: 'Apri l’indirizzo <b>192.168.4.1</b> nel browser (Safari o Chrome), non nella finestra che si apre da sola quando ti colleghi al WiFi, e riprova lì.',
       f3_oq: 'Non è nel menu?', f3_oa: 'Nelle versioni più vecchie: <b>Menu → System info → Maintenance → Update firmware</b>.',
       f4_h: 'Tocca Update', f4_p: 'L’app mostra la nuova versione <b class="d-ver"></b>. Tocca <b>Update</b> e conferma.',
@@ -401,6 +411,8 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
       e_h: 'Niente paura – resta il vecchio software', e_p: 'Il distributore funziona come prima. Cerca il messaggio:',
       e1a: 'The battery is at … %', e1b: 'prima carica la batteria',
       e2a: 'The motor is running', e2b: 'attendi che si fermi e riprova',
+      e9a: 'The feeder does not see any network',
+      e9b: 'avvicinalo al router; vede solo reti a 2,4 GHz',
       e3a: 'Wrong password / Network out of range', e3b: 'controlla la password; la rete deve essere a 2,4 GHz',
       e4a: 'The network has no internet', e4b: 'prova un’altra rete o aggiorna da file',
       e5a: 'This is not a HuntersFeeder update file (.hfu)', e5b: 'hai scelto il file sbagliato',
@@ -424,15 +436,15 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
       h_w: 'Zu Hause, über das Heim-WLAN', h_ws: 'Am einfachsten. Bring den Futterautomaten nach Hause.',
       h_f: 'Aus einer Datei', h_fs: 'Lade die Datei aufs Handy, dann geh zum Futterautomaten.',
       w1_h: 'Bring den Futterautomaten nach Hause', w1_p: 'Stell ihn in die Nähe des Routers, damit er guten WLAN-Empfang hat.',
-      w2_h: 'Öffne die App des Futterautomaten', w2_p: 'Verbinde dein Handy mit dem WLAN des Futterautomaten und öffne %PATH%.',
-      w2_old: 'Keine Schaltfläche <b>📶 Over the home WiFi</b>? Der Futterautomat hat ältere Software, die nur aus einer Datei aktualisiert.',
-      w3_h: 'Wähle dein WLAN', w3_p: 'Tippe auf <b>📶 Over the home WiFi</b> → <b>Search for networks</b> → wähle dein WLAN → gib das Passwort ein.',
-      w3_s: 'Der Futterautomat sieht nur 2,4-GHz-Netze. Wenn du willst, hake „Remember this network“ an.',
-      w4_h: 'Tippe auf Update', w4_p: 'Der Futterautomat schaut selbst auf huntersfeeder.com nach und zeigt die neue Version <b class="d-ver"></b>. Tippe auf <b>Update</b> und bestätige.',
+      w2_h: 'Öffne die App des Futterautomaten', w2_p: 'Verbinde dein Handy mit dem WLAN des Futterautomaten, öffne %PATH% und tippe auf <b>Start</b>.',
+      w2_old: 'Keine Auswahl <b>📶 At home, over your WiFi</b>? Der Futterautomat hat ältere Software (bis 3.0.1), die nur aus einer Datei aktualisiert.',
+      w3_h: 'Wähle dein WLAN', w3_p: 'Tippe auf <b>📶 At home, over your WiFi</b>. Der Futterautomat sucht selbst nach Netzwerken: tippe auf dein WLAN, gib das Passwort ein und tippe auf <b>Connect</b>.',
+      w3_s: 'Der Futterautomat sieht nur 2,4-GHz-Netze. Deins ist nicht in der Liste? Tippe auf „Search again“ oder bring den Futterautomaten näher an den Router.',
+      w4_h: 'Tippe auf Update', w4_p: 'Der Futterautomat verbindet sich, prüft selbst huntersfeeder.com und zeigt „A new version is available“ <b class="d-ver"></b>. Tippe auf <b>Update</b> und bestätige.',
       f1_h: 'Zuerst die Datei herunterladen', f1_p: 'Jetzt, solange du Internet hast. Wenn du mit dem Futterautomaten verbunden bist, hat das Handy kein Internet.',
       f1_s: 'Die Datei wird auf dem Handy gespeichert, meist im Ordner Downloads.',
       f2_h: 'Geh zum Futterautomaten', f2_p: 'Verbinde dein Handy mit seinem WLAN und öffne die App des Futterautomaten.',
-      f3_h: 'Datei wählen', f3_p: 'Öffne %PATH% → <b>📁 From a file</b> → <b>Choose file</b> und wähle die heruntergeladene Datei <b class="d-file"></b>.',
+      f3_h: 'Datei wählen', f3_p: 'Öffne %PATH% → <b>Start</b> → <b>📁 From a file</b> → <b>Choose file</b> und wähle die heruntergeladene Datei <b class="d-file"></b>.',
       f3_q: 'Die Dateiauswahl öffnet sich nicht?', f3_a: 'Öffne die Adresse <b>192.168.4.1</b> im Browser (Safari oder Chrome), nicht in dem Fenster, das sich beim Verbinden mit dem WLAN von selbst öffnet, und versuche es dort.',
       f3_oq: 'Nicht im Menü?', f3_oa: 'Bei älteren Versionen: <b>Menu → System info → Maintenance → Update firmware</b>.',
       f4_h: 'Tippe auf Update', f4_p: 'Die App zeigt die neue Version <b class="d-ver"></b>. Tippe auf <b>Update</b> und bestätige.',
@@ -444,6 +456,8 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
       e_h: 'Keine Sorge – die alte Software bleibt', e_p: 'Der Futterautomat arbeitet weiter wie bisher. Such die Meldung:',
       e1a: 'The battery is at … %', e1b: 'zuerst den Akku laden',
       e2a: 'The motor is running', e2b: 'warten, bis er stoppt, und erneut versuchen',
+      e9a: 'The feeder does not see any network',
+      e9b: 'bring ihn näher an den Router; er sieht nur 2,4-GHz-Netze',
       e3a: 'Wrong password / Network out of range', e3b: 'Passwort prüfen; das Netz muss 2,4 GHz sein',
       e4a: 'The network has no internet', e4b: 'ein anderes Netz versuchen oder aus Datei aktualisieren',
       e5a: 'This is not a HuntersFeeder update file (.hfu)', e5b: 'du hast die falsche Datei gewählt',
@@ -520,6 +534,13 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
     document.querySelectorAll('[data-i18n]').forEach(function (el) {
       var k = el.getAttribute('data-i18n');
       el.innerHTML = String(tr[k] != null ? tr[k] : SL[k]).replace(/%PATH%/g, path);
+    });
+    /* the app exists in Slovene and English: other languages see the English app */
+    document.querySelectorAll('img[data-scr]').forEach(function (im) {
+      var n = im.getAttribute('data-scr');
+      im.src = lang === 'sl' ? 'Slike/manual/' + n + '.webp' : 'Slike/posodobitev/en/' + n + '.webp';
+      var h = im.closest('.slide').querySelector('h2');
+      im.alt = h ? h.textContent : '';
     });
     document.documentElement.lang = lang;
     document.title = 'HuntersFeeder – ' + (tr.t_title || 'Posodobitev programa krmilnika');

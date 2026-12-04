@@ -135,15 +135,18 @@ se pokaže gumb za ponovni poskus.
 Med zavihki lahko tudi podrsaš.
 
 ### 5.1 🏠 Pregled (prva stran)
+(Od različice 3.0.2 sta na vrhu Baterija in Signal, pod njima Količina krme, Naslednje krmljenje in Krmi zdaj.)
 - **Količina krme:** sod, senzor nivoja (»Hrana zaznana« / »Hrana ni zaznana« / »ni kalibriran« /
   »napačna referenca«), graf žarka v živo in gumb **»Napolnil sod«**. Barva kartice: zelena = hrana je,
   oranžna = prazno, siva = senzor ne more povedati. Lahko pokaže tudi »pribl. N krmljenj« (ocena).
-- **Baterija:** odstotek in dve meritvi napetosti (»Modem« in »Senzor«). Če se meritvi ne ujemata,
-  kartica utripa rdeče. To pomeni težavo z meritvijo, ne s prazno baterijo.
+- **Baterija:** šest črtic (vsaka ≈ 17 %) in napetost paketa v voltih, npr. »12,40 V«. Gumb **?** pokaže
+  približen odstotek in obe meritvi napetosti (»Modem« in »Senzor«). Če se meritvi ne ujemata, kartica
+  utripa rdeče – to je težava meritve, ne prazna baterija. Ko ostane ena črtica, baterijo napolni.
 - **Signal:** odstotek in črtice, kot na telefonu. Ob črticah piše **tehnologija** (Cat-M, 2G ali
   NB-IoT), **R** pomeni gostovanje. Pod njimi je **ime omrežja**, npr. **»HoT · A1«**: najprej ime
   ponudnika s kartice, nato omrežje, na katerem kartica deluje. Med iskanjem piše
-  »🔎 Iščem omrežje (2/3)«. Če kartica SIM ne deluje, kartica to pove in te ob tapu odpelje do nastavitve.
+  »🔎 Iščem omrežje (2/3)« (z obročem okoli črtic). Dotik kartice vedno odpre **SIM in omrežje**; če kartica
+  SIM ne deluje, ima kartica oranžen rob in to pove.
 - **Naslednje krmljenje:** ura in odštevanje; tag pove, ali gre za fiksni čas ali zamik od mraka.
   Gumb »Prilagodi« odpre Krmljenje.
 - **Krmi zdaj:** ročno krmljenje (s potrditvijo). Med vrtenjem se gumb spremeni v **USTAVI**.
@@ -152,7 +155,7 @@ Med zavihki lahko tudi podrsaš.
 - **Samodejno krmljenje** vklop/izklop.
 - **Kdaj:** **ob fiksnem času** (tvoj lokalni čas, poletni in zimski čas se upoštevata sama) ali
   **zamik od mraka** (v aplikaciji od 4 ure pred do 4 ure po mraku, npr. 30 min po mraku).
-- **Koliko:** čas delovanja motorja v sekundah (privzeto 5 s) in **hitrost motorja** (0–100 %) z gumbom
+- **Koliko:** **čas izmeta** v sekundah (privzeto 5 s) in **širina raztrosa** (hitrost motorja 0–100 %) z gumbom
   »Testiraj 2,5 s«.
 - **Čas naprave** in njegov vir, stikalo **Samodejna kalibracija časa** (glej 16).
 
@@ -185,7 +188,7 @@ izklopiš in vklopiš napajanje.
   čas se upoštevata samodejno.
 - **Zamik od mraka:** krmilnik izračuna mrak za svojo lokacijo. Brez lokacije GPS uporabi
   **oceno za Slovenijo**, kar je za Slovenijo dovolj natančno.
-- **Trajanje** (1–120 s) in **hitrost motorja** določata, koliko krme pade.
+- **Čas izmeta** (v aplikaciji 1–20 s, s SMS-om do 120 s) in **širina raztrosa** (hitrost motorja) določata, koliko krme pade in kako daleč.
 
 **Ročno krmljenje:** »Krmi zdaj« v aplikaciji ali SMS **HRANI** (ali **HRANI 10** za 10 sekund).
 
@@ -235,6 +238,14 @@ in ponovi »Napolnil sod« s polno posodo.
 nekaj krme**. Posoda naj bo **polna**, ker se mora motor izmeriti pod pravo obremenitvijo. Krmilnik
 si zapomni, kaj je zanj »normalno«, in kasneje po tem prepozna težave. Ponovi jo po zamenjavi
 motorja, polža ali vrste krme.
+
+Ko krmilnik ponovno priklopiš na baterijo (nova ali izpraznjena), aplikacija sama vpraša
+**»Kalibriram motor?«** (Kalibriraj zdaj / Kasneje): vsak baterijski paket poganja booster motorja
+malo drugače, zato je dobro kalibrirati na tem paketu.
+
+**»Motor ni dobil napetosti«** (pri kalibraciji): baterijski booster ne deluje. Izklopi baterijo,
+počakaj 10 sekund, jo ponovno vklopi in ponovi kalibracijo. Če nato aplikacija pove **»Težava je v
+bateriji«**, je kriv baterijski paket – obrni se na podporo HuntersFeeder.
 
 **Stanja motorja:**
 - **Deluje normalno.**
@@ -568,24 +579,29 @@ Krmilnik potrebuje pravo uro za urnik. Viri ure, od najbolj zaupanja vrednega:
 
 ## 17. Posodobitev programa – kako posodobim krmilnik
 
-Zadnja različica, prenos datoteke in vsi koraki: **https://huntersfeeder.com/posodobitev.html**
+Zadnja različica, prenos datoteke in vodič korak za korakom (s slikami aplikacije):
+**https://huntersfeeder.com/posodobitev.html**
 
-**Preden začneš:** baterija krmilnika mora imeti **vsaj 50 %** (če manj, jo najprej napolni);
-motor mora mirovati; **med posodobitvijo krmilnika ne izklapljaj** (posodobitev in preizkus
-trajata nekaj minut). Nastavitve, kalibracija, osebe in zgodovina ostanejo.
+**Preden začneš:** baterija krmilnika mora imeti **vsaj 50 %** (prvi zaslon posodobitve v aplikaciji
+pokaže odstotek; če ga je manj, jo najprej napolni); motor mora mirovati; **med posodobitvijo
+krmilnika ne izklapljaj**. Nastavitve, kalibracija, osebe in zgodovina ostanejo.
 
-Stran https://huntersfeeder.com/posodobitev.html lovca vodi korak za korakom (najprej vpraša, kateri način).
-V aplikaciji krmilnika: **Meni → Posodobitev programa** (pri starejših različicah: Meni → Sistemski
-podatki → Vzdrževanje → Posodobi program). Dva načina, oba namestita isto:
+V aplikaciji krmilnika (od 3.0.2): **Meni → Posodobitev programa** (skupina Naprava; angleško
+Menu → Device → Firmware update) → **Začni**. Aplikacija vodi en korak na zaslon. Dva načina,
+oba namestita isto:
 
-1. **📶 Prek domačega WiFi (najlažje):** krmilnik prinesi domov blizu usmerjevalnika, izberi
-   Prek domačega WiFi → Poišči omrežja → svoj WiFi → geslo (samo 2,4 GHz). Krmilnik sam pogleda
-   na huntersfeeder.com in pokaže novo različico → Posodobi → potrdi. Če gumba »Prek domačega
-   WiFi« ni, ima krmilnik starejši program, ki zna samo posodobitev iz datoteke.
+1. **📶 Doma prek domačega WiFi (najlažje):** krmilnik prinesi domov blizu usmerjevalnika. Po izbiri
+   krmilnik **sam poišče omrežja** (do 10 s); tapni svoj WiFi, vpiši geslo (samo 2,4 GHz) in **Poveži**
+   (lahko obkljukaš »Zapomni si to omrežje«). Krmilnik se poveže, sam preveri huntersfeeder.com in pokaže
+   »Na voljo je nova različica« → **Posodobi** → potrdi. Če je različica že najnovejša, pove »Imaš
+   najnovejšo različico«. Če ne vidi nobenega omrežja, napiše »Krmilnik ne vidi nobenega omrežja« –
+   prinesi ga bližje usmerjevalniku ali tapni »Poišči znova« / »Vpiši ime omrežja«.
+   Izbire »Doma prek domačega WiFi« ni pri programu do 3.0.1 – ta zna samo posodobitev iz datoteke
+   (pot pri starejših: Meni → Sistemski podatki → Vzdrževanje → Posodobi program).
    Posodobitve prek dostopne točke telefona NI (telefon ne more biti hkrati povezan na krmilnik
    in deliti interneta).
 2. **📁 Iz datoteke:** dokler imaš internet, na telefon prenesi datoteko .hfu (gumb »Prenesi
-   posodobitev« na https://huntersfeeder.com/posodobitev.html). Pri krmilniku: Iz datoteke →
+   posodobitev« na https://huntersfeeder.com/posodobitev.html). Pri krmilniku: Začni → Iz datoteke →
    Izberi datoteko → Posodobi → potrdi. Ne zapiraj strani in ostani blizu.
 
 **Po posodobitvi** se krmilnik ponovno zažene in novo različico preizkusi (motor se ne vrti;
@@ -600,6 +616,7 @@ prejšnjo različico** – nič ni izgubljeno.
 | Motor teče | počakaj, da se ustavi, in poskusi znova |
 | Napačno geslo / Omrežja ni v dosegu | preveri geslo; omrežje mora biti 2,4 GHz |
 | Omrežje nima interneta | poskusi drugo omrežje ali posodobi iz datoteke |
+| Krmilnik ne vidi nobenega omrežja | bližje usmerjevalniku; vidi samo 2,4 GHz; »Poišči znova« |
 | To ni datoteka za posodobitev (.hfu) | izbral si napačno datoteko |
 | Datoteka ni uradna ali je poškodovana | prenesi jo znova s strani za posodobitev |
 | Ta datoteka ni za ta krmilnik | napačna datoteka za tvojo napravo |
@@ -705,7 +722,7 @@ Baterija nad 5 %? Motor ni blokiran? Ni zaklepa prazne posode? Ali ima krmilnik 
 **Krmi ob napačni uri.** Ura ni bila prava ali je bil izbran zamik od mraka. Odpri aplikacijo
 (nastavi uro) in preveri nastavitev v Krmljenju.
 
-**Pade premalo ali preveč krme.** Spremeni trajanje (sekunde) ali hitrost motorja v Krmljenju;
+**Pade premalo ali preveč krme.** Spremeni čas izmeta (sekunde) ali širino raztrosa v Krmljenju;
 preizkusi z »Testiraj 2,5 s«. Vlažna ali sprijeta krma pada slabše.
 
 **Piše PRAZNO, posoda pa je polna.** Glej 7.

@@ -53,13 +53,40 @@ API="$TMP/ui/ui/src/kernel/20-api.js"
 sed 's/HF\.mock\.enable(); return pollOnce();/HF.mock.enable(); inflight = false; return pollOnce();/' \
   "$API" > "$API.new" && mv "$API.new" "$API"
 
+# Demo-only: version numbers that make sense next to the website. V3's mock
+# says "installed 3.4.1" and offers "3.0.1" over WiFi - a lower number as the
+# "new" one. The preview instead offers V3's FW_VERSION (include/config.h) and
+# shows the release published in fw/latest.json as the installed one.
+OFFER="$(git -C "$V3" show HEAD:include/config.h | sed -n 's/^#define FW_VERSION *"\([^"]*\)".*/\1/p' | head -1)"
+INST="$(sed -n 's/.*"ver": *"\([^"]*\)".*/\1/p' "$HERE/fw/latest.json" 2>/dev/null | head -1)"
+[ -n "$INST" ] && [ "$INST" != "$OFFER" ] || INST="3.0.0"
+CDATE="$(git -C "$V3" log -1 --format='%ad' --date=format:'%Y-%m-%d %H:%M')"
+CHASH="$(git -C "$V3" log -1 --format='%h')"
+MOCK="$TMP/ui/ui/src/kernel/80-mock.js"
+if [ -n "$OFFER" ]; then
+  sed -e "s/\"sys\.fw\": \"[^\"]*\"/\"sys.fw\": \"$INST\"/" \
+      -e "s/\"sys\.built\": \"[^\"]*\"/\"sys.built\": \"$CDATE\"/" \
+      -e "s/\"sys\.commit\": \"[^\"]*\"/\"sys.commit\": \"$CHASH\"/" \
+      -e "s/r\.ver = \"[^\"]*\"; r\.size/r.ver = \"$OFFER\"; r.size/" \
+      "$MOCK" > "$MOCK.new" && mv "$MOCK.new" "$MOCK"
+fi
+
+# Demo-only fix for a V3 layout bug (seen 2026-11-26, still in 3.0.2): .content
+# is a scrolling flex column, and a card with overflow:hidden (Sistemski podatki
+# -> Vzdrževanje) has min-height 0 there, so it shrinks to 2 px when the page is
+# taller than the screen - the "Posodobi program" row disappears. Cards must
+# keep their height and let .content scroll. Does nothing once V3 has it.
+SHELL="$TMP/ui/ui/src/styles/shell.css"
+grep -q '\.content *> *\* *{ *flex-shrink: *0' "$SHELL" || \
+  printf '\n/* website demo: cards keep their height in the scrolling column */\n.content>*{flex-shrink:0}\n' >> "$SHELL"
+
 # Extra languages: English as the base, our translation on top.
 for L in hr it de; do
   "$PY" - "$TMP/ui/ui/src/lang/en.json" "$HERE/tools/lang/$L.json" "$TMP/ui/ui/src/lang/$L.json" <<'EOF'
 import json, sys
 base = json.load(open(sys.argv[1], encoding="utf-8"))
 tr = json.load(open(sys.argv[2], encoding="utf-8"))
-missing = [k for k in base if k not in tr and not k.startswith(("pw.", "mem.", "lg.", "fa.", "tm."))]
+missing = [k for k in base if k not in tr and not k.startswith(("pw.", "mem.", "lg.", "fa.", "tm.", "ph."))]
 if missing:
     print("  %s: %d strings still in English: %s" % (sys.argv[2][-7:-5], len(missing), ", ".join(missing[:8])))
 out = {k: tr.get(k, v) for k, v in base.items()}

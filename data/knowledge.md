@@ -293,10 +293,13 @@ The menu (burger, top right) has these items. Names in Slovenian, then English:
   (menu and footer). A step-by-step guide: shows the latest version (currently read from
   fw/latest.json), asks how to update, and has the "Prenesi posodobitev" download button. How to update the feeder: battery at least
   50 %, motor still, do not switch the feeder off during the update; settings stay. In the
-  feeder app: Meni -> Posodobitev programa (English app: Menu -> Firmware update; older
-  versions: Meni -> Sistemski podatki -> Vzdrževanje -> Posodobi program), then either
-  (1) over home WiFi (2.4 GHz; the feeder checks huntersfeeder.com itself; only on software
-  that shows that button) or (2) from a .hfu file downloaded beforehand on that page.
+  feeder app (3.0.2+): Meni -> Naprava -> Posodobitev programa -> Začni (English app: Menu ->
+  Device -> Firmware update -> Start; older versions: Meni -> Sistemski podatki -> Vzdrževanje ->
+  Posodobi program), then either (1) "Doma prek domačega WiFi": the feeder searches networks by
+  itself, tap yours, password, Poveži; it checks huntersfeeder.com and shows "Na voljo je nova
+  različica" -> Posodobi (2.4 GHz only; "Krmilnik ne vidi nobenega omrežja" = bring it closer to
+  the router; software up to 3.0.1 has no WiFi option) or (2) "Iz datoteke": a .hfu file
+  downloaded beforehand on that page -> Izberi datoteko -> Posodobi.
   There is NO update over the phone's hotspot. Afterwards the feeder restarts and tests the
   new version (motor does not turn); if anything fails it returns to the previous version.
   Always give the link https://huntersfeeder.com/posodobitev.html when someone asks how to update.

@@ -1,13 +1,13 @@
 {
   "product": "HuntersFeeder",
-  "ver": "3.0.3",
-  "file": "HuntersFeeder-3.0.3.hfu",
-  "size": 1277529,
-  "sha256": "75f3d930ce2fe1d8257b5d20e7476c5799158b06bb364f5da64dc457041e4b1e",
+  "ver": "3.0.4",
+  "file": "HuntersFeeder-3.0.4.hfu",
+  "size": 1278953,
+  "sha256": "3487a137e1b380f2bae60e4f46abc25ac525b78b97c81f04653894386d279dbd",
   "date": "2026-12-05",
   "key": 1,
   "notes": {
-    "sl": "Na glavni strani pred gumbom Krmi zdaj ni več ikone.",
-    "en": "No icon before the Feed now button on the main screen."
+    "sl": "Po vsaki posodobitvi aplikacija enkrat pokaže, kaj je novega v novi različici.",
+    "en": "After every update the app shows once what is new in the new version."
   }
 }

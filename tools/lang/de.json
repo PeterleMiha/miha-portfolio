@@ -577,5 +577,8 @@
 "cal.r.sag": "Der Akku fiel während der Kalibrierung unter die Grenze, deshalb stoppte sie früher. Laden Sie den Akku und führen Sie sie erneut durch.",
 "cal.sagsec": "Akku unter Last",
 "cal.sagline": "Letzter Lauf: in Ruhe {rest} V → niedrigster Wert {min} V (−{d} mV) mit dem Motor auf {rail} V. Nach 1 s: {after} V.",
-"cal.sagrow": "{at} · {rest} → {min} V (−{d} mV) bei {rail} V"
+"cal.sagrow": "{at} · {rest} → {min} V (−{d} mV) bei {rail} V",
+"wn.title": "Neue Version {v}",
+"wn.none": "Fehlerbehebungen und Verbesserungen.",
+"wn.ok": "OK"
 }

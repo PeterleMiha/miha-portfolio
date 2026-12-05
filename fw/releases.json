@@ -1,6 +1,19 @@
 [
   {
     "product": "HuntersFeeder",
+    "ver": "3.0.5",
+    "file": "HuntersFeeder-3.0.5.hfu",
+    "size": 1279177,
+    "sha256": "2ea114f862b29453fbfefcdbe4d245ade5bb33ffd65569c0aa0d3c5230023bd3",
+    "date": "2026-12-05",
+    "key": 1,
+    "notes": {
+      "sl": "Na prvi strani aplikacije je zgoraj ob imenu HuntersFeeder zdaj napisana različica programa.",
+      "en": "The first screen of the app now shows the software version next to the HuntersFeeder name."
+    }
+  },
+  {
+    "product": "HuntersFeeder",
     "ver": "3.0.4",
     "file": "HuntersFeeder-3.0.4.hfu",
     "size": 1278953,

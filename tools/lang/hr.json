@@ -577,5 +577,8 @@
 "cal.r.sag": "Baterija je tijekom kalibracije pala ispod granice, pa se zaustavila ranije. Napuni bateriju i pokreni je ponovno.",
 "cal.sagsec": "Baterija pod opterećenjem",
 "cal.sagline": "Zadnje pokretanje: u mirovanju {rest} V → najniže {min} V (−{d} mV) s motorom na {rail} V. Nakon 1 s: {after} V.",
-"cal.sagrow": "{at} · {rest} → {min} V (−{d} mV) pri {rail} V"
+"cal.sagrow": "{at} · {rest} → {min} V (−{d} mV) pri {rail} V",
+"wn.title": "Nova verzija {v}",
+"wn.none": "Ispravci i poboljšanja.",
+"wn.ok": "U redu"
 }

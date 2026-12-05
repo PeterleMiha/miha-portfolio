@@ -1,1 +1,1 @@
-da37e80 2026-12-01 docs: ESP32-S3 (N8/N16, R2/R8) + OV3660 camera - how it works and a full pin map for planning
+36bf5d9 2026-12-05 3.0.5: the firmware version next to "HuntersFeeder" on the overview

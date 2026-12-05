@@ -577,5 +577,8 @@
 "cal.r.sag": "Durante la calibrazione la batteria è scesa sotto il limite, quindi si è fermata prima. Carica la batteria e ripetila.",
 "cal.sagsec": "Batteria sotto carico",
 "cal.sagline": "Ultimo avvio: a riposo {rest} V → minimo {min} V (−{d} mV) con il motore a {rail} V. Dopo 1 s: {after} V.",
-"cal.sagrow": "{at} · {rest} → {min} V (−{d} mV) a {rail} V"
+"cal.sagrow": "{at} · {rest} → {min} V (−{d} mV) a {rail} V",
+"wn.title": "Nuova versione {v}",
+"wn.none": "Correzioni e miglioramenti.",
+"wn.ok": "OK"
 }

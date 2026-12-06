@@ -256,6 +256,7 @@ Every page's top bar has an account button next to the menu: **Prijava** when si
   - **Nova koda** replaces the code; linked feeders stay linked. **Odstrani** lets a feeder go.
   - Feeders accept the code from firmware **3.1** (planned), and the page says so.
 - **Signed in = the portal app** (`js/portal.js`, `css/portal.css`): menu on the left (each feeder with Pregled, Hranjenja, Nastavitve, Baterija, Lokacija; then Poveži napravo, Osebni podatki, Prijava in podatki), on a phone a top bar and tabs. Without a feeder it opens on **Poveži napravo** (the code); **Moji krmilniki** with *Odstrani* shows there once a feeder is linked.
+- **Cache:** GitHub Pages lets browsers keep `js/` and `css/` for 10 minutes. `racun.html` and `index.html` load `portal.js/css` and `chat.js/css` with `?v=<date+letter>`: **change that `v` whenever you change one of those files**, or a browser mixes the new page with the old script (2026-12-06: the page hung on *Nalagam …*).
 - **Real data only.** The invented demo account (`racun.html?demo`) was removed on 2026-12-06 so the owner tests with a real feeder; to try the portal without hardware use the simulator `tools/hf-sim.mjs` (below).
 - **Profile** (name, phone, place), **e-mail settings** (language, news), **sign out** (here or everywhere), **download my data**, **delete the account**.
 

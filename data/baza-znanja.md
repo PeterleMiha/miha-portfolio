@@ -105,7 +105,8 @@ niso na voljo. Rešitev je posodobitev programa (razdelek 17).
 ## 4. Prvi zagon in nastavitev
 
 1. **Vstavi kartico SIM** (če ima krmilnik mobilni modul) in priključi napajanje.
-2. Ob vklopu krmilnik prižge svoje **WiFi omrežje `HuntersFeeder_Setup`**. Na telefonu se poveži
+2. Ob vklopu krmilnik prižge svoje **WiFi omrežje `HuntersFeeder Nastavitve`** (od različice
+   3.0.7; prej `HuntersFeeder_Setup`; ko krmilnik poimenuješ, nosi omrežje njegovo ime). Na telefonu se poveži
    nanj. Povezati se moraš v približno 3 minutah, sicer se WiFi izklopi, da ne troši baterije.
 3. Stran z aplikacijo se večinoma **odpre sama** (samodejni portal). Če se ne, v brskalniku odpri
    **http://192.168.4.1**.
@@ -508,7 +509,9 @@ SMS »Ura naprave je zaostajala …«. Manjša odstopanja (do 30 min) krmilnik p
 
 ## 14. WiFi krmilnika in aplikacija
 
-- Ime omrežja: **`HuntersFeeder_Setup`**. Naslov aplikacije: **http://192.168.4.1**.
+- Ime omrežja: **`HuntersFeeder Nastavitve`**, dokler krmilnika ne poimenuješ; potem nosi omrežje
+  **ime krmilnika** (Meni → Osebni podatki → Ime krmilnika). Novo ime velja ob naslednjem vklopu
+  WiFi. Do različice 3.0.6 je bilo ime `HuntersFeeder_Setup`. Naslov aplikacije: **http://192.168.4.1**.
 - **Kdaj je WiFi vklopljen:** ob vklopu napajanja in po SMS **VKLOPI**. Če se nihče ne poveže v
   ~3 minutah, ali po **5 minutah brez uporabe**, se izklopi. SMS **IZKLOPI** ga izklopi takoj.
 - **Doseg** je kot pri navadnem WiFi: biti moraš blizu krmilnika (nekaj deset metrov, manj skozi
@@ -521,7 +524,7 @@ SMS »Ura naprave je zaostajala …«. Manjša odstopanja (do 30 min) krmilnik p
   ročno odpri 192.168.4.1.
 
 **Pogoste težave:**
-- *Ne vidim omrežja HuntersFeeder_Setup.* WiFi je izklopljen (spi). Pošlji SMS **VKLOPI** ali
+- *Ne vidim omrežja krmilnika* (»HuntersFeeder Nastavitve« ali ime krmilnika). WiFi je izklopljen (spi). Pošlji SMS **VKLOPI** ali
   izklopi in vklopi napajanje. Počakaj nekaj sekund.
 - *Povezan sem, stran se ne odpre.* V brskalniku vpiši **http://192.168.4.1**. Na nekaterih
   telefonih izklopi mobilne podatke, da telefon ne išče interneta mimo krmilnika.

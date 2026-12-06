@@ -265,14 +265,14 @@ footer{text-align:center;padding:34px 20px 90px;color:var(--ink3);font-size:14px
       <h3><span class="n">3</span>Poveži telefon na krmilnik</h3>
       <ol>
         <li>Na telefonu odpri <b>Nastavitve → WiFi</b>.</li>
-        <li>Izberi omrežje <kbd>HuntersFeeder_Setup</kbd>.</li>
+        <li>Izberi omrežje <kbd>HuntersFeeder Nastavitve</kbd>. Ko krmilnik poimenuješ, nosi omrežje njegovo ime (do različice 3.0.6 se je imenovalo <kbd>HuntersFeeder_Setup</kbd>).</li>
         <li>Če telefon javi, da omrežje »nima interneta«, izberi <b>Ostani povezan</b> (ali »Uporabi brez interneta«). Krmilnik internet ne potrebuje.</li>
       </ol>
       <div class="box warn"><b>Omrežja ne vidiš?</b> WiFi se ugasne, če se nihče ne poveže v ~3 minutah. Izklopi in znova vklopi napajanje (ali pošlji SMS <kbd>VKLOPI</kbd>, ko je krmilnik že nastavljen).</div>
     </div>
     <div class="wifi" aria-label="Ponazoritev: seznam WiFi omrežij na telefonu">
       <div class="t">WiFi</div>
-      <div class="row hl"><div><b>HuntersFeeder_Setup</b><small>izberi to omrežje</small></div><span class="bars"><i style="height:5px"></i><i style="height:9px"></i><i style="height:13px"></i></span></div>
+      <div class="row hl"><div><b>HuntersFeeder Nastavitve</b><small>izberi to omrežje</small></div><span class="bars"><i style="height:5px"></i><i style="height:9px"></i><i style="height:13px"></i></span></div>
       <div class="row"><div>Domače omrežje<small>shranjeno</small></div><span class="bars"><i style="height:5px"></i><i style="height:9px;opacity:.3"></i><i style="height:13px;opacity:.3"></i></span></div>
       <div class="row"><div>Drugo omrežje</div><span class="bars"><i style="height:5px"></i><i style="height:9px;opacity:.3"></i><i style="height:13px;opacity:.3"></i></span></div>
       <div class="addr">http://192.168.4.1</div>
@@ -411,13 +411,13 @@ footer{text-align:center;padding:34px 20px 90px;color:var(--ink3);font-size:14px
       <p>Po <b>5 minutah brez uporabe</b> se sam izklopi. SMS <kbd>IZKLOPI</kbd> ga izklopi takoj.</p>
       <h3 style="margin-top:18px"><span class="n">2</span>Poveži se</h3>
       <ol>
-        <li>WiFi na telefonu → <kbd>HuntersFeeder_Setup</kbd> (če si nastavil geslo, ga vpiši).</li>
+        <li>WiFi na telefonu → omrežje z <b>imenom krmilnika</b> (npr. <kbd>Krmilnica dolina</kbd>) ali <kbd>HuntersFeeder Nastavitve</kbd>, če ga še nisi poimenoval (če si nastavil geslo, ga vpiši).</li>
         <li>Stran se odpre sama. Če se ne: brskalnik → <kbd>http://192.168.4.1</kbd>.</li>
       </ol>
     </div>
     <div class="wifi" aria-label="Ponazoritev: seznam WiFi omrežij na telefonu">
       <div class="t">WiFi</div>
-      <div class="row hl"><div><b>HuntersFeeder_Setup</b><small>krmilnik</small></div><span class="bars"><i style="height:5px"></i><i style="height:9px"></i><i style="height:13px"></i></span></div>
+      <div class="row hl"><div><b>Krmilnica dolina</b><small>krmilnik</small></div><span class="bars"><i style="height:5px"></i><i style="height:9px"></i><i style="height:13px"></i></span></div>
       <div class="row"><div>Drugo omrežje</div><span class="bars"><i style="height:5px"></i><i style="height:9px;opacity:.3"></i><i style="height:13px;opacity:.3"></i></span></div>
       <div class="addr">http://192.168.4.1</div>
     </div>
@@ -599,7 +599,7 @@ footer{text-align:center;padding:34px 20px 90px;color:var(--ink3);font-size:14px
     <div>
       <div class="path">Meni <i>›</i> Moj krmilnik <i>›</i> Osebni podatki</div>
       <ul>
-        <li><b>Ime krmilnika</b> (od različice 3.0.6), npr. <i>Krmilnica dolina</i> – vidiš ga na vrhu aplikacije in na začetku SMS opozoril, ki jih krmilnik pošlje sam. Koristno, ko imaš več krmilnikov. Prazno = brez imena. Vpišeš ga lahko že pri prvi nastavitvi.</li>
+        <li><b>Ime krmilnika</b>, npr. <i>Krmilnica dolina</i> – od različice 3.0.7 se tako imenuje <b>WiFi omrežje krmilnika</b> (novo ime velja ob naslednjem vklopu WiFi), z njim pa se začnejo tudi SMS opozorila, ki jih krmilnik pošlje sam. Koristno, ko imaš več krmilnikov. Prazno = omrežje <kbd>HuntersFeeder Nastavitve</kbd>. Vpišeš ga lahko že pri prvi nastavitvi.</li>
         <li><b>Ime, priimek in telefonska številka lastnika</b> – opozorila gredo na to številko, ki ima vedno vse pravice.</li>
         <li><b>Geslo za WiFi</b> (8–32 znakov) – privzeto je omrežje <b>odprto</b>. Novo geslo velja ob <b>naslednjem</b> vklopu WiFi, ne takoj (sicer bi te odklopilo sredi dela).</li>
       </ul>
@@ -861,7 +861,7 @@ footer{text-align:center;padding:34px 20px 90px;color:var(--ink3);font-size:14px
   <details class="q"><summary>Gumb »Krmi zdaj« je siv</summary><div class="a">Baterija je pod 5 %. Motor se ne bo vrtel, dokler je ne napolniš.</div></details>
   <details class="q"><summary>Krmilnik se ne oglaša (ne SMS ne WiFi)</summary><div class="a">Najverjetneje se je izklopil zaradi prazne baterije (pod 3,0 V) in se sam ne zbudi. Napolni baterijo, izklopi in vklopi napajanje.</div></details>
   <details class="q"><summary>Baterija se hitro prazni</summary><div class="a">Pogosto odprta aplikacija, način Odzivno, omrežje 2G, iskanje GPS ali slab signal. Izberi način <b>Uravnoteženo</b> ali <b>Varčno</b> in izklopi Lokacijo (GPS), če je ne potrebuješ.</div></details>
-  <details class="q"><summary>Ne vidim omrežja HuntersFeeder_Setup</summary><div class="a">WiFi je izklopljen (krmilnik spi). Pošlji SMS <kbd>VKLOPI</kbd> ali izklopi in vklopi napajanje, nato počakaj nekaj sekund.</div></details>
+  <details class="q"><summary>Ne vidim omrežja krmilnika</summary><div class="a">Omrežje se imenuje <kbd>HuntersFeeder Nastavitve</kbd> ali tako kot krmilnik (do 3.0.6 <kbd>HuntersFeeder_Setup</kbd>). Če ga ni na seznamu, je WiFi izklopljen (krmilnik spi). Pošlji SMS <kbd>VKLOPI</kbd> ali izklopi in vklopi napajanje, nato počakaj nekaj sekund.</div></details>
   <details class="q"><summary>Povezan sem, stran se ne odpre / telefon se prekinja</summary><div class="a">V brskalnik vpiši <kbd>http://192.168.4.1</kbd>. Izklopi mobilne podatke na telefonu ali v aplikaciji izklopi Samodejni portal. Glej <a href="#omrezje-wifi" data-go="omrezje">Povezava na krmilnik</a>.</div></details>
   <details class="q"><summary>Lokacija ne najde položaja</summary><div class="a">Znana težava – lokacija je preizkusna. Popravek bo v posodobitvi programa. Med iskanjem SMS ne delujejo, ker si GPS in omrežje delita radio.</div></details>
 

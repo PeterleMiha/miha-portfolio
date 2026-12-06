@@ -117,8 +117,10 @@ assembles and tests every unit personally.
 1. Charge the battery over USB and connect it to the feeder.
 2. Put your SIM card into the feeder.
 3. When the feeder starts, it turns on its own WiFi network called
-   "HuntersFeeder_Setup" for about 3 minutes (it stays on while you use it).
-4. On your phone, open WiFi settings and connect to "HuntersFeeder_Setup".
+   "HuntersFeeder Nastavitve" for about 3 minutes (it stays on while you use it). Once the
+   feeder has a name (Meni -> Osebni podatki -> "Ime krmilnika"), the network carries that name
+   instead. Software up to 3.0.6 called it "HuntersFeeder_Setup".
+4. On your phone, open WiFi settings and connect to "HuntersFeeder Nastavitve" (or the feeder's name).
 5. The setup page should open by itself. If it does not, open a browser and type
    192.168.4.1 in the address bar.
 6. Accept the terms of use, then fill in your name and phone number (alerts go there),
@@ -217,7 +219,8 @@ Every command and every reply is one normal SMS.
 - Clock warning SMS: the feeder corrected its clock from the network or an SMS. If it
   repeats, the network may not send the time; open the app once (it sets the clock
   from your phone).
-- Setup page does not open: make sure the phone is connected to "HuntersFeeder_Setup"
+- Setup page does not open: make sure the phone is connected to the feeder's WiFi
+  ("HuntersFeeder Nastavitve", or the feeder's name; "HuntersFeeder_Setup" up to 3.0.6)
   (some phones leave a WiFi without internet — choose "stay connected"), then type
   192.168.4.1. If the page keeps closing, turn off "Captive portal" in the app under
   System and use 192.168.4.1 directly. The WiFi turns itself off after a few minutes
@@ -303,9 +306,13 @@ The menu (burger, top right) has these items. Names in Slovenian, then English:
   There is NO update over the phone's hotspot. Afterwards the feeder restarts and tests the
   new version (motor does not turn); if anything fails it returns to the previous version.
   Always give the link https://huntersfeeder.com/posodobitev.html when someone asks how to update.
-  Latest version: 3.0.6 (2026-12-06). New in 3.0.6: the feeder can have its own name
-  (Meni -> Osebni podatki -> "Ime krmilnika", also asked at first setup), shown at the top of
-  the app and at the start of the SMS alerts the feeder sends itself; the app appears faster
+  Latest version: 3.0.7 (2026-12-06). New in 3.0.7: the feeder's WiFi network is called
+  "HuntersFeeder Nastavitve" until the feeder has a name, then it carries the name (a new name
+  applies the next time the WiFi comes on) - after updating, join the network with the new name;
+  the app's first screen shows the HuntersFeeder logo with the version.
+  New in 3.0.6: the feeder can have its own name
+  (Meni -> Osebni podatki -> "Ime krmilnika", also asked at first setup), used for the WiFi
+  network (3.0.7) and at the start of the SMS alerts the feeder sends itself; the app appears faster
   when the phone joins the feeder's WiFi; when updating over home WiFi, "Prejšnje različice"
   can install one of the recent earlier versions (settings stay; a normal update goes back to
   the newest). The System page shows the device ID ("ID naprave", e.g. HF-2C19E4) - ask a

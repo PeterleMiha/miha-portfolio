@@ -1,1 +1,1 @@
-285fbfb 2026-12-06 Plan: §3 points to the measured numbers (docs/resources.md), §5 lists what is left for the owner
+8e64fde 2026-12-06 N1 (3.0.7): the WiFi network carries the feeder's name, "HuntersFeeder Nastavitve" until it has one

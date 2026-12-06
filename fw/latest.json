@@ -1,13 +1,13 @@
 {
   "product": "HuntersFeeder",
-  "ver": "3.0.6",
-  "file": "HuntersFeeder-3.0.6.hfu",
-  "size": 1293081,
-  "sha256": "1e41ef63ed7ae0ddb53535d8713d2442c494ec89157fba51c8ddb19daa71034c",
+  "ver": "3.0.7",
+  "file": "HuntersFeeder-3.0.7.hfu",
+  "size": 1295097,
+  "sha256": "ff15acf2c6089e603f13737a5cc1d1b029f65fbdc5e642361a5a7cca76c90e6b",
   "date": "2026-12-06",
   "key": 1,
   "notes": {
-    "sl": "Krmilnik ima lahko svoje ime (Osebni podatki) - v glavi aplikacije in v SMS. Aplikacija se pokaže hitreje. Pri posodobitvi lahko izbereš tudi prejšnjo različico.",
-    "en": "The feeder can have its own name (Personal data), shown in the app and in SMS. The app appears faster. Update can also install an earlier version."
+    "sl": "WiFi krmilnika se zdaj imenuje »HuntersFeeder Nastavitve« ali tako kot krmilnik (Osebni podatki) - po posodobitvi se poveži nanj. Na prvi strani je logotip.",
+    "en": "The feeder's Wi-Fi is now called 'HuntersFeeder Nastavitve' or the feeder's name (Personal data) - join it after the update. The first screen shows the logo."
   }
 }

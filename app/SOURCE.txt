@@ -1,1 +1,1 @@
-36bf5d9 2026-12-05 3.0.5: the firmware version next to "HuntersFeeder" on the overview
+285fbfb 2026-12-06 Plan: §3 points to the measured numbers (docs/resources.md), §5 lists what is left for the owner

@@ -220,7 +220,7 @@ Reports are signed (HMAC). One-time setup, on the PC with the release key:
 
 Without the secret, reports are still taken and mailed, marked "NEPREVERJEN"
 (unchecked). Limits: 30 reports and 6 mails an hour per feeder, 60 report mails a day.
-Logs: Cloudflare → huntersfeeder → Logs (`device_report`, `device_report_refused`).
+Logs: Cloudflare → huntersfeeder → Logs (`device_report`, `device_report_refused`; pairing: `device_paired`, `device_pair_refused`).
 
 ### AI reply drafts and customer records
 
@@ -241,20 +241,46 @@ Cloudflare → D1 → huntersfeeder → Console, e.g.
 Bambi's answers can end with tags such as `[[go:manual]]`; js/chat.js turns them
 into buttons that open the burger menu, highlight the item and follow it.
 
-### Customer accounts: "Moj račun" with Google sign-in (`racun.html`)
+### Customer accounts: "Moj račun" (`racun.html`)
 
-`racun.html` gives a customer the following:
-- **Profile:** name, phone, and town or hunting ground.
-- **Settings:** the language of e-mails, and whether to get mail about new versions and news.
-- **Their feeders:** the `devices` rows whose `customer_id` points to them.
-- **Account actions:** sign out (here or everywhere), download their data, and delete the account.
+Every page's top bar has an account button next to the menu: **Prijava** when signed out, **Moj račun** (with a green dot) when signed in. It leads to `racun.html`, the customer's portal:
+- **Sign-up and sign-in by e-mail**, one step, no password. The customer types an address and gets a 6-digit code and a link by mail. The code and the link work once, for 15 minutes. The first sign-in opens the account.
+- **Google sign-in** next to it, once `GOOGLE_CLIENT_ID` is set (steps below). It signs in to the same account as the same e-mail.
+- **Pairing code:** 8 characters, e.g. `K7Q2-M9XD`, one per account.
+  - The customer types it into each feeder: the feeder app (*Meni → Naprava → Spletni račun*), or the SMS `POVEZI K7Q2-M9XD` (English `LINK`) from the master phone.
+  - The feeder then calls `POST /device/pair` and appears under **Moji krmilniki**.
+  - **Nova koda** replaces the code; linked feeders stay linked. **Odstrani** lets a feeder go.
+  - Feeders accept the code from firmware **3.1** (planned), and the page says so.
+- **Upravljanje krmilnika:** SMS today. Status and settings in the portal come with 3.1.
+- **Greyed out ("Kmalu"):** photo gallery, animal recognition (AI), phone alerts. These are for the next hardware with a camera and Cat-1.
+- **Profile** (name, phone, place), **e-mail settings** (language, news), **sign out** (here or everywhere), **download my data**, **delete the account**.
 
-Sign-in is **"Sign in with Google"** only. The Worker checks Google's token itself (the "customer accounts" section of `worker/worker.js`). Accounts are stored in D1 in two tables:
-- `accounts` links the Google identity to a `customers` row. Someone who already wrote through the contact form gets their own row back.
-- `sessions` holds only a SHA-256 of each sign-in token. A token lasts 30 days, with at most 10 per person.
+The Worker does the work (the "customer accounts" section of `worker/worker.js`). D1 tables:
+- `accounts`: e-mail, the `customers` row (someone who wrote through the contact form gets their row back), optional Google identity, pairing code.
+- `sessions`: SHA-256 of each sign-in token. A token lasts 30 days, with at most 10 per person.
+- `login_codes`: SHA-256 of each mailed code and link, the tries and the hourly count.
+- `mail_count`: sign-in mails per day.
+- `device_keys`: SHA-256 of each paired feeder's own key. The key proves the feeder later; a wiped feeder (new key) cannot be taken over until its owner removes it in the portal.
 
-**Off until you switch it on.** Without a Google client ID the page says "Prijava še ni vklopljena", and the menu has no "Moj račun" item. To switch it on:
+The first `accounts` table (#30, Google only, never used) is replaced automatically when it is empty. The log line is `schema_migrated`.
 
+Limits:
+- 5 sign-in mails an hour per address, one a minute;
+- 50 sign-in mails a day in all (Resend free: 100 a day, shared with the contact form; update reports may use at most 30);
+- 5 wrong codes, then the code is void;
+- 20 mail requests and 30 code tries an hour per IP;
+- 10 pairings an hour per feeder.
+
+**Turn e-mail sign-in on for customers.** Until the sender is on our own domain, the page runs in **test mode**: only your own address (`NOTIFY_TO`) gets a code. Resend's test sender writes to no one else, and customers see "Prijava z e-pošto se odpira v teh dneh". To turn it on for everyone:
+1. In [resend.com](https://resend.com), go to **Domains → Add domain**, enter `huntersfeeder.com`, choose region EU, then **Auto configure** (it adds the DNS records in Cloudflare for you). Wait for **Verified**.
+2. In Cloudflare, open **Workers & Pages → huntersfeeder → Settings → Variables and Secrets → Add** and add:
+   - type **Text**;
+   - name `NOTIFY_FROM`;
+   - value `HuntersFeeder <obvestila@huntersfeeder.com>`.
+   Then **Deploy**.
+3. Check that `https://huntersfeeder.miha-peterlea.workers.dev/auth/config` says `"email":"on"`.
+
+**Optional: Google sign-in as well.**
 1. Go to [console.cloud.google.com](https://console.cloud.google.com) and create a project named `HuntersFeeder`.
 2. Open **Google Auth Platform**.
 3. Under **Branding**, fill in:
@@ -270,16 +296,16 @@ Sign-in is **"Sign in with Google"** only. The Worker checks Google's token itse
    - type **Text**;
    - name `GOOGLE_CLIENT_ID`;
    - value: the ID → **Deploy**.
-   `keep_vars` in `wrangler.toml` keeps it across deploys.
-8. In `js/topbar.js` set `var ACCOUNTS = true;` so that "Moj račun" appears in the menu.
+   `keep_vars` in `wrangler.toml` keeps it across deploys. The Google button then appears under the e-mail form.
 
-**Check:** `https://huntersfeeder.miha-peterlea.workers.dev/auth/config` must say `"on":true`.
+**Tests:**
+- `node tools/test-accounts.mjs` (Node 22.13+) runs the Worker against a local D1, a mail catcher and a fake Google key: sign-in, limits, test mode, pairing, deletion, and the #30 table migration.
+- CI runs it before every Worker deploy, and a failure stops the deploy.
+- After the deploy, CI checks that `/auth/config` says `"on":true` and that `/device/pair` answers.
 
-**Tests:** `node tools/test-accounts.mjs` (Node 22.13+) runs the Worker against a local D1 and a fake Google key. CI runs it before every Worker deploy, and a failure stops the deploy.
+**Look at the accounts:** in the D1 Console, run `SELECT a.id, a.email, a.pair_code, c.name, c.phone, c.place, c.news, a.created FROM accounts a JOIN customers c ON c.id = a.customer_id`.
 
-**Look at the accounts:** in the D1 Console, run `SELECT a.id, a.email, c.name, c.phone, c.place, c.news, a.created FROM accounts a JOIN customers c ON c.id = a.customer_id`.
-
-**Link a feeder to a customer** by hand, until the feeders can be added with a QR code: `UPDATE devices SET customer_id = <customers.id> WHERE id = 'HF-xxxxxx'`.
+**Link a feeder to a customer** by hand (before 3.1): `UPDATE devices SET customer_id = <customers.id> WHERE id = 'HF-xxxxxx'`.
 
 ## Domain huntersfeeder.com
 

@@ -1,7 +1,9 @@
-/* Local test of the Worker's customer accounts (worker/worker.js, /auth/* and /api/*).
+/* Local test of the Worker's customer accounts (worker/worker.js: /auth/*, /api/*,
+   /device/pair).
 
    Runs the real Worker module against:
      - an in-memory SQLite database that behaves like D1 (node:sqlite, Node 22.13 or newer);
+     - a Resend stand-in that keeps every mail, so the test reads the sign-in codes;
      - a Google stand-in: its own RSA key pair, with fetch() returning that public key
        as Google's key list. No network is used.
 
@@ -12,7 +14,11 @@ import { pathToFileURL, fileURLToPath } from "node:url";
 import path from "node:path";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const { default: worker } = await import(pathToFileURL(path.join(here, "..", "worker", "worker.js")).href);
+const workerUrl = pathToFileURL(path.join(here, "..", "worker", "worker.js")).href;
+/* The Worker keeps per-instance state (schema done, rate limits, Google's keys); a
+   fresh import is a fresh instance, as after a cold start. */
+let loads = 0;
+const load = async () => (await import(workerUrl + "?i=" + (++loads))).default;
 
 /* ---------- D1 on node:sqlite: prepare/bind/first/all/run/batch, foreign keys on ---------- */
 function d1() {
@@ -38,13 +44,14 @@ function d1() {
       try { const out = []; for (const s of list) out.push(await s.run()); sq.exec("COMMIT"); return out; }
       catch (e) { sq.exec("ROLLBACK"); throw e; }
     },
+    exec: sql => sq.exec(sql),
     q: (sql, ...a) => sq.prepare(sql).all(...a).map(r => ({ ...r })),
     rows: table => sq.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'table' AND name = ?").get(table).n
       ? sq.prepare("SELECT COUNT(*) AS n FROM " + table).get().n : 0
   };
 }
 
-/* ---------- Google stand-in ---------- */
+/* ---------- Google and Resend stand-ins ---------- */
 const JWKS_URL = "https://www.googleapis.com/oauth2/v3/certs";
 const CLIENT = "123-test.apps.googleusercontent.com";
 const gen = () => crypto.subtle.generateKey({ name: "RSASSA-PKCS1-v1_5", modulusLength: 2048,
@@ -53,13 +60,23 @@ const k1 = await gen(), k2 = await gen(), evil = await gen();
 const pub = async (kp, kid) => Object.assign(await crypto.subtle.exportKey("jwk", kp.publicKey), { kid, use: "sig", alg: "RS256" });
 let published = [await pub(k1, "k1")];
 let jwksCalls = 0;
-globalThis.fetch = async url => {
+let mails = [];
+let resendDown = false;
+globalThis.fetch = async (url, opt) => {
   if (String(url) === JWKS_URL) {
     jwksCalls++;
     return new Response(JSON.stringify({ keys: published }), { headers: { "Cache-Control": "public, max-age=20000" } });
   }
+  if (String(url) === "https://api.resend.com/emails") {
+    if (resendDown) return new Response("{}", { status: 500 });
+    mails.push(JSON.parse(opt.body));
+    return new Response(JSON.stringify({ id: "m" + mails.length }), { status: 200 });
+  }
   throw new Error("unexpected fetch: " + url);
 };
+const lastMail = () => mails[mails.length - 1];
+const codeIn = m => /\b(\d{3}) (\d{3})\b/.exec(m.text).slice(1).join("");
+const linkIn = m => /#k=([A-Za-z0-9_-]{43})/.exec(m.text)[1];
 
 /* The Worker reads Date.now(); shifting it lets the test pass days in a second. */
 const realNow = Date.now;
@@ -77,11 +94,18 @@ async function mint(over = {}, { key = k1.privateKey, kid = "k1", alg = "RS256" 
 }
 
 /* ---------- calling the Worker ---------- */
-let env = { DB: d1(), GOOGLE_CLIENT_ID: CLIENT };
+const OWNER = "mihapeterlea@gmail.com";
+const VERIFIED = "HuntersFeeder <obvestila@huntersfeeder.com>";
+let worker = await load();
+let env = { DB: d1(), GOOGLE_CLIENT_ID: CLIENT, RESEND_API_KEY: "re_test", NOTIFY_FROM: VERIFIED };
 const ctx = { waitUntil() {} };
 let ip = "198.51.100.1";
-async function call(method, p, { body, token, raw } = {}) {
-  const headers = { "Origin": "https://huntersfeeder.com", "CF-Connecting-IP": ip };
+/* Sign-in mails and Google sign-ins share a per-IP hourly limit; a section that is not
+   about that limit starts from an address of its own. */
+let ips = 0;
+const freshIp = () => { ip = "10.0." + (++ips >> 8) + "." + (ips & 255); };
+async function call(method, p, { body, token, raw, headers: extra } = {}) {
+  const headers = Object.assign({ "Origin": "https://huntersfeeder.com", "CF-Connecting-IP": ip }, extra || {});
   if (body !== undefined || raw !== undefined) headers["Content-Type"] = "application/json";
   if (token) headers["Authorization"] = "Bearer " + token;
   const res = await worker.fetch(new Request("https://w.test" + p, { method, headers,
@@ -91,6 +115,17 @@ async function call(method, p, { body, token, raw } = {}) {
   return { status: res.status, json, text, headers: res.headers };
 }
 const login = async (cred, lang = "sl") => call("POST", "/auth/google", { body: { credential: cred, lang } });
+const ask = async (email, lang = "sl") => call("POST", "/auth/email", { body: { email, lang } });
+const enter = async (email, code) => call("POST", "/auth/email/code", { body: { email, code } });
+/* a full e-mail sign-in, a minute after the last mail so it is not held back */
+async function mailLogin(email, lang) {
+  shift += 61000;
+  freshIp();
+  const n = mails.length;
+  const r = await ask(email, lang);
+  if (r.status !== 200 || mails.length !== n + 1) throw new Error("no mail: " + JSON.stringify(r.json));
+  return enter(email, codeIn(lastMail()));
+}
 
 /* ---------- checks ---------- */
 let pass = 0, fail = 0;
@@ -99,29 +134,220 @@ function ok(cond, name, info) {
   else { fail++; console.log("  FAIL " + name + (info !== undefined ? "  -> " + JSON.stringify(info) : "")); }
 }
 
-console.log("off states");
+console.log("on and off");
 {
-  const save = env;
-  env = { DB: d1() };
-  let r = await call("GET", "/auth/config");
-  ok(r.status === 200 && r.json.on === false && r.json.google === null, "no client id: config says off", r.json);
-  r = await call("POST", "/auth/google", { body: { credential: "x" } });
-  ok(r.status === 503 && r.json.error === "off", "no client id: sign-in answers 503 off", r);
-  env = { GOOGLE_CLIENT_ID: CLIENT };
-  r = await call("GET", "/auth/config");
-  ok(r.json.on === false, "no database: config says off", r.json);
-  env = save;
-  r = await call("GET", "/auth/config");
-  ok(r.json.on === true && r.json.google === CLIENT, "configured: config gives the client id", r.json);
+  freshIp();
+  const save = { worker, env };
+  const cfg = async e => { worker = await load(); env = e; return (await call("GET", "/auth/config")).json; };
+  let c = await cfg({ DB: d1() });
+  ok(c.on === false && c.email === false && c.google === null, "no mail, no Google: off", c);
+  ok((await call("POST", "/auth/email", { body: { email: "a@b.si" } })).status === 503, "off: sign-in answers 503");
+  c = await cfg({ GOOGLE_CLIENT_ID: CLIENT, RESEND_API_KEY: "re", NOTIFY_FROM: VERIFIED });
+  ok(c.on === false, "no database: off", c);
+  c = await cfg({ DB: d1(), RESEND_API_KEY: "re" });
+  ok(c.on === true && c.email === "test" && c.google === null, "Resend without a sender of ours: test mode", c);
+  c = await cfg({ DB: d1(), RESEND_API_KEY: "re", NOTIFY_FROM: "HuntersFeeder <onboarding@resend.dev>" });
+  ok(c.email === "test", "Resend's own test sender: test mode", c);
+  c = await cfg({ DB: d1(), RESEND_API_KEY: "re", NOTIFY_FROM: VERIFIED });
+  ok(c.on === true && c.email === "on", "a sender on our domain: e-mail sign-in on", c);
+  c = await cfg({ DB: d1(), GOOGLE_CLIENT_ID: CLIENT });
+  ok(c.on === true && c.email === false && c.google === CLIENT, "Google only", c);
+  ok((await call("POST", "/auth/email", { body: { email: "a@b.si" } })).status === 503, "Google only: e-mail sign-in 503");
+  ({ worker, env } = save);
+  const r = await call("GET", "/auth/config");
+  ok(r.json.on === true && r.json.email === "on" && r.json.google === CLIENT, "both", r.json);
   ok(r.headers.get("Cache-Control") === "no-store", "account answers are not cached");
   ok(r.headers.get("Access-Control-Allow-Origin") === "https://huntersfeeder.com", "CORS for the site");
-  r = await call("OPTIONS", "/api/me");
-  ok(r.status === 204 && /Authorization/.test(r.headers.get("Access-Control-Allow-Headers")) &&
-     /GET/.test(r.headers.get("Access-Control-Allow-Methods")), "preflight allows GET and Authorization");
+  const p = await call("OPTIONS", "/api/me");
+  ok(p.status === 204 && /Authorization/.test(p.headers.get("Access-Control-Allow-Headers")) &&
+     /GET/.test(p.headers.get("Access-Control-Allow-Methods")), "preflight allows GET and Authorization");
 }
 
-console.log("refused tokens");
+console.log("the first accounts table (#30) is replaced");
 {
+  freshIp();
+  const save = { worker, env };
+  const OLD = ["CREATE TABLE customers (id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT NOT NULL UNIQUE, name TEXT, phone TEXT, place TEXT, lang TEXT, news INTEGER NOT NULL DEFAULT 0, first_seen INTEGER NOT NULL, last_seen INTEGER NOT NULL, note TEXT)",
+    "CREATE TABLE accounts (id INTEGER PRIMARY KEY AUTOINCREMENT, google_sub TEXT NOT NULL UNIQUE, customer_id INTEGER NOT NULL REFERENCES customers(id), email TEXT NOT NULL, created INTEGER NOT NULL, last_login INTEGER NOT NULL)",
+    "CREATE TABLE sessions (token_hash TEXT PRIMARY KEY, account_id INTEGER NOT NULL REFERENCES accounts(id), created INTEGER NOT NULL, expires INTEGER NOT NULL)",
+    "CREATE INDEX sessions_by_account ON sessions (account_id)"];
+  const db1 = d1(); OLD.forEach(s => db1.exec(s));
+  worker = await load(); env = { DB: db1, RESEND_API_KEY: "re", NOTIFY_FROM: VERIFIED };
+  let r = await call("GET", "/auth/config");
+  const sql = db1.q("SELECT sql FROM sqlite_master WHERE name = 'accounts'")[0].sql;
+  ok(r.json.on === true && /pair_code/.test(sql) && !/google_sub TEXT NOT NULL/.test(sql), "empty old table: replaced, accounts on", r.json);
+  r = await mailLogin("ana@example.si");
+  ok(r.status === 200 && r.json.token, "and an e-mail sign-in works on it", r.json);
+
+  const db2 = d1(); OLD.forEach(s => db2.exec(s));
+  db2.exec("INSERT INTO customers (email, first_seen, last_seen) VALUES ('x@y.si', 1, 1)");
+  db2.exec("INSERT INTO accounts (google_sub, customer_id, email, created, last_login) VALUES ('9', 1, 'x@y.si', 1, 1)");
+  worker = await load(); env = { DB: db2, RESEND_API_KEY: "re", NOTIFY_FROM: VERIFIED };
+  r = await call("GET", "/auth/config");
+  ok(r.json.on === false && db2.rows("accounts") === 1, "old table with rows: left alone, accounts off", r.json);
+  r = await call("POST", "/device/report", { body: { v: 1, id: "HF-0A0B0C", ev: "check", fw: "3.0.7", n: "0000abcd" } });
+  ok(r.status === 204, "reports still work then", r.text);
+  ({ worker, env } = save);
+}
+
+console.log("e-mail sign-up and sign-in");
+let tok;
+{
+  freshIp();
+  ok((await call("GET", "/api/me", { token: "y".repeat(43) })).status === 401, "unknown token: 401 (tables now exist)");
+  /* what the contact form stores (worker.js contactAfter) */
+  const now = Date.now();
+  await env.DB.prepare("INSERT INTO customers (email, name, phone, place, lang, news, first_seen, last_seen) VALUES (?,?,?,?,?,?,?,?)")
+    .bind("janez.novak@gmail.com", "Janez N.", "041 123 456", "Kočevje", "sl", 1, now, now).run();
+  const jan = env.DB.q("SELECT id FROM customers WHERE email = 'janez.novak@gmail.com'")[0].id;
+  await env.DB.prepare("INSERT INTO tickets (customer_id, t, lang, message) VALUES (?, ?, 'sl', 'Koliko stane?')").bind(jan, now).run();
+
+  const base = mails.length;
+  for (const bad of ["", "janez", "janez@", "@gmail.com", "a b@c.si", "Janez <j@x.si>", "j@x", "x".repeat(200) + "@a.si"]) {
+    const r = await ask(bad);
+    ok(r.status === 400 && r.json.error === "email", "refuses address " + JSON.stringify(bad.slice(0, 30)), r.json);
+  }
+  ok(mails.length === base, "no mail for those");
+
+  let r = await ask("  Janez.Novak@GMAIL.com ", "en");
+  const m = lastMail();
+  ok(r.status === 200 && r.json.ok === true && r.json.wait === 60, "mail asked for", r.json);
+  ok(mails.length === base + 1 && m.to[0] === "janez.novak@gmail.com" && m.from === VERIFIED, "one mail, to the address, from our sender", m);
+  ok(/^Your sign-in code: \d{3} \d{3}$/.test(m.subject) && /huntersfeeder\.com\/racun\.html\?lang=en#k=[A-Za-z0-9_-]{43}/.test(m.text),
+     "in English, with the code and the link", m);
+  const code = codeIn(m);
+  const row = env.DB.q("SELECT * FROM login_codes")[0];
+  ok(row && !JSON.stringify(row).includes(code) && !JSON.stringify(row).includes(linkIn(m)), "only hashes of the code and link stored");
+
+  r = await ask("janez.novak@gmail.com");
+  ok(r.status === 200 && r.json.wait > 0 && r.json.wait <= 60 && mails.length === base + 1, "asked again at once: no second mail", r.json);
+
+  const wrong = code === "000000" ? "111111" : "000000";
+  r = await enter("janez.novak@gmail.com", wrong);
+  ok(r.status === 400 && r.json.error === "code" && r.json.left === 4, "wrong code: 4 tries left", r.json);
+  r = await enter("janez.novak@gmail.com", "12a456");
+  ok(r.status === 400 && r.json.error === "code" && r.json.left === undefined, "not six digits: refused without using a try", r.json);
+  r = await enter("ana@example.si", code);
+  ok(r.status === 400 && r.json.error === "expired", "the code is for one address only", r.json);
+  r = await enter("Janez.Novak@gmail.com", code.slice(0, 3) + " " + code.slice(3));
+  ok(r.status === 200 && /^[A-Za-z0-9_-]{43}$/.test(r.json.token), "right code (with a space): signed in", r.json);
+  tok = r.json.token;
+  const me = r.json.me;
+  ok(me.email === "janez.novak@gmail.com" && me.name === "Janez N." && me.phone === "041 123 456" && me.news === true && me.lang === "sl",
+     "joined the contact-form customer, details kept", me);
+  ok(/^[0-9A-HJKMNP-TV-Z]{8}$/.test(me.pair), "a pairing code: 8 characters, no I L O U", me.pair);
+  ok(me.sessions === 1 && me.devices.length === 0 && me.google === false, "one session, no feeders, no Google", me);
+  ok(r.json.expires - Date.now() > 29 * 86400000, "session lasts 30 days");
+  const ses = env.DB.q("SELECT token_hash FROM sessions");
+  ok(ses.length === 1 && /^[0-9a-f]{64}$/.test(ses[0].token_hash) && ses[0].token_hash !== tok, "only the token's SHA-256 is stored");
+  r = await enter("janez.novak@gmail.com", code);
+  ok(r.status === 400 && r.json.error === "expired", "a used code is void", r.json);
+  const n = mails.length;
+  r = await ask("janez.novak@gmail.com");
+  ok(r.status === 200 && mails.length === n + 1, "within the minute, but the last code is used: a new mail goes out", r.json);
+  ok((await call("GET", "/api/me", { token: tok })).json.email === "janez.novak@gmail.com", "the token reads the profile");
+}
+
+console.log("a new person signs up");
+{
+  freshIp();
+  const r = await mailLogin("ana@example.si", "de");
+  ok(r.status === 200 && r.json.me.name === "" && r.json.me.lang === "de" && r.json.me.news === false,
+     "new customer, page language, no news by default", r.json.me);
+  ok(/^Dein Anmeldecode/.test(lastMail().subject), "the mail was in German", lastMail().subject);
+  const pairs = env.DB.q("SELECT pair_code FROM accounts").map(x => x.pair_code);
+  ok(pairs.length === 2 && pairs[0] !== pairs[1], "each account its own pairing code", pairs);
+}
+
+console.log("the link");
+{
+  freshIp();
+  shift += 61000;
+  await ask("ana@example.si");
+  const link = linkIn(lastMail());
+  let r = await call("POST", "/auth/email/code", { body: { link } });
+  ok(r.status === 200 && r.json.me.email === "ana@example.si", "the link signs in", r.json);
+  r = await call("POST", "/auth/email/code", { body: { link } });
+  ok(r.status === 400 && r.json.error === "expired", "a used link is void", r.json);
+  r = await call("POST", "/auth/email/code", { body: { link: "x".repeat(43) } });
+  ok(r.status === 400 && r.json.error === "expired", "an unknown link", r.json);
+  shift += 61000;
+  await ask("ana@example.si");
+  const late = lastMail();
+  shift += 16 * 60000;
+  r = await call("POST", "/auth/email/code", { body: { link: linkIn(late) } });
+  ok(r.status === 400 && r.json.error === "expired", "a 16-minute-old link", r.json);
+  r = await enter("ana@example.si", codeIn(late));
+  ok(r.status === 400 && r.json.error === "expired", "a 16-minute-old code", r.json);
+}
+
+console.log("guessing");
+{
+  freshIp();
+  shift += 3600000;
+  await ask("ana@example.si");
+  const code = codeIn(lastMail());
+  const others = ["000001", "000002", "000003", "000004", "000005", "000006", "000007", "000008"].filter(c => c !== code);
+  const rs = await Promise.all(others.map(c => enter("ana@example.si", c)));
+  ok(rs.every(r => r.status === 400), "eight guesses at once all refused");
+  ok(rs.filter(r => r.json.error === "code").length === 4, "only five tries counted; the rest found the code void",
+     rs.map(r => r.json));
+  const r = await enter("ana@example.si", code);
+  ok(r.status === 400 && r.json.error === "expired", "after five wrong tries even the right code is void", r.json);
+}
+
+console.log("mail limits");
+{
+  freshIp();
+  shift += 3600000;
+  let codes = [];
+  for (let i = 0; i < 6; i++) { shift += 61000; codes.push((await ask("limit@example.si")).status); }
+  ok(codes.slice(0, 5).every(c => c === 200) && codes[5] === 429, "a sixth mail to one address in an hour: 429", codes);
+  shift += 3600000;
+  ok((await ask("limit@example.si")).status === 200, "an hour later: mails again");
+  const day = new Date(Date.now()).toISOString().slice(0, 10);
+  env.DB.exec("UPDATE mail_count SET n = 50 WHERE day = '" + day + "'");
+  const n = mails.length;
+  let r = await ask("someone@example.si");
+  ok(r.status === 429 && mails.length === n, "50 sign-in mails in a day: no more", r.json);
+  env.DB.exec("UPDATE mail_count SET n = 0");
+  resendDown = true;
+  r = await ask("down@example.si");
+  ok(r.status === 502 && r.json.error === "mail" && env.DB.q("SELECT * FROM login_codes WHERE email = 'down@example.si'").length === 0,
+     "Resend fails: 502, nothing kept", r.json);
+  resendDown = false;
+  r = await ask("down@example.si");
+  ok(r.status === 200, "and asking again right away works", r.json);
+  ip = "198.51.100.50";
+  codes = [];
+  for (let i = 0; i < 21; i++) codes.push((await ask("ip" + i + "@example.si")).status);
+  ok(codes.slice(0, 20).every(c => c === 200) && codes[20] === 429, "21 mails asked from one address (IP) in an hour: 429", codes.slice(-2));
+  codes = [];
+  for (let i = 0; i < 31; i++) codes.push((await enter("ana@example.si", "123456")).status);
+  ok(codes[30] === 429, "31 codes tried from one IP in an hour: 429", codes.slice(-2));
+  ip = "198.51.100.1";
+}
+
+console.log("test mode (no sender of our own yet)");
+{
+  freshIp();
+  const save = env;
+  env = Object.assign({}, env, { NOTIFY_FROM: undefined });
+  shift += 61000;
+  let r = await ask("ana@example.si");
+  ok(r.status === 403 && r.json.error === "test", "a customer's address: refused with 'test'", r.json);
+  const n = mails.length;
+  r = await ask("Miha.Peterlea+hf@gmail.com");
+  ok(r.status === 200 && mails.length === n + 1 && lastMail().to[0] === OWNER && /onboarding@resend\.dev/.test(lastMail().from),
+     "the owner's mailbox (dots, +tag): mailed to NOTIFY_TO from the test sender", lastMail());
+  r = await enter("miha.peterlea+hf@gmail.com", codeIn(lastMail()));
+  ok(r.status === 200 && r.json.me.email === "miha.peterlea+hf@gmail.com", "and the owner signs in", r.json);
+  env = save;
+}
+
+console.log("Google refusals");
+{
+  freshIp();
   const cases = [
     ["wrong audience", await mint({ aud: "someone-else.apps.googleusercontent.com" })],
     ["wrong issuer", await mint({ iss: "https://evil.example" })],
@@ -136,6 +362,7 @@ console.log("refused tokens");
     ["garbage", "abc.def.ghi"],
     ["two parts", "abc.def"]
   ];
+  const before = env.DB.rows("accounts");
   for (const [name, cred] of cases) {
     const r = await login(cred);
     ok(r.status === 401 && r.json.error === "bad token", "refuses: " + name, r.json);
@@ -146,54 +373,33 @@ console.log("refused tokens");
   ok((await login(a[0] + "." + b[1] + "." + a[2])).status === 401, "refuses: claims swapped under a valid signature");
   ok((await call("POST", "/auth/google", { raw: "{nope" })).status === 400, "refuses: broken JSON");
   ok((await call("POST", "/auth/google", { raw: JSON.stringify({ credential: "x".repeat(9000) }) })).status === 400, "refuses: oversized body");
-  ok(env.DB.rows("accounts") === 0 && env.DB.rows("sessions") === 0, "nothing stored after refusals");
+  ok(env.DB.rows("accounts") === before, "no account made by refusals");
   ok(jwksCalls === 1, "Google's key list fetched once for all of that (unknown kid waits a minute)", jwksCalls);
 }
 
-console.log("first sign-in joins the contact-form customer");
-let tok;
+console.log("Google joins the e-mail account");
 {
-  /* what the contact form stores (worker.js contactAfter); any request that reaches
-     the database first makes the Worker create its tables */
-  ok((await call("GET", "/api/me", { token: "y".repeat(43) })).status === 401, "unknown token: 401 (tables now exist)");
-  const now = Date.now();
-  await env.DB.prepare("INSERT INTO customers (email, name, phone, place, lang, news, first_seen, last_seen) VALUES (?,?,?,?,?,?,?,?)")
-    .bind("janez.novak@gmail.com", "Janez N.", "041 123 456", "Kočevje", "sl", 1, now, now).run();
-  await env.DB.prepare("INSERT INTO tickets (customer_id, t, lang, message) VALUES (1, ?, 'sl', 'Koliko stane?')").bind(now).run();
-  const r = await login(await mint(), "en");
-  ok(r.status === 200 && /^[A-Za-z0-9_-]{43}$/.test(r.json.token), "signed in, 43-character token", r.json);
-  tok = r.json.token;
-  const me = r.json.me;
-  ok(me.email === "janez.novak@gmail.com", "e-mail lower-cased", me.email);
-  ok(me.name === "Janez N." && me.phone === "041 123 456" && me.place === "Kočevje" && me.news === true,
-     "contact-form details kept (name not overwritten by Google's)", me);
-  ok(me.lang === "sl", "an existing customer's language stays", me.lang);
-  ok(me.sessions === 1 && Array.isArray(me.devices) && me.devices.length === 0, "one session, no feeders", me);
-  const acc = env.DB.q("SELECT * FROM accounts");
-  ok(acc.length === 1 && acc[0].customer_id === 1 && acc[0].google_sub === "1001", "account row linked to customer 1", acc);
-  const ses = env.DB.q("SELECT token_hash FROM sessions");
-  ok(ses.length === 1 && /^[0-9a-f]{64}$/.test(ses[0].token_hash) && ses[0].token_hash !== tok, "only the token's SHA-256 is stored");
-  ok(r.json.expires - Date.now() > 29 * 86400000, "session lasts 30 days");
-}
-
-console.log("a new person");
-{
-  const r = await login(await mint({ sub: "2002", email: "ana@example.si", name: "  Ana\u0007 Kos " }), "de");
-  ok(r.status === 200 && r.json.me.name === "Ana Kos" && r.json.me.lang === "de" && r.json.me.news === false,
-     "new customer from Google's name, page language, no mail by default", r.json.me);
-  ok(env.DB.q("SELECT COUNT(*) AS n FROM customers")[0].n === 2, "two customers");
+  freshIp();
+  const r = await login(await mint({ email: "JANEZ.novak@gmail.com" }));
+  ok(r.status === 200 && r.json.me.email === "janez.novak@gmail.com" && r.json.me.google === true && r.json.me.sessions === 2,
+     "same account, now with Google, two sessions", r.json.me);
+  ok(env.DB.q("SELECT COUNT(*) AS n FROM accounts WHERE email = 'janez.novak@gmail.com'")[0].n === 1, "no second account");
+  const g = await login(await mint({ sub: "3003", email: "petra@example.si", name: "  Petra\u0007 Kos " }), "it");
+  ok(g.status === 200 && g.json.me.name === "Petra Kos" && g.json.me.lang === "it" && /^[0-9A-HJKMNP-TV-Z]{8}$/.test(g.json.me.pair),
+     "a new person by Google: name from Google, page language, a pairing code", g.json.me);
+  const back = await mailLogin("petra@example.si");
+  ok(back.status === 200 && back.json.me.google === true && back.json.me.name === "Petra Kos", "and later by e-mail: the same account", back.json.me);
 }
 
 console.log("profile");
 {
+  freshIp();
   let r = await call("GET", "/api/me");
   ok(r.status === 401, "no token: 401");
   r = await call("GET", "/api/me", { token: "x".repeat(43) });
   ok(r.status === 401, "unknown token: 401");
   r = await call("GET", "/api/me", { token: tok + "x" });
   ok(r.status === 401, "malformed token: 401");
-  r = await call("GET", "/api/me", { token: tok });
-  ok(r.status === 200 && r.json.email === "janez.novak@gmail.com", "token reads the profile", r.json);
   r = await call("POST", "/api/me", { token: tok, body: { name: "Janez Novak", phone: "+386 41 123 456", place: "LD Kočevje", lang: "en", news: false } });
   ok(r.status === 200 && r.json.name === "Janez Novak" && r.json.phone === "+386 41 123 456" && r.json.place === "LD Kočevje" &&
      r.json.lang === "en" && r.json.news === false, "saves every field", r.json);
@@ -206,46 +412,115 @@ console.log("profile");
   }
   r = await call("GET", "/api/me", { token: tok });
   ok(r.json.name === "Janez Novak" && r.json.lang === "en", "a refused save changed nothing", r.json);
-  const other = env.DB.q("SELECT name FROM customers WHERE email = 'ana@example.si'")[0];
-  ok(other.name === "Ana Kos", "the other customer untouched", other);
+  const other = env.DB.q("SELECT name FROM customers WHERE email = 'petra@example.si'")[0];
+  ok(other.name === "Petra Kos", "the other customer untouched", other);
 }
 
-console.log("feeders");
+console.log("a feeder pairs with the code");
+const KEY_HEX = "5a".repeat(32);
+const hmacKey = await crypto.subtle.importKey("raw", Buffer.from(KEY_HEX, "hex"), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+const fkey = c => c.repeat(64);
+async function pair(body, { sign = true, sig } = {}) {
+  const raw = JSON.stringify(body);
+  const headers = {};
+  if (sign) {
+    headers["X-HF-Key"] = "1";
+    headers["X-HF-Sig"] = sig || Buffer.from(await crypto.subtle.sign("HMAC", hmacKey, new TextEncoder().encode(raw))).toString("hex");
+  }
+  const r = await call("POST", "/device/pair", { raw, headers });
+  return r;
+}
 {
-  const now = Date.now();
-  await env.DB.prepare("INSERT INTO devices (id, fw, first_seen, last_seen, customer_id) VALUES ('HF-2C19E4', '3.0.6', ?, ?, 1)").bind(now, now).run();
-  const ana = env.DB.q("SELECT id FROM customers WHERE email = 'ana@example.si'")[0].id;
-  await env.DB.prepare("INSERT INTO devices (id, fw, first_seen, last_seen, customer_id) VALUES ('HF-AAAAAA', '3.0.5', ?, ?, ?)").bind(now, now, ana).run();
-  const r = await call("GET", "/api/me", { token: tok });
-  ok(r.json.devices.length === 1 && r.json.devices[0].id === "HF-2C19E4" && r.json.devices[0].fw === "3.0.6",
-     "only the customer's own feeder", r.json.devices);
+  freshIp();
+  env = Object.assign({}, env, { DEVICE_REPORT_KEY: KEY_HEX });
+  let me = (await call("GET", "/api/me", { token: tok })).json;
+  const code = me.pair;
+  const dev = { v: 1, id: "HF-2C19E4", code, key: fkey("a"), fw: "3.1.0", hw: "HF-V3", mac: "24:6F:28:2C:19:E4" };
+  let r = await pair(dev, { sign: false });
+  ok(r.status === 401 && r.text.trim() === "key", "unsigned: 401", r.text);
+  r = await pair(dev, { sig: "00".repeat(32) });
+  ok(r.status === 401 && r.text.trim() === "signature", "wrong signature: 401", r.text);
+  for (const [over, why] of [[{ v: 2 }, "version"], [{ id: "HF-2c19e4" }, "id"], [{ code: "K7Q2" }, "code"], [{ code: "UUUUUUUU" }, "code"],
+                             [{ key: "abc" }, "key"], [{ key: fkey("A") }, "key"], [{ fw: "" }, "fw"], [{ hw: "x".repeat(33) }, "hw"]]) {
+    r = await pair(Object.assign({}, dev, over));
+    ok(r.status === 400 && r.text.trim() === why, "refuses " + JSON.stringify(over).slice(0, 40), r.text);
+  }
+  r = await pair(Object.assign({}, dev, { code: code === "ZZZZZZZZ" ? "YYYYYYYY" : "ZZZZZZZZ" }));
+  ok(r.status === 404 && r.text.trim() === "code", "a code no account has: 404", r.text);
+  ok(env.DB.rows("device_keys") === 0, "nothing stored yet");
+  r = await pair(dev);
+  ok(r.status === 204 && !r.headers.get("Access-Control-Allow-Origin"), "paired: 204, no CORS", r.text);
+  ok(!JSON.stringify(env.DB.q("SELECT * FROM device_keys")).includes(fkey("a")), "only the key's SHA-256 stored");
+  me = (await call("GET", "/api/me", { token: tok })).json;
+  ok(me.devices.length === 1 && me.devices[0].id === "HF-2C19E4" && me.devices[0].fw === "3.1.0" && me.devices[0].paired > 0,
+     "the portal lists it", me.devices);
+  r = await pair(dev);
+  ok(r.status === 204 && env.DB.rows("device_keys") === 1, "pairing again with the same code: 204, nothing new");
+  r = await pair(Object.assign({}, dev, { key: fkey("b") }));
+  ok(r.status === 409 && r.text.trim() === "owned", "the same feeder ID with another key: 409 owned", r.text);
+  const typed = code.toLowerCase().slice(0, 4) + "-" + code.slice(4).replace(/0/g, "O").replace(/1/g, "l");
+  r = await pair(Object.assign({}, dev, { id: "HF-00000A", key: fkey("c"), code: typed }));
+  ok(r.status === 204, "code as a person types it (" + typed + "): pairs", r.text);
+
+  r = await call("POST", "/api/me/pair", { token: tok });
+  ok(r.status === 200 && /^[0-9A-HJKMNP-TV-Z]{8}$/.test(r.json.pair) && r.json.pair !== code && r.json.devices.length === 2,
+     "Nova koda: a new code, the feeders stay", r.json);
+  r = await pair(Object.assign({}, dev, { id: "HF-00000B", key: fkey("d") }));
+  ok(r.status === 404, "the old code no longer pairs", r.text);
+
+  /* sold on: Petra types her code into Janez's feeder */
+  const petra = (await mailLogin("petra@example.si")).json;
+  r = await pair(Object.assign({}, dev, { code: petra.me.pair }));
+  ok(r.status === 204, "the feeder (with its key) moves to Petra's account");
+  ok((await call("GET", "/api/me", { token: tok })).json.devices.every(x => x.id !== "HF-2C19E4"), "gone from Janez's list");
+  let pme = (await call("GET", "/api/me", { token: petra.token })).json;
+  ok(pme.devices.length === 1 && pme.devices[0].id === "HF-2C19E4", "in Petra's list", pme.devices);
+
+  r = await call("POST", "/api/me/unpair", { token: tok, body: { id: "HF-2C19E4" } });
+  ok(r.status === 200 && (await call("GET", "/api/me", { token: petra.token })).json.devices.length === 1,
+     "Janez cannot remove Petra's feeder");
+  r = await call("POST", "/api/me/unpair", { token: petra.token, body: { id: "nope" } });
+  ok(r.status === 400 && r.json.error === "id", "unpair: a bad ID refused", r.json);
+  r = await call("POST", "/api/me/unpair", { token: petra.token, body: { id: "HF-2C19E4" } });
+  ok(r.status === 200 && r.json.devices.length === 0 && env.DB.q("SELECT * FROM device_keys WHERE device_id = 'HF-2C19E4'").length === 0,
+     "Petra removes it: off her list, its key forgotten", r.json);
+  r = await pair(Object.assign({}, dev, { code: petra.me.pair, key: fkey("e") }));
+  ok(r.status === 204, "after removal a wiped feeder (new key) pairs again", r.text);
+
+  const codes = [];
+  for (let i = 0; i < 11; i++) codes.push((await pair(Object.assign({}, dev, { id: "HF-0000FF", code: "ZZZZZZZZ" }))).status);
+  ok(codes[9] === 404 && codes[10] === 429, "11 pairings of one feeder in an hour: 429", codes.slice(-2));
+  env = Object.assign({}, env, { DEVICE_REPORT_KEY: undefined });
+  r = await pair(Object.assign({}, dev, { id: "HF-0000EE", code: petra.me.pair, key: fkey("f") }), { sign: false });
+  ok(r.status === 204, "without DEVICE_REPORT_KEY the Worker takes it unsigned (as reports)", r.text);
+  r = await call("GET", "/device/pair");
+  ok(r.status === 405, "GET: 405");
 }
 
-console.log("sign-in again, sign out");
+console.log("sign out");
 {
-  const r2 = await login(await mint({ email: "JANEZ.novak@gmail.com" }));
-  ok(r2.status === 200 && r2.json.me.sessions === 2 && r2.json.me.name === "Janez Novak", "second device: same account, two sessions", r2.json.me);
-  ok(env.DB.q("SELECT COUNT(*) AS n FROM accounts")[0].n === 2, "no duplicate account");
-  const tok2 = r2.json.token;
+  freshIp();
+  const r2 = (await mailLogin("janez.novak@gmail.com")).json;
+  const tok2 = r2.token;
   let r = await call("POST", "/auth/logout", { token: tok2, body: {} });
   ok(r.status === 200, "sign out this device");
   ok((await call("GET", "/api/me", { token: tok2 })).status === 401, "its token is dead");
   ok((await call("GET", "/api/me", { token: tok })).status === 200, "the other device still signed in");
-  const r3 = await login(await mint());
-  r = await call("POST", "/auth/logout", { token: r3.json.token, body: { all: true } });
-  ok((await call("GET", "/api/me", { token: tok })).status === 401 && (await call("GET", "/api/me", { token: r3.json.token })).status === 401,
+  const r3 = (await mailLogin("janez.novak@gmail.com")).json;
+  r = await call("POST", "/auth/logout", { token: r3.token, body: { all: true } });
+  ok((await call("GET", "/api/me", { token: tok })).status === 401 && (await call("GET", "/api/me", { token: r3.token })).status === 401,
      "sign out everywhere kills every token");
-  ok(env.DB.q("SELECT COUNT(*) AS n FROM sessions s JOIN accounts a ON a.id = s.account_id WHERE a.google_sub = '1001'")[0].n === 0, "no sessions left");
 }
 
 console.log("session limits");
 {
+  freshIp();
   let last;
   for (let i = 0; i < 12; i++) { ip = "203.0.113." + i; last = await login(await mint()); }
   ok(env.DB.q("SELECT COUNT(*) AS n FROM sessions s JOIN accounts a ON a.id = s.account_id WHERE a.google_sub = '1001'")[0].n === 10,
      "at most 10 sessions per account");
   tok = last.json.token;
-  shift = 31 * 86400000;
+  shift += 31 * 86400000;
   ok((await call("GET", "/api/me", { token: tok })).status === 401, "a 31-day-old session is refused");
   ip = "203.0.113.99";
   const fresh = await login(await mint());
@@ -253,13 +528,14 @@ console.log("session limits");
   ok(env.DB.q("SELECT COUNT(*) AS n FROM sessions WHERE expires <= ?", Date.now())[0].n === 0, "expired sessions deleted at sign-in");
   tok = fresh.json.token;
   ip = "198.51.100.7";
-  let codes = [];
+  const codes = [];
   for (let i = 0; i < 21; i++) codes.push((await login("bad.token.x")).status);
-  ok(codes.slice(0, 20).every(c => c === 401) && codes[20] === 429, "21st sign-in from one address in an hour: 429", codes.slice(-3));
+  ok(codes.slice(0, 20).every(c => c === 401) && codes[20] === 429, "21st Google sign-in from one IP in an hour: 429", codes.slice(-3));
 }
 
 console.log("Google rotates its key");
 {
+  freshIp();
   published = [await pub(k1, "k1"), await pub(k2, "k2")];
   ip = "198.51.100.9";
   ok((await login(await mint({}, { key: k2.privateKey, kid: "k2" }))).status === 401,
@@ -274,26 +550,36 @@ console.log("Google rotates its key");
 
 console.log("delete the account");
 {
+  freshIp();
+  const now = Date.now();
+  const jan = env.DB.q("SELECT customer_id FROM accounts WHERE email = 'janez.novak@gmail.com'")[0].customer_id;
+  const code = (await call("GET", "/api/me", { token: tok })).json.pair;
+  env = Object.assign({}, env, { DEVICE_REPORT_KEY: undefined });
+  ok((await pair({ v: 1, id: "HF-ABCDEF", code, key: fkey("9"), fw: "3.1.0" }, { sign: false })).status === 204, "(a feeder paired first)");
   let r = await call("POST", "/api/me/delete", { token: tok, body: { confirm: "someone@else.si" } });
   ok(r.status === 400 && r.json.error === "confirm", "wrong e-mail: refused");
   ok((await call("GET", "/api/me", { token: tok })).status === 200, "still there");
   r = await call("POST", "/api/me/delete", { token: tok, body: { confirm: "  Janez.Novak@gmail.com " } });
   ok(r.status === 200, "right e-mail: deleted");
   ok((await call("GET", "/api/me", { token: tok })).status === 401, "token dead");
-  ok(env.DB.q("SELECT COUNT(*) AS n FROM accounts WHERE google_sub = '1001'")[0].n === 0, "account row gone");
-  const c = env.DB.q("SELECT * FROM customers WHERE id = 1")[0];
+  ok(env.DB.q("SELECT COUNT(*) AS n FROM accounts WHERE email = 'janez.novak@gmail.com'")[0].n === 0, "account row gone");
+  const c = env.DB.q("SELECT * FROM customers WHERE id = ?", jan)[0];
   ok(c.name === null && c.phone === null && c.place === null && c.news === 0, "profile cleared", c);
-  ok(env.DB.q("SELECT customer_id FROM devices WHERE id = 'HF-2C19E4'")[0].customer_id === null, "feeder unlinked");
+  ok(env.DB.q("SELECT customer_id FROM devices WHERE id = 'HF-ABCDEF'")[0].customer_id === null &&
+     env.DB.q("SELECT * FROM device_keys WHERE device_id = 'HF-ABCDEF'").length === 0, "its feeder let go, key forgotten");
+  ok(env.DB.q("SELECT COUNT(*) AS n FROM login_codes WHERE email = 'janez.novak@gmail.com'")[0].n === 0, "its sign-in codes gone");
   ok(env.DB.q("SELECT COUNT(*) AS n FROM tickets")[0].n === 1, "the inquiry stays (and the page says so)");
-  ok(env.DB.q("SELECT d.customer_id FROM devices d JOIN customers c ON c.id = d.customer_id WHERE d.id = 'HF-AAAAAA' AND c.email = 'ana@example.si'").length === 1,
-     "the other customer's feeder untouched");
-  const again = await login(await mint());
-  ok(again.status === 200 && again.json.me.name === "Janez Novak" && again.json.me.phone === "",
-     "signing in later starts a fresh account on the same customer row, name from Google", again.json.me);
+  ok(env.DB.q("SELECT d.id FROM devices d JOIN customers c ON c.id = d.customer_id WHERE c.email = 'petra@example.si'").length === 2,
+     "the other customer's feeders untouched");
+  const again = await mailLogin("janez.novak@gmail.com");
+  ok(again.status === 200 && again.json.me.name === "" && again.json.me.google === false && again.json.me.pair,
+     "signing in later starts a fresh account on the same customer row", again.json.me);
+  void now;
 }
 
 console.log("the other routes still answer");
 {
+  freshIp();
   let r = await call("OPTIONS", "/");
   ok(r.status === 204, "chat preflight 204");
   r = await call("POST", "/", { body: {} });

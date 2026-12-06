@@ -148,7 +148,8 @@ td{color:var(--ink2)} td b{color:var(--ink)}
 .wifi .row small{display:block;color:#7b7a72;font-size:12px}
 .wifi .bars{display:inline-flex;gap:2px;align-items:flex-end}
 .wifi .bars i{display:block;width:4px;background:#3c3c3a;border-radius:1px}
-.wifi .addr{margin:16px 4px 0;background:#fff;border:1px solid #dcdad2;border-radius:12px;padding:9px 12px;font-family:ui-monospace,Menlo,Consolas,monospace;color:#333}
+.wifi .addr{margin:16px 4px 0;background:#fff;border:1px solid #dcdad2;border-radius:12px;padding:9px 12px;font-family:ui-monospace,Menlo,Consolas,monospace;color:#333;overflow-wrap:anywhere}
+.wifi .addr small{display:block;margin-top:2px;color:#7b7a72;font-size:12px}
 
 /* chapter footer navigation */
 .next{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:34px;padding-top:22px;border-top:1px solid var(--line)}
@@ -275,14 +276,14 @@ footer{text-align:center;padding:34px 20px 90px;color:var(--ink3);font-size:14px
       <div class="row hl"><div><b>HuntersFeeder Nastavitve</b><small>izberi to omrežje</small></div><span class="bars"><i style="height:5px"></i><i style="height:9px"></i><i style="height:13px"></i></span></div>
       <div class="row"><div>Domače omrežje<small>shranjeno</small></div><span class="bars"><i style="height:5px"></i><i style="height:9px;opacity:.3"></i><i style="height:13px;opacity:.3"></i></span></div>
       <div class="row"><div>Drugo omrežje</div><span class="bars"><i style="height:5px"></i><i style="height:9px;opacity:.3"></i><i style="height:13px;opacity:.3"></i></span></div>
-      <div class="addr">http://192.168.4.1</div>
+      <div class="addr">nastavitve.huntersfeeder.com<small>ali 192.168.4.1</small></div>
     </div>
   </div>
 
   <div class="step">
     <div>
       <h3><span class="n">4</span>Odpre se aplikacija – čarovnik za nastavitev</h3>
-      <p>Stran z aplikacijo se večinoma odpre sama. Če se ne, odpri brskalnik in vpiši <kbd>http://192.168.4.1</kbd>. Nič se ne namešča, internet ni potreben.</p>
+      <p>Stran z aplikacijo se večinoma odpre sama. Če se ne, odpri brskalnik in vpiši <kbd>nastavitve.huntersfeeder.com</kbd> (ali <kbd>192.168.4.1</kbd>). Nič se ne namešča, internet ni potreben.</p>
       <p>Ob prvem odprtju te vodi čarovnik:</p>
       <ol>
         <li><b>PIN kartice SIM</b> – vpiši ga, če ga kartica zahteva. Polje sproti pove, kaj kartica počne (npr. »kartica je že odklenjena – PIN ni potreben«).</li>
@@ -412,14 +413,14 @@ footer{text-align:center;padding:34px 20px 90px;color:var(--ink3);font-size:14px
       <h3 style="margin-top:18px"><span class="n">2</span>Poveži se</h3>
       <ol>
         <li>WiFi na telefonu → omrežje z <b>imenom krmilnika</b> (npr. <kbd>Krmilnica dolina</kbd>) ali <kbd>HuntersFeeder Nastavitve</kbd>, če ga še nisi poimenoval (če si nastavil geslo, ga vpiši).</li>
-        <li>Stran se odpre sama. Če se ne: brskalnik → <kbd>http://192.168.4.1</kbd>.</li>
+        <li>Stran se odpre sama. Če se ne: brskalnik → <kbd>nastavitve.huntersfeeder.com</kbd> (ali <kbd>192.168.4.1</kbd>).</li>
       </ol>
     </div>
     <div class="wifi" aria-label="Ponazoritev: seznam WiFi omrežij na telefonu">
       <div class="t">WiFi</div>
       <div class="row hl"><div><b>Krmilnica dolina</b><small>krmilnik</small></div><span class="bars"><i style="height:5px"></i><i style="height:9px"></i><i style="height:13px"></i></span></div>
       <div class="row"><div>Drugo omrežje</div><span class="bars"><i style="height:5px"></i><i style="height:9px;opacity:.3"></i><i style="height:13px;opacity:.3"></i></span></div>
-      <div class="addr">http://192.168.4.1</div>
+      <div class="addr">nastavitve.huntersfeeder.com<small>ali 192.168.4.1</small></div>
     </div>
   </div>
 
@@ -806,7 +807,7 @@ footer{text-align:center;padding:34px 20px 90px;color:var(--ink3);font-size:14px
         <tr><td>Datoteka ni prišla cela / povezava se je prekinila</td><td>poskusi znova, bližje krmilniku</td></tr>
         <tr><td>To ni novejša različica / To različico krmilnik že ima</td><td>posodobitev ni potrebna</td></tr>
       </table>
-      <div class="box tip">Ni izbire »Doma prek domačega WiFi«? Krmilnik ima starejši program (do 3.0.1), ki zna samo posodobitev iz datoteke – pri starejših je tudi pot <span class="ui">Meni → Sistemski podatki → Vzdrževanje → Posodobi program</span>. Če se izbira datoteke ne odpre, odpri <kbd>192.168.4.1</kbd> v Safariju ali Chromu (ne v oknu, ki se odpre samo).</div>
+      <div class="box tip">Ni izbire »Doma prek domačega WiFi«? Krmilnik ima starejši program (do 3.0.1), ki zna samo posodobitev iz datoteke – pri starejših je tudi pot <span class="ui">Meni → Sistemski podatki → Vzdrževanje → Posodobi program</span>. Če se izbira datoteke ne odpre, odpri <kbd>nastavitve.huntersfeeder.com</kbd> (ali <kbd>192.168.4.1</kbd>) v Safariju ali Chromu (ne v oknu, ki se odpre samo).</div>
     </div>
   </div>
 
@@ -862,7 +863,7 @@ footer{text-align:center;padding:34px 20px 90px;color:var(--ink3);font-size:14px
   <details class="q"><summary>Krmilnik se ne oglaša (ne SMS ne WiFi)</summary><div class="a">Najverjetneje se je izklopil zaradi prazne baterije (pod 3,0 V) in se sam ne zbudi. Napolni baterijo, izklopi in vklopi napajanje.</div></details>
   <details class="q"><summary>Baterija se hitro prazni</summary><div class="a">Pogosto odprta aplikacija, način Odzivno, omrežje 2G, iskanje GPS ali slab signal. Izberi način <b>Uravnoteženo</b> ali <b>Varčno</b> in izklopi Lokacijo (GPS), če je ne potrebuješ.</div></details>
   <details class="q"><summary>Ne vidim omrežja krmilnika</summary><div class="a">Omrežje se imenuje <kbd>HuntersFeeder Nastavitve</kbd> ali tako kot krmilnik (do 3.0.6 <kbd>HuntersFeeder_Setup</kbd>). Če ga ni na seznamu, je WiFi izklopljen (krmilnik spi). Pošlji SMS <kbd>VKLOPI</kbd> ali izklopi in vklopi napajanje, nato počakaj nekaj sekund.</div></details>
-  <details class="q"><summary>Povezan sem, stran se ne odpre / telefon se prekinja</summary><div class="a">V brskalnik vpiši <kbd>http://192.168.4.1</kbd>. Izklopi mobilne podatke na telefonu ali v aplikaciji izklopi Samodejni portal. Glej <a href="#omrezje-wifi" data-go="omrezje">Povezava na krmilnik</a>.</div></details>
+  <details class="q"><summary>Povezan sem, stran se ne odpre / telefon se prekinja</summary><div class="a">V brskalnik vpiši <kbd>nastavitve.huntersfeeder.com</kbd> ali <kbd>192.168.4.1</kbd>. Če Chrome pri imenu opozori, da povezava ni varna, izberi <b>Nadaljuj</b>: povezava ostane med telefonom in krmilnikom, internet ni vpleten. Izklopi mobilne podatke na telefonu ali v aplikaciji izklopi Samodejni portal (takrat deluje samo <kbd>192.168.4.1</kbd>). Glej <a href="#omrezje-wifi" data-go="omrezje">Povezava na krmilnik</a>.</div></details>
   <details class="q"><summary>Lokacija ne najde položaja</summary><div class="a">Znana težava – lokacija je preizkusna. Popravek bo v posodobitvi programa. Med iskanjem SMS ne delujejo, ker si GPS in omrežje delita radio.</div></details>
 
   <div class="box stop" style="margin-top:26px"><b>Takoj pokliči podporo, če:</b>

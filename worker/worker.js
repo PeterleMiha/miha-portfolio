@@ -16,8 +16,10 @@
      (secret DEVICE_REPORT_KEY, see "feeder update reports" below).
    - Contact form: after the mail, an AI draft of the reply as a second
      mail, and (with the optional D1 database "DB") a customer record.
-   - /auth/* and /api/*: customer accounts (Google sign-in, profile, settings)
-     for racun.html; off until GOOGLE_CLIENT_ID is set (see "customer accounts").
+   - /auth/* and /api/*: customer accounts for racun.html - sign-up and sign-in
+     by e-mail (a code), Google optional, profile, settings, the pairing code
+     (see "customer accounts").
+   - POST /device/pair: a feeder joins an account with that code.
 ========================================================= */
 
 /* Knowledge is read from the live site. The new domain first; the old GitHub
@@ -44,6 +46,7 @@ export default {
     /* A feeder's update report has its own address and no CORS: no browser calls it. */
     const path = new URL(request.url).pathname;
     if (path === "/device/report") return deviceReport(request, env, ctx);
+    if (path === "/device/pair") return devicePair(request, env);
     if (path.startsWith("/auth/") || path.startsWith("/api/")) return cors(await account(request, env, path), request);
     return cors(await handle(request, env, ctx), request);
   }
@@ -310,8 +313,9 @@ async function notify(body, request, env, ctx) {
   return json({ ok: true });
 }
 
-/* One mail to you through Resend: {ok:true} or {ok:false, error, status?}. */
-async function sendMail(env, { subject, text, replyTo }) {
+/* One mail through Resend, to you unless `to` names someone else (a customer's
+   sign-in code): {ok:true} or {ok:false, error, status?}. */
+async function sendMail(env, { subject, text, replyTo, to }) {
   let r;
   try {
     r = await fetch("https://api.resend.com/emails", {
@@ -321,7 +325,7 @@ async function sendMail(env, { subject, text, replyTo }) {
         /* NOTIFY_FROM (Cloudflare variable) once huntersfeeder.com is verified in
            Resend, e.g. "HuntersFeeder <obvestila@huntersfeeder.com>". */
         from: env.NOTIFY_FROM || "HuntersFeeder <onboarding@resend.dev>",
-        to: [env.NOTIFY_TO || NOTIFY_TO_DEFAULT],
+        to: [to || env.NOTIFY_TO || NOTIFY_TO_DEFAULT],
         subject, text,
         ...(replyTo ? { reply_to: replyTo } : {})
       })
@@ -452,7 +456,7 @@ const REPORT_EVENTS = { check: "preverjanje posodobitev", install: "začetek pos
                         fail: "posodobitev ni uspela", done: "posodobitev prenesena in preverjena" };
 const REPORTS_PER_HOUR = 30;              // per feeder; more = 429 (a fault loop, or a copied key)
 const REPORT_MAILS_PER_HOUR = 6;          // per feeder
-const REPORT_MAILS_PER_DAY = 60;          // all feeders (Resend free: 100 a day, the form needs some)
+const REPORT_MAILS_PER_DAY = 30;          // all feeders (Resend free: 100 a day; the form and sign-in codes need the rest)
 const reportSeen = new Map();             // "id|nonce" -> time: a resent report is taken once
 const reportHits = new Map();             // id -> [times]
 const reportMails = new Map();            // id -> [times]
@@ -464,17 +468,9 @@ async function deviceReport(request, env, ctx) {
   const bytes = new Uint8Array(await request.arrayBuffer());
   if (bytes.length === 0 || bytes.length > REPORT_MAX_BYTES) return refuse(413, "size", request);
 
-  let signed = "NEPREVERJEN (Worker nima skrivnosti DEVICE_REPORT_KEY)";
-  if (env.DEVICE_REPORT_KEY) {
-    const key = hexBytes(env.DEVICE_REPORT_KEY);
-    if (!key || key.length !== 32) {
-      logLine("config_error", { what: "DEVICE_REPORT_KEY is not 64 hex digits" });
-      return plain(503, "config");
-    }
-    if ((request.headers.get("X-HF-Key") || "").trim() !== "1") return refuse(401, "key", request);
-    if (!(await hmacOk(key, request.headers.get("X-HF-Sig"), bytes))) return refuse(401, "signature", request);
-    signed = "preverjen";
-  }
+  const sigBad = await deviceSigProblem(request, env, bytes);
+  if (sigBad) return sigBad;
+  const signed = env.DEVICE_REPORT_KEY ? "preverjen" : "NEPREVERJEN (Worker nima skrivnosti DEVICE_REPORT_KEY)";
 
   let r;
   try { r = JSON.parse(new TextDecoder().decode(bytes)); } catch (e) { return refuse(400, "json", request); }
@@ -574,6 +570,21 @@ function whenSl(ms) {
   } catch (e) { return new Date(ms).toISOString(); }
 }
 
+/* The feeder's signature, for /device/report and /device/pair: null when it is good,
+   or when the Worker has no DEVICE_REPORT_KEY (then nothing is checked); else the
+   refusal to send. */
+async function deviceSigProblem(request, env, bytes) {
+  if (!env.DEVICE_REPORT_KEY) return null;
+  const key = hexBytes(env.DEVICE_REPORT_KEY);
+  if (!key || key.length !== 32) {
+    logLine("config_error", { what: "DEVICE_REPORT_KEY is not 64 hex digits" });
+    return plain(503, "config");
+  }
+  if ((request.headers.get("X-HF-Key") || "").trim() !== "1") return refuse(401, "key", request);
+  if (!(await hmacOk(key, request.headers.get("X-HF-Sig"), bytes))) return refuse(401, "signature", request);
+  return null;
+}
+
 /* HMAC-SHA256 check of the raw bytes; crypto.subtle.verify compares in constant time. */
 async function hmacOk(key, sigHex, bytes) {
   const sig = hexBytes(sigHex);
@@ -601,7 +612,8 @@ function allow(map, key, now, perHour) {
 }
 
 function refuse(status, why, request, id) {
-  logLine("device_report_refused", { status, why, id: typeof id === "string" ? id.slice(0, 16) : null,
+  const what = new URL(request.url).pathname === "/device/pair" ? "device_pair_refused" : "device_report_refused";
+  logLine(what, { status, why, id: typeof id === "string" ? id.slice(0, 16) : null,
                                      ip: request.headers.get("CF-Connecting-IP") || null });
   return plain(status, why);
 }
@@ -610,42 +622,65 @@ function plain(status, text) {
   return new Response(text + "\n", { status, headers: { "Content-Type": "text/plain; charset=utf-8" } });
 }
 
-/* ---------- customer accounts (plan C3): Google sign-in, profile, settings ----------
-   racun.html shows Google's "Sign in with Google" button (Google Identity Services).
-   Google hands the page an ID token: a JWT that Google signed. POST /auth/google
-   checks it here:
-     - the signature, against Google's published keys;
-     - the issuer;
-     - the audience (= our GOOGLE_CLIENT_ID, so a token made for another site is refused);
-     - the expiry;
-     - a verified e-mail.
-   It then answers with our own sign-in token: 32 random bytes, kept in D1 only as
-   SHA-256 and valid for SESSION_DAYS. The page keeps the token in localStorage and
-   sends it as "Authorization: Bearer". It is not a cookie because the page
-   (huntersfeeder.com) and this Worker (workers.dev) are different sites, and Safari
-   drops third-party cookies. Another site's page cannot send a bearer token, so
-   cross-site request forgery is not a concern here.
+/* ---------- customer accounts: e-mail sign-up and sign-in, profile, pairing code ----------
+   Owner (2026-12-06): "every new member first signs up on my website, by e-mail, and
+   signs in with it; then their portal opens. The site makes a code, they type it into
+   the feeder, and through that code the feeder sends to the site."
 
-   GOOGLE_CLIENT_ID is a plain variable, not a secret (Google shows it in every
-   sign-in). Set it in Cloudflare -> huntersfeeder -> Settings -> Variables. Without it,
-   or without the D1 binding, /auth/config answers "on: false" and every other route
-   answers 503, so racun.html says that sign-in is not on yet.
+   Sign-in needs no password. The visitor types an e-mail address; we mail a 6-digit
+   code and a link (both good once, for LOGIN_CODE_MIN minutes). Signing up is the same
+   step: the first sign-in opens the account.
+     POST /auth/email       {email, lang}         -> {ok, wait}: the mail is on its way
+     POST /auth/email/code  {email, code} | {link} -> {token, expires, me}
+   Sign-in with Google stays possible next to it once GOOGLE_CLIENT_ID (a plain
+   variable) is set: POST /auth/google {credential, lang}. The Worker checks Google's
+   signed ID token (signature against Google's keys, issuer, audience = our client ID,
+   expiry, a verified e-mail) and signs in to the account with that e-mail.
+
+   Either way the answer carries our own sign-in token: 32 random bytes, kept in D1 only
+   as SHA-256 and valid for SESSION_DAYS. The page keeps it in localStorage and sends it
+   as "Authorization: Bearer". It is not a cookie because the page (huntersfeeder.com)
+   and this Worker (workers.dev) are different sites, and Safari drops third-party
+   cookies. Another site's page cannot send a bearer token, so cross-site request
+   forgery is not a concern here.
+
+   Mail to customers needs a sender on a domain verified in Resend. Until NOTIFY_FROM
+   names one (e.g. "HuntersFeeder <obvestila@huntersfeeder.com>"), e-mail sign-in runs
+   in test mode: Resend's test sender writes only to the owner's own address (NOTIFY_TO),
+   so that address can sign in and every other one gets {error: "test"}.
+
+   Every account has a pairing code: 8 characters (Crockford base32, e.g. K7Q2-M9XD).
+   The portal shows it. Typed into a feeder (its app, or the SMS POVEZI from the master
+   phone), the feeder sends it to POST /device/pair (below) and joins the account.
 
    Routes (all JSON, never cached):
-     GET  /auth/config     {on, google}                    - no sign-in needed
-     POST /auth/google     {credential, lang} -> {token, expires, me}
+     GET  /auth/config     {on, email: "on" | "test" | false, google: client ID or null}
+     POST /auth/email, /auth/email/code, /auth/google      (above)
      POST /auth/logout     {all}  - this device, or every device of the account
-     GET  /api/me          the profile, the settings and the linked feeders
+     GET  /api/me          profile, settings, pairing code, feeders
      POST /api/me          {name, phone, place, lang, news}, any subset
-     POST /api/me/delete   {confirm: the account's e-mail}                          */
+     POST /api/me/pair     a new pairing code; the old one stops working, paired
+                           feeders stay
+     POST /api/me/unpair   {id}: the feeder leaves the account and forgets nothing, but
+                           must be paired again (with any code) to come back
+     POST /api/me/delete   {confirm: the account's e-mail}                              */
 const GOOGLE_ISS = ["accounts.google.com", "https://accounts.google.com"];
 const GOOGLE_JWKS = "https://www.googleapis.com/oauth2/v3/certs";
+const SITE = "https://huntersfeeder.com";
 const SESSION_DAYS = 30;
 const SESSIONS_KEPT = 10;                 // per account; a new sign-in drops the oldest
-const LOGINS_PER_HOUR = 20;               // per IP
+const LOGINS_PER_HOUR = 20;               // per IP: sign-in mails asked for, Google sign-ins
+const CODE_CHECKS_PER_HOUR = 30;          // per IP: codes and links tried
 const SAVES_PER_HOUR = 60;                // per account
+const LOGIN_CODE_MIN = 15;                // a code and its link live this long
+const LOGIN_CODE_TRIES = 5;               // wrong codes before the code is void
+const LOGIN_MAIL_GAP_MS = 60000;          // a second mail to one address waits a minute
+const LOGIN_MAILS_PER_ADDRESS = 5;        // an hour
+const LOGIN_MAILS_PER_DAY = 50;           // all addresses (Resend free: 100 a day for everything)
 const ACCOUNT_LANGS = ["sl", "en", "hr", "it", "de"];
+const PAIR_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";   // Crockford base32: no I, L, O, U
 const loginHits = new Map();
+const codeHits = new Map();
 const saveHits = new Map();
 const googleKeys = { keys: new Map(), until: 0, tried: 0, pending: null };
 
@@ -658,18 +693,25 @@ async function account(request, env, path) {
 async function accountRoute(request, env, path) {
   const m = request.method;
   if (m === "OPTIONS") return new Response(null, { status: 204 });
-  const on = !!(env.GOOGLE_CLIENT_ID && env.DB);
-  if (path === "/auth/config") return json({ on, google: on ? env.GOOGLE_CLIENT_ID : null });
+  let d = null;
+  try { d = await db(env); } catch (e) { logLine("account_error", { path, msg: errText(e) }); }
+  const mail = mailMode(env), google = env.GOOGLE_CLIENT_ID || null;
+  const on = !!d && accountsReady && (!!mail || !!google);
+  if (path === "/auth/config") return json({ on, email: on ? mail : false, google: on ? google : null });
   if (!on) return json({ error: "off" }, 503);
   const now = Date.now();
   try {
-    if (path === "/auth/google" && m === "POST") return await googleLogin(request, env, now);
-    const s = await sessionOf(request, env, now);
+    if (m === "POST" && path === "/auth/email") return mail ? await emailStart(request, env, d, mail, now) : json({ error: "off" }, 503);
+    if (m === "POST" && path === "/auth/email/code") return mail ? await emailFinish(request, d, now) : json({ error: "off" }, 503);
+    if (m === "POST" && path === "/auth/google") return google ? await googleLogin(request, env, d, now) : json({ error: "off" }, 503);
+    const s = await sessionOf(request, d, now);
     if (!s) return json({ error: "signed out" }, 401);
-    if (path === "/auth/logout" && m === "POST") return await logout(request, env, s);
-    if (path === "/api/me" && m === "GET") return json(await profile(env, s, now));
-    if (path === "/api/me" && m === "POST") return await saveProfile(request, env, s, now);
-    if (path === "/api/me/delete" && m === "POST") return await deleteAccount(request, env, s);
+    if (m === "POST" && path === "/auth/logout") return await logout(request, d, s);
+    if (m === "GET" && path === "/api/me") return json(await profile(d, s, now));
+    if (m === "POST" && path === "/api/me") return await saveProfile(request, d, s, now);
+    if (m === "POST" && path === "/api/me/pair") { await newPairCode(d, s.account_id); return json(await profile(d, s, now)); }
+    if (m === "POST" && path === "/api/me/unpair") return await unpair(request, d, s, now);
+    if (m === "POST" && path === "/api/me/delete") return await deleteAccount(request, d, s);
     return json({ error: "not found" }, 404);
   } catch (e) {
     logLine("account_error", { path, msg: errText(e) });
@@ -677,35 +719,127 @@ async function accountRoute(request, env, path) {
   }
 }
 
-async function googleLogin(request, env, now) {
-  if (!allow(loginHits, request.headers.get("CF-Connecting-IP") || "?", now, LOGINS_PER_HOUR))
-    return json({ error: "busy" }, 429);
+/* "on": mail can go to anyone (NOTIFY_FROM is on a domain verified in Resend);
+   "test": Resend's test sender, which writes only to the owner; false: no Resend key. */
+function mailMode(env) {
+  if (!env.RESEND_API_KEY) return false;
+  const from = String(env.NOTIFY_FROM || "");
+  return from && !/@resend\.dev\b/i.test(from) ? "on" : "test";
+}
+
+/* Step 1 of an e-mail sign-in: the code and the link, by mail. The answer is the same
+   whether or not the address has an account, so it tells nobody who is a customer. */
+async function emailStart(request, env, d, mail, now) {
+  if (!allow(loginHits, ipOf(request), now, LOGINS_PER_HOUR)) return json({ error: "busy" }, 429);
+  const b = await smallJson(request);
+  if (!b) return json({ error: "bad request" }, 400);
+  const email = emailOf(b.email);
+  if (!email) return json({ error: "email" }, 400);
+  const lang = ACCOUNT_LANGS.includes(b.lang) ? b.lang : "sl";
+  const owner = env.NOTIFY_TO || NOTIFY_TO_DEFAULT;
+  if (mail === "test" && inbox(email) !== inbox(owner)) return json({ error: "test" }, 403);
+
+  const row = await d.prepare("SELECT created, expires, hour_start, hour_n FROM login_codes WHERE email = ?").bind(email).first();
+  if (row && now - row.created < LOGIN_MAIL_GAP_MS && row.expires > now)   // a good code went out seconds ago: not another
+    return json({ ok: true, wait: Math.ceil((LOGIN_MAIL_GAP_MS - (now - row.created)) / 1000) });
+  const fresh = !row || now - row.hour_start >= 3600000;
+  if (!fresh && row.hour_n >= LOGIN_MAILS_PER_ADDRESS) return json({ error: "busy" }, 429);
+  const day = new Date(now).toISOString().slice(0, 10);
+  const sentToday = await d.prepare("INSERT INTO mail_count (day, kind, n) VALUES (?, 'login', 1) " +
+    "ON CONFLICT(day, kind) DO UPDATE SET n = n + 1 RETURNING n").bind(day).first();
+  if (sentToday.n > LOGIN_MAILS_PER_DAY) { logLine("login_mail_skipped", { why: "per day" }); return json({ error: "busy" }, 429); }
+
+  const code = sixDigits();
+  const link = b64url(crypto.getRandomValues(new Uint8Array(32)));
+  await d.batch([
+    d.prepare("DELETE FROM login_codes WHERE expires < ? AND created < ?").bind(now, now - 3600000),
+    d.prepare("INSERT INTO login_codes (email, code_hash, link_hash, created, expires, tries, hour_start, hour_n, lang) " +
+              "VALUES (?,?,?,?,?,0,?,?,?) ON CONFLICT(email) DO UPDATE SET code_hash = excluded.code_hash, " +
+              "link_hash = excluded.link_hash, created = excluded.created, expires = excluded.expires, tries = 0, " +
+              "hour_start = excluded.hour_start, hour_n = excluded.hour_n, lang = excluded.lang")
+      .bind(email, await sha256hex(email + "|" + code), await sha256hex(link), now, now + LOGIN_CODE_MIN * 60000,
+            fresh ? now : row.hour_start, fresh ? 1 : row.hour_n + 1, lang)
+  ]);
+  const sent = await sendMail(env, Object.assign(loginMail(lang, code, link), { to: mail === "test" ? owner : email }));
+  if (!sent.ok) {
+    await d.prepare("DELETE FROM login_codes WHERE email = ?").bind(email).run();
+    logLine("login_mail_failed", sent);
+    return json({ error: "mail" }, 502);
+  }
+  logLine("login_mail", { test: mail === "test" });
+  return json({ ok: true, wait: LOGIN_MAIL_GAP_MS / 1000 });
+}
+
+/* Step 2: the code (with the e-mail) or the link. Every code tried uses up one of
+   LOGIN_CODE_TRIES in the same statement that reads it, so parallel guesses gain
+   nothing; a used code or link is void (expires = 0) and the row stays for the
+   hourly mail count. */
+async function emailFinish(request, d, now) {
+  if (!allow(codeHits, ipOf(request), now, CODE_CHECKS_PER_HOUR)) return json({ error: "busy" }, 429);
+  const b = await smallJson(request);
+  if (!b) return json({ error: "bad request" }, 400);
+  let row;
+  if (b.link !== undefined) {
+    if (typeof b.link !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(b.link)) return json({ error: "expired" }, 400);
+    row = await d.prepare("SELECT email, link_hash FROM login_codes WHERE link_hash = ? AND expires > ?")
+      .bind(await sha256hex(b.link), now).first();
+    if (!row) return json({ error: "expired" }, 400);
+  } else {
+    const email = emailOf(b.email);
+    const code = String(b.code == null ? "" : b.code).replace(/[\s-]/g, "");
+    if (!email || !/^\d{6}$/.test(code)) return json({ error: "code" }, 400);
+    row = await d.prepare("UPDATE login_codes SET tries = tries + 1 WHERE email = ? AND expires > ? AND tries < ? " +
+                          "RETURNING email, link_hash, code_hash, tries").bind(email, now, LOGIN_CODE_TRIES).first();
+    if (!row) return json({ error: "expired" }, 400);
+    if (row.code_hash !== await sha256hex(email + "|" + code)) {
+      const left = LOGIN_CODE_TRIES - row.tries;
+      return json(left > 0 ? { error: "code", left } : { error: "expired" }, 400);
+    }
+  }
+  const used = await d.prepare("UPDATE login_codes SET expires = 0 WHERE email = ? AND link_hash = ? AND expires > ? RETURNING email, lang")
+    .bind(row.email, row.link_hash, now).first();
+  if (!used) return json({ error: "expired" }, 400);       // used a moment ago by another tab
+  const acc = await ensureAccount(d, { email: used.email, lang: used.lang, now });
+  return json(await openSession(d, acc, now, "email"));
+}
+
+async function googleLogin(request, env, d, now) {
+  if (!allow(loginHits, ipOf(request), now, LOGINS_PER_HOUR)) return json({ error: "busy" }, 429);
   const body = await smallJson(request);
   if (!body) return json({ error: "bad request" }, 400);
   const g = await verifyGoogle(String(body.credential || ""), env.GOOGLE_CLIENT_ID, now);
   if (!g.ok) { logLine("login_refused", { why: g.why }); return json({ error: "bad token" }, 401); }
-  const email = g.claims.email.toLowerCase();
-  const d = await db(env);
-  let acc = await d.prepare("SELECT id, customer_id FROM accounts WHERE google_sub = ?").bind(g.claims.sub).first();
-  const isNew = !acc;
+  const acc = await ensureAccount(d, { email: g.claims.email.toLowerCase(), lang: body.lang,
+                                       name: clean(g.claims.name, 80), sub: g.claims.sub, now });
+  return json(await openSession(d, acc, now, "google"));
+}
+
+/* The account for this e-mail (or this Google identity), made at the first sign-in.
+   Someone who wrote through the contact form already has a customers row with this
+   e-mail: the account joins that row and the details there stay. */
+async function ensureAccount(d, { email, lang, name, sub, now }) {
+  let acc = sub ? await d.prepare("SELECT id, customer_id FROM accounts WHERE google_sub = ?").bind(sub).first() : null;
+  if (!acc) acc = await d.prepare("SELECT id, customer_id FROM accounts WHERE email = ?").bind(email).first();
   if (acc) {
-    await d.prepare("UPDATE accounts SET email = ?, last_login = ? WHERE id = ?").bind(email, now, acc.id).run();
-  } else {
-    /* Someone who wrote through the contact form already has a customers row with this
-       e-mail, and Google has checked that the e-mail is theirs: the account joins that
-       row, and a name already there stays. */
-    const lang = ACCOUNT_LANGS.includes(body.lang) ? body.lang : "sl";
-    const cust = await d.prepare(
-      "INSERT INTO customers (email, name, lang, news, first_seen, last_seen) VALUES (?,?,?,0,?,?) " +
-      "ON CONFLICT(email) DO UPDATE SET name = COALESCE(customers.name, excluded.name), last_seen = excluded.last_seen " +
-      "RETURNING id"
-    ).bind(email, clean(g.claims.name, 80) || null, lang, now, now).first();
-    /* Two first sign-ins at once (two tabs) end in the same account. */
-    acc = await d.prepare(
-      "INSERT INTO accounts (google_sub, customer_id, email, created, last_login) VALUES (?,?,?,?,?) " +
-      "ON CONFLICT(google_sub) DO UPDATE SET last_login = excluded.last_login RETURNING id, customer_id"
-    ).bind(g.claims.sub, cust.id, email, now, now).first();
+    await d.prepare("UPDATE accounts SET last_login = ?, google_sub = COALESCE(google_sub, ?) WHERE id = ?")
+      .bind(now, sub || null, acc.id).run();
+    return { id: acc.id, customer_id: acc.customer_id, isNew: false };
   }
+  const cust = await d.prepare(
+    "INSERT INTO customers (email, name, lang, news, first_seen, last_seen) VALUES (?,?,?,0,?,?) " +
+    "ON CONFLICT(email) DO UPDATE SET name = COALESCE(customers.name, excluded.name), last_seen = excluded.last_seen " +
+    "RETURNING id"
+  ).bind(email, name || null, ACCOUNT_LANGS.includes(lang) ? lang : "sl", now, now).first();
+  /* Two first sign-ins at once (two tabs) end in the same account. */
+  acc = await d.prepare(
+    "INSERT INTO accounts (email, customer_id, google_sub, created, last_login) VALUES (?,?,?,?,?) " +
+    "ON CONFLICT(email) DO UPDATE SET last_login = excluded.last_login RETURNING id, customer_id, pair_code"
+  ).bind(email, cust.id, sub || null, now, now).first();
+  if (!acc.pair_code) await newPairCode(d, acc.id);
+  return { id: acc.id, customer_id: acc.customer_id, isNew: true };
+}
+
+async function openSession(d, acc, now, how) {
   const token = b64url(crypto.getRandomValues(new Uint8Array(32)));
   const expires = now + SESSION_DAYS * 86400000;
   await d.batch([
@@ -716,38 +850,38 @@ async function googleLogin(request, env, now) {
               "(SELECT token_hash FROM sessions WHERE account_id = ? ORDER BY created DESC LIMIT ?)")
       .bind(acc.id, acc.id, SESSIONS_KEPT)
   ]);
-  logLine("account_login", { account: acc.id, new: isNew });
-  return json({ token, expires, me: await profile(env, { account_id: acc.id, customer_id: acc.customer_id }, now) });
+  logLine("account_login", { account: acc.id, new: acc.isNew, how });
+  return { token, expires, me: await profile(d, { account_id: acc.id, customer_id: acc.customer_id }, now) };
 }
 
-async function sessionOf(request, env, now) {
+async function sessionOf(request, d, now) {
   const m = /^Bearer ([A-Za-z0-9_-]{43})$/.exec(request.headers.get("Authorization") || "");
   if (!m) return null;
-  const d = await db(env);
   return await d.prepare(
     "SELECT s.token_hash, s.account_id, a.customer_id, a.email FROM sessions s JOIN accounts a ON a.id = s.account_id " +
     "WHERE s.token_hash = ? AND s.expires > ?"
   ).bind(await sha256hex(m[1]), now).first();
 }
 
-async function profile(env, s, now) {
-  const d = await db(env);
+async function profile(d, s, now) {
   const p = await d.prepare(
-    "SELECT a.email, c.name, c.phone, c.place, c.lang, c.news, a.created, " +
+    "SELECT a.email, a.pair_code, a.google_sub, c.name, c.phone, c.place, c.lang, c.news, a.created, " +
     "(SELECT COUNT(*) FROM sessions WHERE account_id = a.id AND expires > ?) AS sessions " +
     "FROM accounts a JOIN customers c ON c.id = a.customer_id WHERE a.id = ?"
   ).bind(now, s.account_id).first();
   if (!p) throw new Error("account " + s.account_id + " has no customer");
-  const dev = await d.prepare("SELECT id, fw, last_seen FROM devices WHERE customer_id = ? ORDER BY last_seen DESC LIMIT 50")
-    .bind(s.customer_id).all();
+  const dev = await d.prepare(
+    "SELECT d.id, d.fw, d.last_seen, k.created AS paired FROM devices d LEFT JOIN device_keys k ON k.device_id = d.id " +
+    "WHERE d.customer_id = ? ORDER BY d.last_seen DESC LIMIT 50"
+  ).bind(s.customer_id).all();
   return { email: p.email, name: p.name || "", phone: p.phone || "", place: p.place || "", lang: p.lang || "sl",
-           news: p.news === 1, since: p.created, sessions: p.sessions,
-           devices: (dev.results || []).map(r => ({ id: r.id, fw: r.fw, seen: r.last_seen })) };
+           news: p.news === 1, since: p.created, sessions: p.sessions, google: !!p.google_sub, pair: p.pair_code || "",
+           devices: (dev.results || []).map(r => ({ id: r.id, fw: r.fw, seen: r.last_seen, paired: r.paired || null })) };
 }
 
 /* Only the fields sent change. A wrong field is refused by name ({error: "phone"}),
    so the page can point at it; nothing is saved then. */
-async function saveProfile(request, env, s, now) {
+async function saveProfile(request, d, s, now) {
   if (!allow(saveHits, String(s.account_id), now, SAVES_PER_HOUR)) return json({ error: "busy" }, 429);
   const b = await smallJson(request);
   if (!b) return json({ error: "bad request" }, 400);
@@ -771,36 +905,186 @@ async function saveProfile(request, env, s, now) {
     set.push("news = ?"); val.push(b.news ? 1 : 0);
   }
   if (set.length) {
-    const d = await db(env);
     await d.prepare("UPDATE customers SET " + set.join(", ") + ", last_seen = ? WHERE id = ?")
       .bind(...val, now, s.customer_id).run();
   }
-  return json(await profile(env, s, now));
+  return json(await profile(d, s, now));
 }
 
-async function logout(request, env, s) {
+/* A fresh pairing code for the account. Codes are unique; a clash (one in 10^12) draws again. */
+async function newPairCode(d, accountId) {
+  for (let i = 0; ; i++) {
+    const r = crypto.getRandomValues(new Uint8Array(8));
+    let code = "";
+    for (const x of r) code += PAIR_ALPHABET[x & 31];
+    try { await d.prepare("UPDATE accounts SET pair_code = ? WHERE id = ?").bind(code, accountId).run(); return code; }
+    catch (e) { if (i >= 2 || !/UNIQUE/i.test(errText(e))) throw e; }
+  }
+}
+
+async function unpair(request, d, s, now) {
+  const b = await smallJson(request);
+  if (!b || typeof b.id !== "string" || !/^HF-[0-9A-F]{6}$/.test(b.id)) return json({ error: "id" }, 400);
+  await d.batch([
+    d.prepare("DELETE FROM device_keys WHERE device_id = ? AND account_id = ?").bind(b.id, s.account_id),
+    d.prepare("UPDATE devices SET customer_id = NULL WHERE id = ? AND customer_id = ?").bind(b.id, s.customer_id)
+  ]);
+  logLine("device_unpaired", { id: b.id, account: s.account_id });
+  return json(await profile(d, s, now));
+}
+
+async function logout(request, d, s) {
   const b = (await smallJson(request)) || {};
-  const d = await db(env);
   if (b.all === true) await d.prepare("DELETE FROM sessions WHERE account_id = ?").bind(s.account_id).run();
   else await d.prepare("DELETE FROM sessions WHERE token_hash = ?").bind(s.token_hash).run();
   return json({ ok: true });
 }
 
-/* Deletes the account and the profile (name, phone, place, news) and unlinks the
-   feeders. The contact-form inquiries (tickets) stay, with the bare e-mail they hang
-   on: they are Miha's correspondence with the customer, and racun.html says so. */
-async function deleteAccount(request, env, s) {
+/* Deletes the account and the profile (name, phone, place, news), and lets go of the
+   feeders (they can be paired again). The contact-form inquiries (tickets) stay, with
+   the bare e-mail they hang on: they are Miha's correspondence with the customer, and
+   racun.html says so. */
+async function deleteAccount(request, d, s) {
   const b = await smallJson(request);
   if (!b || String(b.confirm || "").trim().toLowerCase() !== s.email) return json({ error: "confirm" }, 400);
-  const d = await db(env);
   await d.batch([
     d.prepare("DELETE FROM sessions WHERE account_id = ?").bind(s.account_id),
+    d.prepare("DELETE FROM device_keys WHERE account_id = ?").bind(s.account_id),
+    d.prepare("DELETE FROM login_codes WHERE email = ?").bind(s.email),
     d.prepare("DELETE FROM accounts WHERE id = ?").bind(s.account_id),
     d.prepare("UPDATE devices SET customer_id = NULL WHERE customer_id = ?").bind(s.customer_id),
     d.prepare("UPDATE customers SET name = NULL, phone = NULL, place = NULL, news = 0 WHERE id = ?").bind(s.customer_id)
   ]);
   logLine("account_deleted", { account: s.account_id });
   return json({ ok: true });
+}
+
+/* The sign-in mail, in the page's language. Plain text: it reads the same in every
+   mail program and nothing in it can be hidden behind a button. */
+const LOGIN_MAIL = {
+  sl: ["Koda za prijavo: %C", "Tvoja koda za prijavo na huntersfeeder.com:", "Vpiši jo na strani za prijavo ali odpri to povezavo:",
+       "Koda in povezava veljata %M minut in samo enkrat.",
+       "Če te prijave ne poznaš, sporočilo izbriši – brez kode nihče ne pride v tvoj račun."],
+  en: ["Your sign-in code: %C", "Your sign-in code for huntersfeeder.com:", "Type it on the sign-in page, or open this link:",
+       "The code and the link work once, for %M minutes.",
+       "If you did not ask to sign in, delete this message – without the code nobody can get into your account."],
+  hr: ["Kod za prijavu: %C", "Tvoj kod za prijavu na huntersfeeder.com:", "Upiši ga na stranici za prijavu ili otvori ovu poveznicu:",
+       "Kod i poveznica vrijede %M minuta i samo jednom.",
+       "Ako ne prepoznaješ ovu prijavu, izbriši poruku – bez koda nitko ne može u tvoj račun."],
+  it: ["Codice di accesso: %C", "Il tuo codice di accesso a huntersfeeder.com:", "Inseriscilo nella pagina di accesso oppure apri questo link:",
+       "Il codice e il link valgono %M minuti e una sola volta.",
+       "Se non hai chiesto tu l’accesso, elimina questo messaggio: senza il codice nessuno può entrare nel tuo account."],
+  de: ["Dein Anmeldecode: %C", "Dein Anmeldecode für huntersfeeder.com:", "Gib ihn auf der Anmeldeseite ein oder öffne diesen Link:",
+       "Code und Link gelten %M Minuten und nur einmal.",
+       "Wenn du dich nicht anmelden wolltest, lösche diese Nachricht – ohne den Code kommt niemand in dein Konto."]
+};
+function loginMail(lang, code, link) {
+  const t = LOGIN_MAIL[lang] || LOGIN_MAIL.sl;
+  const shown = code.slice(0, 3) + " " + code.slice(3);
+  const url = SITE + "/racun.html?lang=" + lang + "#k=" + link;
+  return { subject: t[0].replace("%C", shown),
+           text: [t[1], "", "    " + shown, "", t[2], url, "", t[3].replace("%M", LOGIN_CODE_MIN), t[4], "", "HuntersFeeder"].join("\n") };
+}
+
+/* 000000-999999, every value equally likely (draws above the last whole million again). */
+function sixDigits() {
+  const a = new Uint32Array(1);
+  do crypto.getRandomValues(a); while (a[0] >= 4294000000);
+  return String(a[0] % 1000000).padStart(6, "0");
+}
+/* A plain address, lower case, or "" (no names, no lists, nothing a mail header could misread). */
+function emailOf(v) {
+  const e = String(v == null ? "" : v).trim().toLowerCase();
+  return e.length <= 200 && /^[^@\s"'<>(),;:\\]+@[^@\s"'<>(),;:\\]+\.[a-z0-9-]{2,}$/.test(e) ? e : "";
+}
+/* The mailbox an address lands in: Gmail ignores dots and "+anything" in the name. */
+function inbox(e) {
+  const [name, domain] = String(e).toLowerCase().split("@");
+  return /^(gmail|googlemail)\.com$/.test(domain || "") ? name.split("+")[0].replace(/\./g, "") + "@gmail.com" : name + "@" + domain;
+}
+function ipOf(request) { return request.headers.get("CF-Connecting-IP") || "?"; }
+
+/* ---------- a feeder joins an account: POST /device/pair ----------
+   The hunter types the account's pairing code into the feeder (its app, or the SMS
+   POVEZI / LINK from the master phone). The feeder sends it here, signed like a report
+   (X-HF-Key: 1, X-HF-Sig = HMAC-SHA256 of the body with DEVICE_REPORT_KEY). It should
+   use HTTPS (the modem's TLS, which MQTT needs anyway): the body carries the feeder's
+   key, and over plain HTTP anyone on the way could read it. The route takes both.
+     {"v":1, "id":"HF-2C19E4", "code":"K7Q2M9XD", "key":"<64 hex>", "fw":"3.1.0",
+      "hw":"...", "mac":"..."}                       (hw, mac optional; at most 1 KB)
+   "key" is the feeder's own secret: 32 random bytes it makes once and keeps (NVS).
+   The Worker keeps only its SHA-256, the first time it sees the feeder. Later the same
+   key proves it is the same feeder, so later calls can be checked with it.
+   Answers (the feeder reads the status line only):
+     204        paired (again with the same code: still 204, nothing changes)
+     404 code   no account has this code (mistyped, or replaced with "Nova koda")
+     409 owned  the feeder belongs to an account and came with a different key (it was
+                wiped, or it is not the feeder it says it is): its owner removes it in
+                the portal first, then any code pairs it
+     400 / 401 / 405 / 413 / 429 / 503  as for reports; 503 off = no database
+   A feeder with its key moves to another account by pairing with that account's code
+   (sold on: the new owner types his code into it).                                   */
+const PAIRS_PER_HOUR = 10;                // per feeder
+const PAIRS_PER_IP_HOUR = 30;
+const pairHits = new Map();
+const pairIpHits = new Map();
+
+async function devicePair(request, env) {
+  if (request.method !== "POST") return plain(405, "POST only");
+  const bytes = new Uint8Array(await request.arrayBuffer());
+  if (bytes.length === 0 || bytes.length > REPORT_MAX_BYTES) return refuse(413, "size", request);
+  const sigBad = await deviceSigProblem(request, env, bytes);
+  if (sigBad) return sigBad;
+  let r;
+  try { r = JSON.parse(new TextDecoder().decode(bytes)); } catch (e) { return refuse(400, "json", request); }
+  const bad = pairProblem(r);
+  if (bad) return refuse(400, bad, request, r && r.id);
+  const now = Date.now();
+  if (!allow(pairIpHits, ipOf(request), now, PAIRS_PER_IP_HOUR) || !allow(pairHits, r.id, now, PAIRS_PER_HOUR))
+    return refuse(429, "rate", request, r.id);
+  try {
+    const d = await db(env);
+    if (!d || !accountsReady) return plain(503, "off");
+    const acc = await d.prepare("SELECT id, customer_id FROM accounts WHERE pair_code = ?").bind(pairCodeOf(r.code)).first();
+    if (!acc) return refuse(404, "code", request, r.id);
+    const keyHash = await sha256hex(r.key);
+    const known = await d.prepare("SELECT key_hash, account_id, created FROM device_keys WHERE device_id = ?").bind(r.id).first();
+    if (known && known.key_hash !== keyHash) return refuse(409, "owned", request, r.id);
+    const opt = v => v === undefined ? null : v;
+    await d.batch([
+      d.prepare("INSERT INTO devices (id, mac, hw, fw, first_seen, last_seen, last_ev, customer_id) VALUES (?,?,?,?,?,?,'pair',?) " +
+                "ON CONFLICT(id) DO UPDATE SET mac = COALESCE(excluded.mac, devices.mac), hw = COALESCE(excluded.hw, devices.hw), " +
+                "fw = excluded.fw, last_seen = excluded.last_seen, last_ev = 'pair', customer_id = excluded.customer_id")
+        .bind(r.id, opt(r.mac), opt(r.hw), r.fw, now, now, acc.customer_id),
+      d.prepare("INSERT INTO device_keys (device_id, key_hash, account_id, created) VALUES (?,?,?,?) " +
+                "ON CONFLICT(device_id) DO UPDATE SET account_id = excluded.account_id")
+        .bind(r.id, keyHash, acc.id, now)
+    ]);
+    logLine("device_paired", { id: r.id, account: acc.id, moved: !!known && known.account_id !== acc.id });
+    return new Response(null, { status: 204 });
+  } catch (e) {
+    logLine("pair_error", { id: r.id, msg: errText(e) });
+    return plain(500, "server");
+  }
+}
+
+/* "" when the pairing request is well-formed, else the first field that is not. */
+function pairProblem(r) {
+  if (!r || typeof r !== "object" || Array.isArray(r)) return "json";
+  if (r.v !== 1) return "version";
+  if (typeof r.id !== "string" || !/^HF-[0-9A-F]{6}$/.test(r.id)) return "id";
+  if (typeof r.code !== "string" || !pairCodeOf(r.code)) return "code";
+  if (typeof r.key !== "string" || !/^[0-9a-f]{64}$/.test(r.key)) return "key";
+  if (typeof r.fw !== "string" || !/^[0-9A-Za-z.+-]{1,16}$/.test(r.fw)) return "fw";
+  for (const k of ["hw", "mac"])
+    if (r[k] !== undefined && !(typeof r[k] === "string" && r[k].length <= 32 && /^[\x20-\x7e]*$/.test(r[k]))) return k;
+  return "";
+}
+/* The code as stored, from what a person typed: any case, dashes and spaces ignored,
+   O read as 0 and I or L as 1 (Crockford's rule), so a misread letter still pairs. */
+function pairCodeOf(s) {
+  const c = String(s).toUpperCase().replace(/[\s-]/g, "").replace(/O/g, "0").replace(/[IL]/g, "1");
+  return /^[0-9A-HJKMNP-TV-Z]{8}$/.test(c) ? c : "";
 }
 
 /* {ok, claims} or {ok: false, why}: why goes to the log, never to the browser. */
@@ -885,12 +1169,12 @@ async function sha256hex(text) {
 }
 
 /* ---------- D1 database (optional, plan B4) ----------
-   Bound as "DB" in wrangler.toml (commented out there until the database exists).
-   The tables are created on first use, so there is no separate setup step. Without
-   the binding every feature works the same, only without the records.
+   Bound as "DB" in wrangler.toml. The tables are created on first use, so there is
+   no separate setup step. Without the binding the chat, the form and the reports work
+   the same, only without the records, and accounts are off.
    devices + device_events: what the feeders report (A3). customers + tickets: the
-   contact form (who wrote, what, the AI draft). customer_id on devices is for the
-   customer portal later (plan C).                                                    */
+   contact form (who wrote, what, the AI draft). customer_id on devices: the customer
+   the feeder belongs to (set by /device/pair, or by hand).                             */
 const SCHEMA = [
   "CREATE TABLE IF NOT EXISTS customers (id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT NOT NULL UNIQUE, " +
     "name TEXT, phone TEXT, place TEXT, lang TEXT, news INTEGER NOT NULL DEFAULT 0, " +
@@ -909,25 +1193,59 @@ const SCHEMA = [
   "CREATE INDEX IF NOT EXISTS device_events_by_device ON device_events (device_id, t)",
   "CREATE INDEX IF NOT EXISTS tickets_by_customer ON tickets (customer_id, t)",
   /* Customer accounts (racun.html). The person's details stay in customers (one row
-     per e-mail, shared with the contact form); an account only adds the Google
-     identity. sessions holds SHA-256 of each sign-in token, never the token. */
-  "CREATE TABLE IF NOT EXISTS accounts (id INTEGER PRIMARY KEY AUTOINCREMENT, google_sub TEXT NOT NULL UNIQUE, " +
-    "customer_id INTEGER NOT NULL REFERENCES customers(id), email TEXT NOT NULL, " +
+     per e-mail, shared with the contact form); an account adds the sign-in: the e-mail,
+     a Google identity if used, the pairing code. sessions holds SHA-256 of each sign-in
+     token, login_codes SHA-256 of each mailed code and link, device_keys SHA-256 of
+     each paired feeder's own key: never the secrets themselves. mail_count counts the
+     sign-in mails of a day (UTC) against Resend's daily limit. */
+  "CREATE TABLE IF NOT EXISTS accounts (id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT NOT NULL UNIQUE, " +
+    "customer_id INTEGER NOT NULL REFERENCES customers(id), google_sub TEXT UNIQUE, pair_code TEXT UNIQUE, " +
     "created INTEGER NOT NULL, last_login INTEGER NOT NULL)",
   "CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, " +
     "account_id INTEGER NOT NULL REFERENCES accounts(id), created INTEGER NOT NULL, expires INTEGER NOT NULL)",
   "CREATE INDEX IF NOT EXISTS sessions_by_account ON sessions (account_id)",
-  "CREATE INDEX IF NOT EXISTS devices_by_customer ON devices (customer_id)"
+  "CREATE INDEX IF NOT EXISTS devices_by_customer ON devices (customer_id)",
+  "CREATE TABLE IF NOT EXISTS login_codes (email TEXT PRIMARY KEY, code_hash TEXT NOT NULL, link_hash TEXT NOT NULL UNIQUE, " +
+    "created INTEGER NOT NULL, expires INTEGER NOT NULL, tries INTEGER NOT NULL DEFAULT 0, " +
+    "hour_start INTEGER NOT NULL, hour_n INTEGER NOT NULL, lang TEXT)",
+  "CREATE TABLE IF NOT EXISTS mail_count (day TEXT NOT NULL, kind TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (day, kind))",
+  "CREATE TABLE IF NOT EXISTS device_keys (device_id TEXT PRIMARY KEY, key_hash TEXT NOT NULL, " +
+    "account_id INTEGER NOT NULL REFERENCES accounts(id), created INTEGER NOT NULL)",
+  "CREATE INDEX IF NOT EXISTS device_keys_by_account ON device_keys (account_id)"
 ];
 let schemaReady = false;
+let accountsReady = false;
 
 async function db(env) {
   if (!env.DB) return null;
   if (!schemaReady) {
+    const m = await migrateAccounts(env.DB);
     await env.DB.batch(SCHEMA.map(s => env.DB.prepare(s)));
-    schemaReady = true;
+    accountsReady = m === "ok";
+    schemaReady = m !== "error";            // a failed check is tried again on the next request
   }
   return env.DB;
+}
+
+/* The first accounts table (#30, Google only) had google_sub NOT NULL and no e-mail key.
+   Google sign-in was never switched on, so it can only be empty: then it goes, with
+   its sessions, and SCHEMA makes the new one. If it ever holds rows it is left alone,
+   accounts stay off (accountsReady = false) and the log says so: that needs a hand
+   migration. Reports and the contact form work either way.
+   "ok" | "rows" (old table with rows, left alone) | "error" (D1 failed; try again). */
+async function migrateAccounts(D) {
+  try {
+    const t = await D.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'accounts'").first();
+    if (!t || !/google_sub TEXT NOT NULL/i.test(t.sql || "")) return "ok";
+    const n = await D.prepare("SELECT COUNT(*) AS n FROM accounts").first();
+    if (n.n > 0) { logLine("schema_error", { what: "old accounts table has rows, migrate by hand" }); return "rows"; }
+    await D.batch([D.prepare("DROP TABLE IF EXISTS sessions"), D.prepare("DROP TABLE accounts")]);
+    logLine("schema_migrated", { what: "accounts: e-mail sign-in" });
+    return "ok";
+  } catch (e) {
+    logLine("schema_error", { what: "accounts", msg: errText(e) });
+    return "error";
+  }
 }
 
 /* false = this report's nonce is already stored (a replay): no second mail. */

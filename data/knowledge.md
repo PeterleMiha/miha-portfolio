@@ -49,6 +49,7 @@ by SMS when the feed runs out, when the battery is low, and if the feeder is mov
 
 No internet, no app store, no account and no subscription are needed. Settings are done
 once, on site, with your phone over the feeder's own WiFi; after that SMS is enough.
+An account on the website ("Moj račun") is optional and free; see section 12.
 
 ## 2. Who makes it
 
@@ -122,7 +123,7 @@ assembles and tests every unit personally.
    instead. Software up to 3.0.6 called it "HuntersFeeder_Setup".
 4. On your phone, open WiFi settings and connect to "HuntersFeeder Nastavitve" (or the feeder's name).
 5. The setup page should open by itself. If it does not, open a browser and type
-   192.168.4.1 in the address bar.
+   nastavitve.huntersfeeder.com (or 192.168.4.1) in the address bar.
 6. Accept the terms of use, then fill in your name and phone number (alerts go there),
    the feeder's SIM number and its PIN, the feeding time or dusk offset, and the motor
    run time. Changes are saved automatically.
@@ -222,8 +223,10 @@ Every command and every reply is one normal SMS.
 - Setup page does not open: make sure the phone is connected to the feeder's WiFi
   ("HuntersFeeder Nastavitve", or the feeder's name; "HuntersFeeder_Setup" up to 3.0.6)
   (some phones leave a WiFi without internet — choose "stay connected"), then type
-  192.168.4.1. If the page keeps closing, turn off "Captive portal" in the app under
-  System and use 192.168.4.1 directly. The WiFi turns itself off after a few minutes
+  nastavitve.huntersfeeder.com or 192.168.4.1 (if Chrome warns that the name is not secure,
+  choose Continue: the connection stays between the phone and the feeder). If the page keeps
+  closing, turn off "Captive portal" in the app under System and use 192.168.4.1 directly
+  (the name needs the captive portal). The WiFi turns itself off after a few minutes
   without use; send VKLOPI to turn it back on.
 - SMS daily limit reached: reports and forwards pause until midnight; the owner
   can send PONASTAVI to reset. Critical alerts are always sent.
@@ -266,7 +269,9 @@ Website: https://huntersfeeder.com/
 The dark green bar at the top of the main page stays visible while scrolling. From left
 to right: the HuntersFeeder logo (click = back to the top), the language button (a flag;
 click it and choose a flag: SL, EN, HR, IT, DE), the gold "Rezerviraj" (Reserve) button
-(jumps to the contact form) and the menu button with three lines (burger) on the far right.
+(jumps to the contact form), the account button with a person icon ("Prijava" / Sign in;
+"Moj račun" / My account once signed in; on a phone only the icon) and the menu button
+with three lines (burger) on the far right.
 
 The menu (burger, top right) has these items. Names in Slovenian, then English:
 
@@ -292,6 +297,18 @@ The menu (burger, top right) has these items. Names in Slovenian, then English:
   Upravljanje s SMS manual.html#sms; Vzdrževanje (refilling, battery, jammed motor,
   firmware update) manual.html#vzdrzevanje; Težave in rešitve manual.html#tezave.
   Also linked in the footer.
+- "Moj račun" / My account (also the person button next to the menu):
+  https://huntersfeeder.com/racun.html. Sign-up and sign-in are one step: type an e-mail
+  address, get a 6-digit code (and a link) by e-mail, type the code; no password. The
+  account is free. Inside: the account's pairing code (8 characters, e.g. K7Q2-M9XD) to
+  link feeders, the list of linked feeders (with "Odstrani" / Remove), profile (name,
+  phone, place), e-mail settings, sign out, download my data, delete account. Feeders
+  accept the code from software 3.1 (being prepared): in the feeder app Meni -> Naprava ->
+  Spletni račun, or by SMS "POVEZI <code>" (English "LINK <code>") from the master phone.
+  Seeing and changing a feeder's settings in the portal also comes with 3.1, free. Photos,
+  animal recognition (AI) and phone alerts are shown greyed out: they are for the next
+  hardware version with a camera and a faster mobile network (Cat-1). Until e-mail
+  sign-in is switched on for everyone, the page says it opens in the next few days.
 - "Posodobitev programa" / Software update: https://huntersfeeder.com/posodobitev.html
   (menu and footer). A step-by-step guide: shows the latest version (currently read from
   fw/latest.json), asks how to update, and has the "Prenesi posodobitev" download button. How to update the feeder: battery at least

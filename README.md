@@ -305,6 +305,7 @@ Limits:
 - Never kept: names, phone numbers, PIN, WiFi, home position. The position only while the owner turns on *Deli lokacijo* on the feeder; turning it off deletes the stored positions.
 - **One-time setup, before the first 3.1 feeder pairs:** make 64 random hex digits (`python -c "import secrets; print(secrets.token_hex(32))"`), then Cloudflare → Workers & Pages → huntersfeeder → Settings → Variables and Secrets → Add → Type **Secret**, name `DEVICE_KEY_WRAP`, value = those digits → Deploy. Never put the value in a file or a chat, and **never change it**: every 3.1 feeder would have to pair again. Without it `/device/sync` answers 503 `config`, and a feeder paired in the meantime pairs again (same code) once it is set.
 - Limits: 16 KB a call, 30 calls an hour per feeder. Logs: `device_sync`, `device_sync_refused`, `sync_error`.
+- The portal reads and steers through `/api/devices` and `/api/device/<id>` (`/cfg`, `/cmd`, `/cancel`, `/prefs`), described in the Worker's account section. Only the owner changes settings and gives commands (*Nahrani zdaj*, *Ustavi*, *Določi položaj*, *Oglasi se*); a command waits an hour for the feeder's next contact. Logs: `device_cfg`, `device_cmd`.
 
 **Tests:**
 - `node tools/test-accounts.mjs` (Node 22.13+) runs the Worker against a local D1, a mail catcher and a fake Google key: sign-in, limits, test mode, pairing, feeder sync (signatures both ways, privacy filters, settings, commands, moving and removing a feeder), deletion, and the table migrations.

@@ -663,9 +663,23 @@ function plain(status, text) {
      POST /api/me          {name, phone, place, lang, news}, any subset
      POST /api/me/pair     a new pairing code; the old one stops working, paired
                            feeders stay
-     POST /api/me/unpair   {id}: the feeder leaves the account and forgets nothing, but
-                           must be paired again (with any code) to come back
-     POST /api/me/delete   {confirm: the account's e-mail}                              */
+     POST /api/me/unpair   {id}: the feeder leaves the account and everything kept about
+                           it is deleted; it must be paired again (with any code) to come back
+     POST /api/me/delete   {confirm: the account's e-mail}
+   The portal's feeders (firmware 3.1, filled by /device/sync; who sees what: device_access):
+     GET  /api/devices                    {now, devices: [{id, role, name, fw, seen, batt,
+                                           feed, sig, pos, cmds, cfg_pending, prefs}]}
+     GET  /api/device/<id>?days=30        one feeder: state, cfg, cmds, log, samples, prefs
+                                           (samples averaged per 2 h from 8 days, 6 h from
+                                           32, a day from 121; days 1-400)
+     POST /api/device/<id>/cfg            {set: {key: value}} - only CLOUD_CFG keys, with
+                                           the feeder's own checks; owner only
+     POST /api/device/<id>/cmd            {c: "feed.now", a: {s: 3}} - CLOUD_CMDS; owner
+                                           only; lives CMD_TTL_S; at most 5 waiting
+     POST /api/device/<id>/cancel         {id}: a command not yet done
+     POST /api/device/<id>/prefs          {g_per_10s} - portal-only, per account
+   A feeder the account cannot see answers 404 {error: "device"}, like one that does
+   not exist; a member's write 403 {error: "role"}.                                    */
 const GOOGLE_ISS = ["accounts.google.com", "https://accounts.google.com"];
 const GOOGLE_JWKS = "https://www.googleapis.com/oauth2/v3/certs";
 const SITE = "https://huntersfeeder.com";
@@ -714,6 +728,9 @@ async function accountRoute(request, env, path) {
     if (m === "POST" && path === "/api/me/pair") { await newPairCode(d, s.account_id); return json(await profile(d, s, now)); }
     if (m === "POST" && path === "/api/me/unpair") return await unpair(request, d, s, now);
     if (m === "POST" && path === "/api/me/delete") return await deleteAccount(request, d, s);
+    if (m === "GET" && path === "/api/devices") return json(await deviceList(d, s, now));
+    const dm = /^\/api\/device\/(HF-[0-9A-F]{6})(?:\/(cfg|cmd|cancel|prefs))?$/.exec(path);
+    if (dm) return await deviceRoute(request, d, s, m, dm[1], dm[2] || "", now);
     return json({ error: "not found" }, 404);
   } catch (e) {
     logLine("account_error", { path, msg: errText(e) });
@@ -1428,6 +1445,179 @@ async function signedJson(key, seq, obj, status = 200) {
   const sig = new Uint8Array(await crypto.subtle.sign("HMAC", k, new TextEncoder().encode("r\n" + seq + "\n" + body)));
   return new Response(body, { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store",
                                                   "X-HF-Sig": Array.from(sig, b => b.toString(16).padStart(2, "0")).join("") } });
+}
+
+/* ---------- the portal's side of a feeder (/api/devices, /api/device/<id>/...) ----------
+   Routes in the account section's comment. Reads go to whoever device_access lets see
+   the feeder; settings and commands only to its owner (members, when sharing comes,
+   will read and may get "feed.now"). The feeder takes them at its next sync. */
+const CMD_TTL_S = 3600;
+const CMDS_WAITING_MAX = 5;               // per feeder
+const CMDS_PER_HOUR = 30;                 // per account
+const CFG_SAVES_PER_HOUR = 120;           // per account (the portal saves as you change)
+const cmdHits = new Map();
+const cfgHits = new Map();
+/* Commands the portal may give, each with the arguments it may carry. */
+const noArgs = a => Object.keys(a).length === 0;
+const CLOUD_CMDS = {
+  "feed.now": a => Object.keys(a).every(k => k === "s") && (a.s === undefined || intIn(1, 20)(a.s)),
+  "feed.stop": noArgs,
+  "gnss.fix": noArgs,
+  "sync": noArgs
+};
+/* What only the portal keeps, per account and feeder: grams the feeder throws in 10 s
+   at full speed (weighed once), for corn in kg. null removes it. */
+const PORTAL_PREFS = {
+  "g_per_10s": v => v === null || (typeof v === "number" && Number.isFinite(v) && v > 0 && v <= 5000)
+};
+const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+
+async function deviceList(d, s, now) {
+  const rows = (await d.prepare(
+    "SELECT a.device_id AS id, a.role, a.since, st.state, st.fw, st.seen, dv.fw AS dfw, dv.last_seen, p.prefs, " +
+    "(SELECT COUNT(*) FROM device_cmds c WHERE c.device_id = a.device_id AND c.status IN ('wait','sent') AND c.expires > ?) AS cmds, " +
+    "(SELECT g.rev > g.acked_rev FROM device_cfg g WHERE g.device_id = a.device_id) AS cfg_pending " +
+    "FROM device_access a LEFT JOIN device_state st ON st.device_id = a.device_id LEFT JOIN devices dv ON dv.id = a.device_id " +
+    "LEFT JOIN device_prefs p ON p.device_id = a.device_id AND p.account_id = a.account_id " +
+    "WHERE a.account_id = ? ORDER BY a.since, a.device_id").bind(Math.floor(now / 1000), s.account_id).all()).results || [];
+  return { now: Math.floor(now / 1000), devices: rows.map(r => {
+    const st = r.state ? JSON.parse(r.state) : {};
+    const n = k => typeof st[k] === "number" ? st[k] : null;
+    return { id: r.id, role: r.role, name: typeof st["sys.name"] === "string" ? st["sys.name"] : "",
+             fw: r.fw || r.dfw || null, seen: r.seen || null, paired: r.since,
+             batt: n("batt.pct"), feed: n("feed.pct"), sig: n("sig.pct"),
+             pos: n("gnss.lat") !== null && n("gnss.lon") !== null ? [n("gnss.lat"), n("gnss.lon")] : null,
+             cmds: r.cmds, cfg_pending: !!r.cfg_pending, prefs: r.prefs ? JSON.parse(r.prefs) : {} };
+  }) };
+}
+
+async function deviceRoute(request, d, s, m, id, what, now) {
+  const acc = await d.prepare("SELECT role, since FROM device_access WHERE device_id = ? AND account_id = ?").bind(id, s.account_id).first();
+  if (!acc) return json({ error: "device" }, 404);
+  const nowS = Math.floor(now / 1000);
+  if (m === "GET" && !what) {
+    const asked = parseInt(new URL(request.url).searchParams.get("days") || "30", 10);
+    const days = Math.min(Math.max(Number.isFinite(asked) ? asked : 30, 1), SYNC_KEEP_DAYS);
+    return json(await deviceDetail(d, s, id, acc, days, nowS));
+  }
+  if (m !== "POST" || !what) return json({ error: "not found" }, 404);
+  if (what === "prefs") return await savePrefs(request, d, s, id);
+  if (acc.role !== "owner") return json({ error: "role" }, 403);
+  if (what === "cfg") return await saveCfg(request, d, s, id, now);
+  if (what === "cmd") return await sendCmd(request, d, s, id, now);
+  return await cancelCmd(request, d, id, nowS);
+}
+
+async function deviceDetail(d, s, id, acc, days, nowS) {
+  const from = nowS - days * 86400;
+  const bucket = days <= 7 ? 1 : days <= 31 ? 7200 : days <= 120 ? 21600 : 86400;
+  const st = await d.prepare("SELECT state, fw, seen, syncs FROM device_state WHERE device_id = ?").bind(id).first();
+  const dv = await d.prepare("SELECT fw, last_seen FROM devices WHERE id = ?").bind(id).first();
+  const cfg = await d.prepare("SELECT * FROM device_cfg WHERE device_id = ?").bind(id).first();
+  const log = (await d.prepare("SELECT n, t, k, d FROM device_log WHERE device_id = ? AND t >= ? ORDER BY n DESC LIMIT 2000")
+    .bind(id, from).all()).results || [];
+  const smp = (await d.prepare("SELECT MIN(t) AS t, ROUND(AVG(batt_pct)) AS b, ROUND(AVG(batt_mv)) AS mv, ROUND(AVG(feed_pct)) AS f, " +
+                               "ROUND(AVG(sig_pct)) AS g FROM device_samples WHERE device_id = ? AND t >= ? GROUP BY CAST(t / ? AS INTEGER) ORDER BY 1")
+    .bind(id, from, bucket).all()).results || [];
+  const pr = await d.prepare("SELECT prefs FROM device_prefs WHERE device_id = ? AND account_id = ?").bind(id, s.account_id).first();
+  return {
+    id, role: acc.role, paired: acc.since, now: nowS, days,
+    fw: (st && st.fw) || (dv && dv.fw) || null, seen: st ? st.seen : null, syncs: st ? st.syncs : 0,
+    state: st ? JSON.parse(st.state) : {},
+    cfg: cfgView(cfg),
+    cmds: await cmdList(d, id),
+    log: log.reverse().map(r => ({ n: r.n, t: r.t, k: r.k, d: r.d ? JSON.parse(r.d) : {} })),
+    samples: smp.map(r => [r.t, r.b, r.mv, r.f, r.g]),
+    prefs: pr ? JSON.parse(pr.prefs) : {},
+    writable: Object.keys(CLOUD_CFG), commands: Object.keys(CLOUD_CMDS)
+  };
+}
+
+/* What the portal shows of the wanted settings: the values, and which of them the
+   feeder has not taken yet (pending) or refused (ack.bad). */
+function cfgView(row) {
+  if (!row) return { rev: 0, acked_rev: 0, want: {}, pending: [], ack: null, acked: null, changed: null };
+  const want = {}, pending = [];
+  for (const [k, w] of Object.entries(JSON.parse(row.want || "{}"))) {
+    want[k] = w[0];
+    if (w[1] > row.acked_rev) pending.push(k);
+  }
+  return { rev: row.rev, acked_rev: row.acked_rev, want, pending, ack: row.ack ? JSON.parse(row.ack) : null,
+           acked: row.acked, changed: row.changed };
+}
+
+async function cmdList(d, id) {
+  const rows = (await d.prepare("SELECT id, cmd, args, status, created, expires, sent, done, result FROM device_cmds " +
+                                "WHERE device_id = ? ORDER BY id DESC LIMIT 20").bind(id).all()).results || [];
+  return rows.map(r => ({ id: r.id, c: r.cmd, a: JSON.parse(r.args || "{}"), status: r.status, created: r.created,
+                          expires: r.expires, sent: r.sent, done: r.done, result: r.result }));
+}
+
+/* {set: {key: value}}: each key checked as the feeder checks it, all or nothing. The
+   rev goes up by one; the feeder gets the keys of this rev at its next sync. Two tabs
+   saving at once: the second reads again (the UPDATE is tied to the rev it read). */
+async function saveCfg(request, d, s, id, now) {
+  if (!allow(cfgHits, String(s.account_id), now, CFG_SAVES_PER_HOUR)) return json({ error: "busy" }, 429);
+  const b = await smallJson(request);
+  if (!b || !isObj(b.set) || !Object.keys(b.set).length) return json({ error: "bad request" }, 400);
+  for (const [k, v] of Object.entries(b.set))
+    if (!has(CLOUD_CFG, k) || !CLOUD_CFG[k](v)) return json({ error: "value", key: k }, 400);
+  const nowS = Math.floor(now / 1000);
+  for (let i = 0; i < 3; i++) {
+    const row = await d.prepare("SELECT rev, want FROM device_cfg WHERE device_id = ?").bind(id).first();
+    const rev = (row ? row.rev : 0) + 1;
+    const want = row ? JSON.parse(row.want || "{}") : {};
+    for (const [k, v] of Object.entries(b.set)) want[k] = [v, rev];
+    const res = row
+      ? await d.prepare("UPDATE device_cfg SET rev = ?, want = ?, changed = ?, changed_by = ? WHERE device_id = ? AND rev = ?")
+          .bind(rev, JSON.stringify(want), nowS, s.account_id, id, row.rev).run()
+      : await d.prepare("INSERT OR IGNORE INTO device_cfg (device_id, rev, want, changed, changed_by) VALUES (?,?,?,?,?)")
+          .bind(id, rev, JSON.stringify(want), nowS, s.account_id).run();
+    if (res.meta && res.meta.changes === 1) {
+      logLine("device_cfg", { id, rev, keys: Object.keys(b.set), account: s.account_id });
+      return json({ cfg: cfgView(await d.prepare("SELECT * FROM device_cfg WHERE device_id = ?").bind(id).first()) });
+    }
+  }
+  return json({ error: "busy" }, 409);
+}
+
+async function sendCmd(request, d, s, id, now) {
+  if (!allow(cmdHits, String(s.account_id), now, CMDS_PER_HOUR)) return json({ error: "busy" }, 429);
+  const b = await smallJson(request);
+  if (!b || typeof b.c !== "string" || !has(CLOUD_CMDS, b.c)) return json({ error: "cmd" }, 400);
+  const a = b.a === undefined ? {} : b.a;
+  if (!isObj(a) || !CLOUD_CMDS[b.c](a)) return json({ error: "args" }, 400);
+  const nowS = Math.floor(now / 1000);
+  const q = await d.prepare("SELECT COUNT(*) AS n FROM device_cmds WHERE device_id = ? AND status IN ('wait','sent') AND expires > ?")
+    .bind(id, nowS).first();
+  if (q.n >= CMDS_WAITING_MAX) return json({ error: "queue" }, 429);
+  const row = await d.prepare("INSERT INTO device_cmds (device_id, cmd, args, made_by, created, expires) VALUES (?,?,?,?,?,?) RETURNING id")
+    .bind(id, b.c, JSON.stringify(a), s.account_id, nowS, nowS + CMD_TTL_S).first();
+  logLine("device_cmd", { id, cmd: b.c, cmd_id: row.id, account: s.account_id });
+  return json({ cmds: await cmdList(d, id) });
+}
+
+/* {id}: a command the feeder has not reported done. One already sent may have run. */
+async function cancelCmd(request, d, id, nowS) {
+  const b = await smallJson(request);
+  if (!b || !Number.isInteger(b.id)) return json({ error: "id" }, 400);
+  const res = await d.prepare("UPDATE device_cmds SET status = 'cancelled', done = ? WHERE id = ? AND device_id = ? AND status IN ('wait','sent')")
+    .bind(nowS, b.id, id).run();
+  if (!res.meta || res.meta.changes !== 1) return json({ error: "state" }, 409);
+  return json({ cmds: await cmdList(d, id) });
+}
+
+async function savePrefs(request, d, s, id) {
+  const b = await smallJson(request);
+  if (!b || !Object.keys(b).length) return json({ error: "bad request" }, 400);
+  for (const [k, v] of Object.entries(b)) if (!has(PORTAL_PREFS, k) || !PORTAL_PREFS[k](v)) return json({ error: "value", key: k }, 400);
+  const row = await d.prepare("SELECT prefs FROM device_prefs WHERE device_id = ? AND account_id = ?").bind(id, s.account_id).first();
+  const prefs = row ? JSON.parse(row.prefs) : {};
+  for (const [k, v] of Object.entries(b)) { if (v === null) delete prefs[k]; else prefs[k] = v; }
+  await d.prepare("INSERT INTO device_prefs (device_id, account_id, prefs) VALUES (?,?,?) " +
+                  "ON CONFLICT(device_id, account_id) DO UPDATE SET prefs = excluded.prefs")
+    .bind(id, s.account_id, JSON.stringify(prefs)).run();
+  return json({ prefs });
 }
 
 /* {ok, claims} or {ok: false, why}: why goes to the log, never to the browser. */

@@ -47,6 +47,7 @@ export default {
     const path = new URL(request.url).pathname;
     if (path === "/device/report") return deviceReport(request, env, ctx);
     if (path === "/device/pair") return devicePair(request, env);
+    if (path === "/device/sync") return deviceSync(request, env);
     if (path.startsWith("/auth/") || path.startsWith("/api/")) return cors(await account(request, env, path), request);
     return cors(await handle(request, env, ctx), request);
   }
@@ -612,7 +613,8 @@ function allow(map, key, now, perHour) {
 }
 
 function refuse(status, why, request, id) {
-  const what = new URL(request.url).pathname === "/device/pair" ? "device_pair_refused" : "device_report_refused";
+  const p = new URL(request.url).pathname;
+  const what = p === "/device/pair" ? "device_pair_refused" : p === "/device/sync" ? "device_sync_refused" : "device_report_refused";
   logLine(what, { status, why, id: typeof id === "string" ? id.slice(0, 16) : null,
                                      ip: request.headers.get("CF-Connecting-IP") || null });
   return plain(status, why);
@@ -934,8 +936,13 @@ async function newPairCode(d, accountId) {
 async function unpair(request, d, s, now) {
   const b = await smallJson(request);
   if (!b || typeof b.id !== "string" || !/^HF-[0-9A-F]{6}$/.test(b.id)) return json({ error: "id" }, 400);
+  /* The owner removes it: its key and everything kept about it go. Anyone else (a member,
+     later) only gives up his own access. */
+  const own = await d.prepare("SELECT 1 AS x FROM device_keys WHERE device_id = ? AND account_id = ?").bind(b.id, s.account_id).first();
   await d.batch([
-    d.prepare("DELETE FROM device_keys WHERE device_id = ? AND account_id = ?").bind(b.id, s.account_id),
+    ...(own ? [...forgetDevice(d, b.id), d.prepare("DELETE FROM device_keys WHERE device_id = ?").bind(b.id)] : []),
+    d.prepare("DELETE FROM device_access WHERE device_id = ? AND account_id = ?").bind(b.id, s.account_id),
+    d.prepare("DELETE FROM device_prefs WHERE device_id = ? AND account_id = ?").bind(b.id, s.account_id),
     d.prepare("UPDATE devices SET customer_id = NULL WHERE id = ? AND customer_id = ?").bind(b.id, s.customer_id)
   ]);
   logLine("device_unpaired", { id: b.id, account: s.account_id });
@@ -958,6 +965,11 @@ async function deleteAccount(request, d, s) {
   if (!b || String(b.confirm || "").trim().toLowerCase() !== s.email) return json({ error: "confirm" }, 400);
   await d.batch([
     d.prepare("DELETE FROM sessions WHERE account_id = ?").bind(s.account_id),
+    /* the feeders it owned: everything kept about them; then its own access anywhere */
+    ...DEVICE_DATA.map(t => d.prepare("DELETE FROM " + t + " WHERE device_id IN (SELECT device_id FROM device_keys WHERE account_id = ?)")
+                             .bind(s.account_id)),
+    d.prepare("DELETE FROM device_access WHERE account_id = ?").bind(s.account_id),
+    d.prepare("DELETE FROM device_prefs WHERE account_id = ?").bind(s.account_id),
     d.prepare("DELETE FROM device_keys WHERE account_id = ?").bind(s.account_id),
     d.prepare("DELETE FROM login_codes WHERE email = ?").bind(s.email),
     d.prepare("DELETE FROM accounts WHERE id = ?").bind(s.account_id),
@@ -1022,8 +1034,10 @@ function ipOf(request) { return request.headers.get("CF-Connecting-IP") || "?"; 
      {"v":1, "id":"HF-2C19E4", "code":"K7Q2M9XD", "key":"<64 hex>", "fw":"3.1.0",
       "hw":"...", "mac":"..."}                       (hw, mac optional; at most 1 KB)
    "key" is the feeder's own secret: 32 random bytes it makes once and keeps (NVS).
-   The Worker keeps only its SHA-256, the first time it sees the feeder. Later the same
-   key proves it is the same feeder, so later calls can be checked with it.
+   The Worker keeps its SHA-256 (to know the feeder again) and, when the secret
+   DEVICE_KEY_WRAP is set, the key itself encrypted (key_enc, see wrapKey): /device/sync
+   checks every later call with it and signs every answer. A feeder paired while the
+   secret was missing pairs again (same code, same key) to get key_enc.
    Answers (the feeder reads the status line only):
      204        paired (again with the same code: still 204, nothing changes)
      404 code   no account has this code (mistyped, or replaced with "Nova koda")
@@ -1032,7 +1046,8 @@ function ipOf(request) { return request.headers.get("CF-Connecting-IP") || "?"; 
                 the portal first, then any code pairs it
      400 / 401 / 405 / 413 / 429 / 503  as for reports; 503 off = no database
    A feeder with its key moves to another account by pairing with that account's code
-   (sold on: the new owner types his code into it).                                   */
+   (sold on: the new owner types his code into it). Its history, settings, commands and
+   sharing stay behind: the new owner starts from nothing (forgetDevice).            */
 const PAIRS_PER_HOUR = 10;                // per feeder
 const PAIRS_PER_IP_HOUR = 30;
 const pairHits = new Map();
@@ -1051,6 +1066,8 @@ async function devicePair(request, env) {
   const now = Date.now();
   if (!allow(pairIpHits, ipOf(request), now, PAIRS_PER_IP_HOUR) || !allow(pairHits, r.id, now, PAIRS_PER_HOUR))
     return refuse(429, "rate", request, r.id);
+  const wrap = await wrapKey(env);
+  if (wrap === false) return plain(503, "config");
   try {
     const d = await db(env);
     if (!d || !accountsReady) return plain(503, "off");
@@ -1059,17 +1076,25 @@ async function devicePair(request, env) {
     const keyHash = await sha256hex(r.key);
     const known = await d.prepare("SELECT key_hash, account_id, created FROM device_keys WHERE device_id = ?").bind(r.id).first();
     if (known && known.key_hash !== keyHash) return refuse(409, "owned", request, r.id);
+    const moved = !!known && known.account_id !== acc.id;
+    const keyEnc = wrap ? await wrapDeviceKey(wrap, r.id, hexBytes(r.key)) : null;
+    if (!wrap) logLine("config_error", { what: "DEVICE_KEY_WRAP is not set: " + r.id + " paired without key_enc, /device/sync refuses it" });
     const opt = v => v === undefined ? null : v;
     await d.batch([
       d.prepare("INSERT INTO devices (id, mac, hw, fw, first_seen, last_seen, last_ev, customer_id) VALUES (?,?,?,?,?,?,'pair',?) " +
                 "ON CONFLICT(id) DO UPDATE SET mac = COALESCE(excluded.mac, devices.mac), hw = COALESCE(excluded.hw, devices.hw), " +
                 "fw = excluded.fw, last_seen = excluded.last_seen, last_ev = 'pair', customer_id = excluded.customer_id")
         .bind(r.id, opt(r.mac), opt(r.hw), r.fw, now, now, acc.customer_id),
-      d.prepare("INSERT INTO device_keys (device_id, key_hash, account_id, created) VALUES (?,?,?,?) " +
-                "ON CONFLICT(device_id) DO UPDATE SET account_id = excluded.account_id")
-        .bind(r.id, keyHash, acc.id, now)
+      d.prepare("INSERT INTO device_keys (device_id, key_hash, account_id, created, key_enc) VALUES (?,?,?,?,?) " +
+                "ON CONFLICT(device_id) DO UPDATE SET account_id = excluded.account_id, " +
+                "key_enc = COALESCE(excluded.key_enc, device_keys.key_enc)")
+        .bind(r.id, keyHash, acc.id, now, keyEnc),
+      ...(moved ? forgetDevice(d, r.id) : []),
+      d.prepare("INSERT OR IGNORE INTO device_access (device_id, account_id, role, since) VALUES (?,?,'owner',?)").bind(r.id, acc.id, now),
+      /* paired again (after a wipe that kept the key, or an NVS restore): it counts from 1 */
+      d.prepare("UPDATE device_state SET seq = 0 WHERE device_id = ?").bind(r.id)
     ]);
-    logLine("device_paired", { id: r.id, account: acc.id, moved: !!known && known.account_id !== acc.id });
+    logLine("device_paired", { id: r.id, account: acc.id, moved, sync: !!keyEnc });
     return new Response(null, { status: 204 });
   } catch (e) {
     logLine("pair_error", { id: r.id, msg: errText(e) });
@@ -1094,6 +1119,315 @@ function pairProblem(r) {
 function pairCodeOf(s) {
   const c = String(s).toUpperCase().replace(/[\s-]/g, "").replace(/O/g, "0").replace(/[IL]/g, "1");
   return /^[0-9A-HJKMNP-TV-Z]{8}$/.test(c) ? c : "";
+}
+
+/* What stays behind when a feeder leaves an account (removed, or paired to another
+   account): its history, settings, commands, portal notes and who could see it. The
+   key row (device_keys) is the caller's business. */
+const DEVICE_DATA = ["device_access", "device_state", "device_samples", "device_log", "device_cfg", "device_cmds", "device_prefs"];
+function forgetDevice(d, id) {
+  return DEVICE_DATA.map(t => d.prepare("DELETE FROM " + t + " WHERE device_id = ?").bind(id));
+}
+
+/* ---------- a paired feeder talks to its account: POST /device/sync ----------
+   Firmware 3.1 (HuntersFeeder-V3 plan/portal-in-3.1-2026-12-06.md §3). The feeder calls
+   every cloud.sync_min minutes, and after a feed, an alarm or a local change, over the
+   modem's TLS. In one exchange it sends its state, its new events and what it did with
+   the last answer; the answer carries the settings changed in the portal, the commands
+   waiting for it and the time.
+   Every request and every answer is signed with the feeder's OWN key, the one it sent
+   once to /device/pair (kept here encrypted, see wrapKey):
+     X-HF-Id:  HF-2C19E4
+     X-HF-T:   unix seconds, or 0 while the feeder has no clock
+     X-HF-Sig: hex HMAC-SHA256(key, X-HF-T + "\n" + body)
+   The answer's X-HF-Sig = hex HMAC-SHA256(key, "r\n" + seq + "\n" + body): tied to the
+   request's seq, so an old answer cannot be slipped in. The feeder applies nothing from
+   an answer whose signature fails.
+   Body, at most 16 KB:
+     {"v":1, "id":"HF-2C19E4", "fw":"3.1.0", "seq":41,
+      "state":{"batt.pct":81, "feed.pct":100, ...},     /api/state without the personal keys
+      "ev":[{"n":40, "t":1796550000, "k":"feed", "ms":3000, "fs":2.4, "why":"sched", "end":"ok"}],
+      "ack":{"rev":7, "ok":["sched.run_ms"], "bad":{"geo.radius_m":"range"}},
+      "done":[{"id":12, "ok":true}]}
+   seq goes up by one on every attempt and survives a restart (NVS). Events carry the
+   feeder's own counter n, which never goes back while the key lives.
+   Answer 200 (application/json, signed):
+     {"v":1, "t":1796553580, "seq":41, "ev_ok":40,
+      "cfg":{"rev":8, "set":{"sched.run_ms":4000}},      only while the portal has news
+      "cmd":[{"id":13, "c":"feed.now", "a":{}, "exp":1796557180}],
+      "next_s":1800}
+   ev_ok: the feeder drops its events up to n = ev_ok. cfg: only the keys changed since
+   the rev the feeder last acknowledged; it applies them as /api/config would and sends
+   ack next time. cmd: until the feeder reports it in done (it skips an id it ran
+   already) or until exp. t: the Worker's clock, for a feeder that has none yet.
+   Refusals, plain text and unsigned (the feeder logs them, applies nothing):
+     400 id | time | json | version | seq | fw | state | ev | ack | done
+     401 signature, or time (X-HF-T more than 10 min off: send 0 until the clock is good)
+     403 pair  not paired, or paired before the Worker had DEVICE_KEY_WRAP: pair again
+     405  413 size  429 rate  503 config | off  500 server
+     409 seq   seq not above the last one taken. Signed JSON {"v":1, "seq":<last>}: the
+               feeder goes on from last + 1 (after an NVS restore, say).
+   Kept (seconds, not ms, in these tables): the state (device_state: personal keys are
+   dropped here too, the position kept only while the feeder shares it), one sample per
+   exchange (device_samples: battery, hopper, signal - the portal's charts), the events
+   (device_log, idempotent on n) and the fate of settings and commands, for 400 days. */
+const SYNC_MAX_BYTES = 16384;
+const SYNCS_PER_HOUR = 30;                // per feeder: every 2 min at most (a loop, or a copied key)
+const SYNC_CLOCK_S = 600;
+const SYNC_MAX_EVENTS = 100;
+const SYNC_MAX_CMDS = 10;                 // per answer; done[] may report twice as many
+const SYNC_NEXT_S = 1800;
+const SYNC_KEEP_DAYS = 400;
+const syncHits = new Map();
+
+/* Never kept, whatever a feeder sends (it should not send them at all): people, phone
+   numbers, PIN, WiFi, the home position, developer internals. */
+const STATE_PRIVATE = /^(owner\.|persons?\.|sim\.(msisdn|pin|puk)|ap\.pass|wifi\.|sta\.|gnss\.home|dev\.|pwr\.adc_|calib\.ir_|auth\.|cloud\.key)/;
+/* Where the feeder is: kept only while its owner lets it share that (cloud.share_pos). */
+const STATE_POSITION = /^(gnss\.(lat|lon|acc_text)|geo\.(lat|lon))$/;
+const EVENT_POSITION = ["lat", "lon", "alt", "acc"];
+
+/* The settings the portal may change on a feeder (plan §4), each with the feeder's own
+   check (src/web_api.cpp, /api/config), so a value the feeder would refuse is refused
+   here first. Never: phone numbers, PIN, WiFi, network mode, calibration - a mistake
+   made from afar must not lock the owner out of his feeder. */
+const intIn = (lo, hi, step = 1) => v => Number.isInteger(v) && v >= lo && v <= hi && (v - lo) % step === 0;
+const isBool = v => typeof v === "boolean";
+const CLOUD_CFG = {
+  "sched.enabled": isBool,
+  "sched.mode": v => v === "fixed" || v === "dusk",
+  "sched.time_local": v => typeof v === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(v),
+  "sched.dusk_offset_min": intIn(-360, 360),
+  "sched.run_ms": intIn(1000, 20000, 1000),
+  "motor.speed_pct": intIn(0, 100),
+  "sms.alert_level": intIn(0, 3),
+  "sms.alert_level_others": intIn(0, 3),
+  "sms.day_cap": intIn(5, 50, 5),
+  "sys.name": v => typeof v === "string" && v === v.trim() && new TextEncoder().encode(v).length <= 32 &&
+                   !/[\u0000-\u001f\u007f]/.test(v),
+  "gnss.enabled": isBool,
+  "geo.enabled": isBool,
+  "geo.radius_m": intIn(10, 2000),
+  "pwr.mode": intIn(0, 2),
+  "cloud.sync_min": intIn(15, 1440),
+  "cloud.share_pos": isBool
+};
+const isObj = v => !!v && typeof v === "object" && !Array.isArray(v);
+
+async function deviceSync(request, env) {
+  if (request.method !== "POST") return plain(405, "POST only");
+  const bytes = new Uint8Array(await request.arrayBuffer());
+  if (bytes.length === 0 || bytes.length > SYNC_MAX_BYTES) return refuse(413, "size", request);
+  const id = (request.headers.get("X-HF-Id") || "").trim();
+  if (!/^HF-[0-9A-F]{6}$/.test(id)) return refuse(400, "id", request);
+  const tHead = (request.headers.get("X-HF-T") || "").trim();
+  if (!/^\d{1,10}$/.test(tHead)) return refuse(400, "time", request, id);
+  const wrap = await wrapKey(env);
+  if (!wrap) {
+    if (wrap === null) logLine("config_error", { what: "DEVICE_KEY_WRAP is not set: /device/sync is off" });
+    return plain(503, "config");
+  }
+  const now = Date.now(), nowS = Math.floor(now / 1000);
+  try {
+    const d = await db(env);
+    if (!d || !accountsReady) return plain(503, "off");
+    const row = await d.prepare("SELECT key_enc FROM device_keys WHERE device_id = ?").bind(id).first();
+    const key = row && row.key_enc ? await unwrapDeviceKey(wrap, id, row.key_enc) : null;
+    if (!key) return refuse(403, "pair", request, id);
+    const te = new TextEncoder().encode(tHead + "\n");
+    const signed = new Uint8Array(te.length + bytes.length);
+    signed.set(te); signed.set(bytes, te.length);
+    if (!(await hmacOk(key, request.headers.get("X-HF-Sig"), signed))) return refuse(401, "signature", request, id);
+    const t = +tHead;
+    if (t !== 0 && Math.abs(t - nowS) > SYNC_CLOCK_S) return refuse(401, "time", request, id);
+    let r;
+    try { r = JSON.parse(new TextDecoder().decode(bytes)); } catch (e) { return refuse(400, "json", request, id); }
+    const bad = syncProblem(r, id);
+    if (bad) return refuse(400, bad, request, id);
+    const prev = await d.prepare("SELECT state, seq, ev_ok, syncs FROM device_state WHERE device_id = ?").bind(id).first();
+    if (prev && r.seq <= prev.seq) {
+      logLine("device_sync_refused", { status: 409, why: "seq", id, seq: r.seq, last: prev.seq });
+      return signedJson(key, r.seq, { v: 1, seq: prev.seq }, 409);
+    }
+    if (!allow(syncHits, id, now, SYNCS_PER_HOUR)) return refuse(429, "rate", request, id);
+    return await syncTake(d, key, id, r, prev, now, nowS);
+  } catch (e) {
+    logLine("sync_error", { id, msg: errText(e) });
+    return plain(500, "server");
+  }
+}
+
+/* "" when the sync body is well-formed, else the first part that is not. */
+function syncProblem(r, id) {
+  if (!isObj(r)) return "json";
+  if (r.v !== 1) return "version";
+  if (r.id !== id) return "id";
+  if (!Number.isInteger(r.seq) || r.seq < 1 || r.seq > 2147483647) return "seq";
+  if (typeof r.fw !== "string" || !/^[0-9A-Za-z.+-]{1,16}$/.test(r.fw)) return "fw";
+  if (r.state !== undefined && !isObj(r.state)) return "state";
+  if (r.ev !== undefined && !(Array.isArray(r.ev) && r.ev.length <= SYNC_MAX_EVENTS)) return "ev";
+  if (r.ack !== undefined && !(isObj(r.ack) && Number.isInteger(r.ack.rev))) return "ack";
+  if (r.done !== undefined && !(Array.isArray(r.done) && r.done.length <= 2 * SYNC_MAX_CMDS)) return "done";
+  return "";
+}
+
+/* The request is the feeder's and new: keep what it sent, answer what waits for it. */
+async function syncTake(d, key, id, r, prev, now, nowS) {
+  const before = prev ? JSON.parse(prev.state) : {};
+  const state = r.state ? cleanState(r.state) : before;
+  const share = state["cloud.share_pos"] === true;
+  if (!share) for (const k of Object.keys(state)) if (STATE_POSITION.test(k)) delete state[k];
+
+  const evs = [];
+  let top = -1;
+  for (const e of r.ev || []) {
+    if (!isObj(e) || !Number.isInteger(e.n) || e.n < 0 || e.n > 2147483647) continue;
+    top = Math.max(top, e.n);
+    const c = cleanEvent(e, share, nowS);
+    if (c) evs.push(c);
+  }
+  const evOk = top >= 0 ? top : (prev ? prev.ev_ok : -1);
+  const num = k => typeof state[k] === "number" ? state[k] : null;
+  const battPct = num("batt.pct") === null ? null : Math.round(num("batt.pct"));
+  const syncs = (prev ? prev.syncs : 0) + 1;
+
+  const stmts = [
+    d.prepare("INSERT INTO device_state (device_id, state, fw, seen, syncs, seq, ev_ok) VALUES (?,?,?,?,1,?,?) " +
+              "ON CONFLICT(device_id) DO UPDATE SET state = excluded.state, fw = excluded.fw, seen = excluded.seen, " +
+              "syncs = device_state.syncs + 1, seq = excluded.seq, ev_ok = excluded.ev_ok")
+      .bind(id, JSON.stringify(state), r.fw, nowS, r.seq, evOk),
+    d.prepare("UPDATE devices SET fw = ?, last_seen = ?, last_ev = 'sync', batt = COALESCE(?, batt) WHERE id = ?")
+      .bind(r.fw, now, battPct, id),
+    d.prepare("UPDATE device_cmds SET status = 'expired' WHERE device_id = ? AND status IN ('wait','sent') AND expires <= ?")
+      .bind(id, nowS)
+  ];
+  /* the owner stopped sharing where the feeder is: where it was goes too */
+  if (before["cloud.share_pos"] === true && !share)
+    stmts.push(d.prepare("DELETE FROM device_log WHERE device_id = ? AND k = 'pos'").bind(id));
+  if (r.state) {
+    const round = v => v === null ? null : Math.round(v);
+    stmts.push(d.prepare("INSERT OR REPLACE INTO device_samples (device_id, t, batt_pct, batt_mv, feed_pct, sig_pct) VALUES (?,?,?,?,?,?)")
+      .bind(id, nowS, battPct, num("batt.v") === null ? null : Math.round(num("batt.v") * 1000), round(num("feed.pct")), round(num("sig.pct"))));
+  }
+  if (evs.length) {
+    /* one statement for any number of events: D1 allows 100 bound values per query */
+    stmts.push(d.prepare("INSERT OR IGNORE INTO device_log (device_id, n, t, k, d) SELECT ?, json_extract(value, '$.n'), " +
+                         "json_extract(value, '$.t'), json_extract(value, '$.k'), json_extract(value, '$.d') FROM json_each(?)")
+      .bind(id, JSON.stringify(evs)));
+  }
+  if (r.ack) {
+    const ok = Array.isArray(r.ack.ok) ? r.ack.ok.filter(k => Object.prototype.hasOwnProperty.call(CLOUD_CFG, k)) : [];
+    const no = {};
+    if (isObj(r.ack.bad))
+      for (const [k, v] of Object.entries(r.ack.bad)) if (Object.prototype.hasOwnProperty.call(CLOUD_CFG, k)) no[k] = clean(v, 32);
+    stmts.push(d.prepare("UPDATE device_cfg SET acked_rev = ?, ack = ?, acked = ? WHERE device_id = ? AND ? > acked_rev AND ? <= rev")
+      .bind(r.ack.rev, JSON.stringify({ ok, bad: no }), nowS, id, r.ack.rev, r.ack.rev));
+  }
+  for (const x of r.done || []) {
+    if (!isObj(x) || !Number.isInteger(x.id)) continue;
+    stmts.push(d.prepare("UPDATE device_cmds SET status = ?, done = ?, result = ? WHERE id = ? AND device_id = ? AND status IN ('sent','expired')")
+      .bind(x.ok === true ? "ok" : "fail", nowS, x.r === undefined ? null : clean(x.r, 64), x.id, id));
+  }
+  if (syncs % 97 === 0) {                   // now and then: forget what is older than 400 days
+    const old = nowS - SYNC_KEEP_DAYS * 86400;
+    stmts.push(d.prepare("DELETE FROM device_log WHERE device_id = ? AND t < ?").bind(id, old),
+               d.prepare("DELETE FROM device_samples WHERE device_id = ? AND t < ?").bind(id, old),
+               d.prepare("DELETE FROM device_cmds WHERE device_id = ? AND created < ? AND status NOT IN ('wait','sent')").bind(id, old));
+  }
+  await d.batch(stmts);
+
+  const out = { v: 1, t: nowS, seq: r.seq, ev_ok: evOk };
+  const cfg = await d.prepare("SELECT rev, want, acked_rev FROM device_cfg WHERE device_id = ?").bind(id).first();
+  if (cfg && cfg.rev > cfg.acked_rev) {
+    const set = {};
+    for (const [k, w] of Object.entries(JSON.parse(cfg.want || "{}")))
+      if (Array.isArray(w) && w[1] > cfg.acked_rev && CLOUD_CFG[k] && CLOUD_CFG[k](w[0])) set[k] = w[0];
+    out.cfg = { rev: cfg.rev, set };
+  }
+  const cmds = (await d.prepare("SELECT id, cmd, args, expires FROM device_cmds WHERE device_id = ? AND status IN ('wait','sent') " +
+                                "AND expires > ? ORDER BY id LIMIT ?").bind(id, nowS, SYNC_MAX_CMDS).all()).results || [];
+  if (cmds.length) {
+    await d.prepare("UPDATE device_cmds SET status = 'sent', sent = ? WHERE device_id = ? AND status = 'wait' AND id <= ?")
+      .bind(nowS, id, cmds[cmds.length - 1].id).run();
+  }
+  out.cmd = cmds.map(c => ({ id: c.id, c: c.cmd, a: JSON.parse(c.args || "{}"), exp: c.expires }));
+  out.next_s = intIn(15, 1440)(state["cloud.sync_min"]) ? state["cloud.sync_min"] * 60 : SYNC_NEXT_S;
+  logLine("device_sync", { id, seq: r.seq, ev: evs.length, cfg: out.cfg ? out.cfg.rev : 0, cmd: cmds.length });
+  return signedJson(key, r.seq, out);
+}
+
+/* The state as kept: dotted lower-case keys, plain values, nothing personal. */
+function cleanState(src) {
+  const out = {};
+  let n = 0;
+  for (const [k, v] of Object.entries(src)) {
+    if (k.length > 48 || !/^[a-z][a-z0-9_]*(\.[a-z0-9_]+)+$/.test(k) || STATE_PRIVATE.test(k)) continue;
+    if (++n > 300) break;
+    if (v === null || typeof v === "boolean" || (typeof v === "number" && Number.isFinite(v))) out[k] = v;
+    else if (typeof v === "string") out[k] = clean(v, 80);
+  }
+  return out;
+}
+
+/* One event as kept, or null: a position only while the feeder shares it. Kinds the
+   Worker does not know yet (a newer feeder) are kept; the portal shows those it knows. */
+function cleanEvent(e, share, nowS) {
+  if (typeof e.k !== "string" || !/^[a-z][a-z0-9_]{0,15}$/.test(e.k)) return null;
+  if (e.k === "pos" && !share) return null;
+  const t = Number.isInteger(e.t) && e.t > 1500000000 && e.t <= nowS + SYNC_CLOCK_S ? e.t : nowS;
+  const d = {};
+  let n = 0;
+  for (const [k, v] of Object.entries(e)) {
+    if (k === "n" || k === "t" || k === "k" || !/^[a-z][a-z0-9_]{0,15}$/.test(k)) continue;
+    if (!share && EVENT_POSITION.includes(k)) continue;
+    if (++n > 12) break;
+    if (typeof v === "boolean" || (typeof v === "number" && Number.isFinite(v))) d[k] = v;
+    else if (typeof v === "string") d[k] = clean(v, 32);
+  }
+  return { n: e.n, t, k: e.k, d };
+}
+
+/* DEVICE_KEY_WRAP: 64 hex digits (32 random bytes), a Worker secret made once, e.g.
+     python -c "import secrets; print(secrets.token_hex(32))"
+   (Cloudflare -> Worker -> Settings -> Variables and Secrets). It encrypts the feeders'
+   own keys in D1 (AES-256-GCM), so a copy of the database alone signs nothing. Never
+   change or lose it: every 3.1 feeder would have to pair again.
+   null = not set, false = not 64 hex digits, else the key. */
+let wrapCache = { src: null, key: null };
+async function wrapKey(env) {
+  const src = env.DEVICE_KEY_WRAP;
+  if (!src) return null;
+  if (wrapCache.src === src) return wrapCache.key;
+  const raw = hexBytes(src);
+  if (!raw || raw.length !== 32) {
+    logLine("config_error", { what: "DEVICE_KEY_WRAP is not 64 hex digits" });
+    return false;
+  }
+  wrapCache = { src, key: await crypto.subtle.importKey("raw", raw, { name: "AES-GCM" }, false, ["encrypt", "decrypt"]) };
+  return wrapCache.key;
+}
+/* "1." + iv + "." + ciphertext, base64url ("1" = the wrap key's generation). The
+   feeder's ID is bound in, so a row copied onto another feeder does not decrypt. */
+async function wrapDeviceKey(wrap, id, raw) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: new TextEncoder().encode(id) }, wrap, raw);
+  return "1." + b64url(iv) + "." + b64url(new Uint8Array(ct));
+}
+async function unwrapDeviceKey(wrap, id, enc) {
+  const p = String(enc).split(".");
+  if (p.length !== 3 || p[0] !== "1") return null;
+  try {
+    return new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64urlBytes(p[1]),
+                                                        additionalData: new TextEncoder().encode(id) }, wrap, b64urlBytes(p[2])));
+  } catch (e) { return null; }
+}
+/* An answer the feeder can trust: X-HF-Sig = HMAC(key, "r\n" + seq + "\n" + body). */
+async function signedJson(key, seq, obj, status = 200) {
+  const body = JSON.stringify(obj);
+  const k = await crypto.subtle.importKey("raw", key, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sig = new Uint8Array(await crypto.subtle.sign("HMAC", k, new TextEncoder().encode("r\n" + seq + "\n" + body)));
+  return new Response(body, { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store",
+                                                  "X-HF-Sig": Array.from(sig, b => b.toString(16).padStart(2, "0")).join("") } });
 }
 
 /* {ok, claims} or {ok: false, why}: why goes to the log, never to the browser. */
@@ -1219,8 +1553,38 @@ const SCHEMA = [
     "hour_start INTEGER NOT NULL, hour_n INTEGER NOT NULL, lang TEXT)",
   "CREATE TABLE IF NOT EXISTS mail_count (day TEXT NOT NULL, kind TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (day, kind))",
   "CREATE TABLE IF NOT EXISTS device_keys (device_id TEXT PRIMARY KEY, key_hash TEXT NOT NULL, " +
-    "account_id INTEGER NOT NULL REFERENCES accounts(id), created INTEGER NOT NULL)",
-  "CREATE INDEX IF NOT EXISTS device_keys_by_account ON device_keys (account_id)"
+    "account_id INTEGER NOT NULL REFERENCES accounts(id), created INTEGER NOT NULL, key_enc TEXT)",
+  "CREATE INDEX IF NOT EXISTS device_keys_by_account ON device_keys (account_id)",
+  /* Firmware 3.1, /device/sync (HuntersFeeder-V3 plan/portal-in-3.1-2026-12-06.md §5).
+     device_access: who sees a feeder - its owner now, members when sharing comes (one
+     row more, nothing to rebuild); written at pairing, and once from device_keys below.
+     device_state: the last state a feeder sent. device_samples: one row per exchange,
+     for the charts. device_log: the feeder's events, keyed by its own counter n.
+     device_cfg: what the portal wants on the feeder, want = {"key": [value, rev]}, and
+     the rev the feeder acknowledged. device_cmds: commands and their fate. device_prefs:
+     what only the portal keeps (grams per 10 s, ...). Times in these tables are unix
+     seconds, as the feeder counts; device_access.since is ms like the account tables. */
+  "CREATE TABLE IF NOT EXISTS device_access (device_id TEXT NOT NULL, account_id INTEGER NOT NULL REFERENCES accounts(id), " +
+    "role TEXT NOT NULL, since INTEGER NOT NULL, PRIMARY KEY (device_id, account_id))",
+  "CREATE INDEX IF NOT EXISTS device_access_by_account ON device_access (account_id)",
+  "CREATE TABLE IF NOT EXISTS device_state (device_id TEXT PRIMARY KEY, state TEXT NOT NULL, fw TEXT, seen INTEGER NOT NULL, " +
+    "syncs INTEGER NOT NULL DEFAULT 0, seq INTEGER NOT NULL DEFAULT 0, ev_ok INTEGER NOT NULL DEFAULT -1)",
+  "CREATE TABLE IF NOT EXISTS device_samples (device_id TEXT NOT NULL, t INTEGER NOT NULL, batt_pct INTEGER, batt_mv INTEGER, " +
+    "feed_pct INTEGER, sig_pct INTEGER, PRIMARY KEY (device_id, t))",
+  "CREATE TABLE IF NOT EXISTS device_log (device_id TEXT NOT NULL, n INTEGER NOT NULL, t INTEGER NOT NULL, k TEXT NOT NULL, " +
+    "d TEXT, PRIMARY KEY (device_id, n))",
+  "CREATE INDEX IF NOT EXISTS device_log_by_time ON device_log (device_id, t)",
+  "CREATE TABLE IF NOT EXISTS device_cfg (device_id TEXT PRIMARY KEY, rev INTEGER NOT NULL DEFAULT 0, " +
+    "want TEXT NOT NULL DEFAULT '{}', acked_rev INTEGER NOT NULL DEFAULT 0, ack TEXT, acked INTEGER, changed INTEGER, " +
+    "changed_by INTEGER)",
+  "CREATE TABLE IF NOT EXISTS device_cmds (id INTEGER PRIMARY KEY AUTOINCREMENT, device_id TEXT NOT NULL, cmd TEXT NOT NULL, " +
+    "args TEXT NOT NULL DEFAULT '{}', made_by INTEGER, created INTEGER NOT NULL, expires INTEGER NOT NULL, " +
+    "status TEXT NOT NULL DEFAULT 'wait', sent INTEGER, done INTEGER, result TEXT)",
+  "CREATE INDEX IF NOT EXISTS device_cmds_by_device ON device_cmds (device_id, status)",
+  "CREATE TABLE IF NOT EXISTS device_prefs (device_id TEXT NOT NULL, account_id INTEGER NOT NULL REFERENCES accounts(id), " +
+    "prefs TEXT NOT NULL DEFAULT '{}', PRIMARY KEY (device_id, account_id))",
+  "INSERT OR IGNORE INTO device_access (device_id, account_id, role, since) " +
+    "SELECT device_id, account_id, 'owner', created FROM device_keys"
 ];
 let schemaReady = false;
 let accountsReady = false;
@@ -1229,11 +1593,27 @@ async function db(env) {
   if (!env.DB) return null;
   if (!schemaReady) {
     const m = await migrateAccounts(env.DB);
+    const k = await migrateDeviceKeys(env.DB);
     await env.DB.batch(SCHEMA.map(s => env.DB.prepare(s)));
-    accountsReady = m === "ok";
-    schemaReady = m !== "error";            // a failed check is tried again on the next request
+    accountsReady = m === "ok" && k;
+    schemaReady = m !== "error" && k;       // a failed check is tried again on the next request
   }
   return env.DB;
+}
+
+/* device_keys before 3.1 had no key_enc: the column is added once. false = D1 failed
+   (or another instance added it this moment): tried again on the next request. */
+async function migrateDeviceKeys(D) {
+  try {
+    const t = await D.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'device_keys'").first();
+    if (!t || /key_enc/i.test(t.sql || "")) return true;
+    await D.prepare("ALTER TABLE device_keys ADD COLUMN key_enc TEXT").run();
+    logLine("schema_migrated", { what: "device_keys.key_enc" });
+    return true;
+  } catch (e) {
+    logLine("schema_error", { what: "device_keys.key_enc", msg: errText(e) });
+    return false;
+  }
 }
 
 /* The first accounts table (#30, Google only) had google_sub NOT NULL and no e-mail key.

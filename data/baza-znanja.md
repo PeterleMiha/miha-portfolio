@@ -109,7 +109,7 @@ niso na voljo. Rešitev je posodobitev programa (razdelek 17).
    3.0.7; prej `HuntersFeeder_Setup`; ko krmilnik poimenuješ, nosi omrežje njegovo ime). Na telefonu se poveži
    nanj. Povezati se moraš v približno 3 minutah, sicer se WiFi izklopi, da ne troši baterije.
 3. Stran z aplikacijo se večinoma **odpre sama** (samodejni portal). Če se ne, v brskalniku odpri
-   **http://192.168.4.1**.
+   **nastavitve.huntersfeeder.com** (ali **192.168.4.1**).
 4. Ob prvem odprtju te vodi **čarovnik za nastavitev**:
    - **PIN kartice SIM** (4–8 števk, na embalaži kartice). Če kartica PIN-a nima, ga ni treba vpisati.
    - **Tvoja telefonska številka:** s te številke boš krmilnik upravljal, sem pridejo opozorila.
@@ -511,7 +511,7 @@ SMS »Ura naprave je zaostajala …«. Manjša odstopanja (do 30 min) krmilnik p
 
 - Ime omrežja: **`HuntersFeeder Nastavitve`**, dokler krmilnika ne poimenuješ; potem nosi omrežje
   **ime krmilnika** (Meni → Osebni podatki → Ime krmilnika). Novo ime velja ob naslednjem vklopu
-  WiFi. Do različice 3.0.6 je bilo ime `HuntersFeeder_Setup`. Naslov aplikacije: **http://192.168.4.1**.
+  WiFi. Do različice 3.0.6 je bilo ime `HuntersFeeder_Setup`. Naslov aplikacije: **nastavitve.huntersfeeder.com** ali **192.168.4.1** (oba vodita v krmilnik; ime deluje, ko je samodejni portal vklopljen, številka vedno).
 - **Kdaj je WiFi vklopljen:** ob vklopu napajanja in po SMS **VKLOPI**. Če se nihče ne poveže v
   ~3 minutah, ali po **5 minutah brez uporabe**, se izklopi. SMS **IZKLOPI** ga izklopi takoj.
 - **Doseg** je kot pri navadnem WiFi: biti moraš blizu krmilnika (nekaj deset metrov, manj skozi
@@ -521,12 +521,14 @@ SMS »Ura naprave je zaostajala …«. Manjša odstopanja (do 30 min) krmilnik p
   povezan, v aplikaciji polni nadzor.
 - **Samodejni portal:** stran se po povezavi odpre sama. Če telefon noče ostati povezan
   (javlja »ni interneta« in prekine), v Meni → Sistemski podatki izklopi **Samodejni portal** in
-  ročno odpri 192.168.4.1.
+  ročno odpri 192.168.4.1 (ime nastavitve.huntersfeeder.com takrat ni zanesljivo).
 
 **Pogoste težave:**
 - *Ne vidim omrežja krmilnika* (»HuntersFeeder Nastavitve« ali ime krmilnika). WiFi je izklopljen (spi). Pošlji SMS **VKLOPI** ali
   izklopi in vklopi napajanje. Počakaj nekaj sekund.
-- *Povezan sem, stran se ne odpre.* V brskalniku vpiši **http://192.168.4.1**. Na nekaterih
+- *Povezan sem, stran se ne odpre.* V brskalniku vpiši **nastavitve.huntersfeeder.com** ali **192.168.4.1**.
+  Če Chrome pri imenu opozori, da povezava ni varna, izberi »Nadaljuj« (povezava je samo med
+  telefonom in krmilnikom, brez interneta, zato https nima). Na nekaterih
   telefonih izklopi mobilne podatke, da telefon ne išče interneta mimo krmilnika.
 - *Telefon se sam prekine.* Izklopi Samodejni portal (zgoraj) ali v telefonu izberi »ostani
   povezan« oz. »uporabi to omrežje brez interneta«.
@@ -626,7 +628,7 @@ prejšnjo različico** – nič ni izgubljeno.
 | Datoteka ni prišla cela / povezava se je prekinila | poskusi znova, bližje krmilniku |
 | To različico krmilnik že ima | posodobitev ni potrebna |
 
-Če se izbira datoteke ne odpre, odpri 192.168.4.1 v Safariju ali Chromu (ne v vgrajenem oknu portala).
+Če se izbira datoteke ne odpre, odpri nastavitve.huntersfeeder.com (ali 192.168.4.1) v Safariju ali Chromu (ne v vgrajenem oknu portala).
 Datoteka .hfu je šifrirana in podpisana – uporabna je samo za krmilnik HuntersFeeder, zato je javna.
 
 ---
@@ -786,7 +788,13 @@ Brez obljubljenih datumov. Vrstni red se lahko spremeni.
 - **Certifikacija CE (RED)** pred redno prodajo; varnostne zahteve vključujejo tudi privzeta gesla.
 - **Širitev izven Slovenije** po uspešni slovenski preizkusni izdaji (potrebna je preverba
   omrežij v vsaki državi; 2G se v nekaterih državah ukinja).
-- **Kamera:** zgolj ideja, ne v tem letu.
+- **Spletni portal (Moj račun, racun.html):** prijava in registracija z e-pošto (koda po e-pošti,
+  brez gesla), brezplačno. V portalu je koda računa (8 znakov, npr. K7Q2-M9XD), s katero povežeš
+  krmilnike. Krmilnik kodo sprejme s programom **3.1** (v pripravi): v aplikaciji Meni → Naprava →
+  Spletni račun ali s SMS **POVEZI koda** (angl. LINK) z glavnega telefona. S programom 3.1 pride
+  tudi pregled in spreminjanje nastavitev v portalu, brezplačno.
+- **Kamera, galerija slik, prepoznavanje živali (AI) in obvestila na telefon:** za naslednjo
+  različico strojne opreme s hitrejšim mobilnim omrežjem (Cat-1). V portalu so že vidni, a sivi.
 
 ---
 

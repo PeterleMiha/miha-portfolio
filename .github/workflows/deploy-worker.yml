@@ -37,13 +37,13 @@ jobs:
             exit 1
           fi
 
-      # The customer-account routes run against a local D1 (node:sqlite, Node 22.13+)
-      # and a fake Google key. A failure stops here, before anything is deployed.
+      # The customer-account routes run against a local D1 (node:sqlite, Node 22.13+),
+      # a mail catcher and a fake Google key. A failure stops here, before anything is deployed.
       - uses: actions/setup-node@v4
         with:
           node-version: 24
 
-      - name: Account tests (sign-in, profile, sessions, delete; other routes still answer)
+      - name: Account tests (e-mail and Google sign-in, profile, pairing, delete; other routes still answer)
         run: node tools/test-accounts.mjs
 
       - name: Deploy to Cloudflare
@@ -81,13 +81,27 @@ jobs:
             exit 1
           fi
 
-      # /auth/config answers without a sign-in; "on" stays false until GOOGLE_CLIENT_ID is set.
-      - name: Smoke test (customer accounts answer)
+      # /auth/config answers without a sign-in. "on":true means the database is bound,
+      # its account tables are in shape (the #30 table replaced) and mail (Resend) or
+      # Google is configured; "email" is "test" until NOTIFY_FROM is a verified sender.
+      - name: Smoke test (customer accounts are on)
         run: |
           url="https://huntersfeeder.miha-peterlea.workers.dev/auth/config"
           code=$(curl -s -o acc.json -w '%{http_code}' "$url" -H 'Origin: https://huntersfeeder.com')
           echo "HTTP $code"; cat acc.json; echo
-          if [ "$code" != "200" ] || ! grep -q '"on"' acc.json; then
-            echo "::error::/auth/config did not answer (HTTP $code): the account routes are missing from the deployed Worker."
+          if [ "$code" != "200" ] || ! grep -q '"on":true' acc.json; then
+            echo "::error::/auth/config is not on (HTTP $code). Check the Worker logs for schema_error, the D1 binding and RESEND_API_KEY."
+            exit 1
+          fi
+
+      # A feeder pairs at /device/pair; a request with a wrong version is refused
+      # (400, or 401 when DEVICE_REPORT_KEY is set), like a report.
+      - name: Smoke test (feeders reach /device/pair)
+        run: |
+          url="http://huntersfeeder.miha-peterlea.workers.dev/device/pair"
+          code=$(curl -s --http1.0 -o pair.txt -w '%{http_code}' -X POST "$url"             -H 'Content-Type: application/json' -d '{"v":0}')
+          echo "HTTP $code"; cat pair.txt; echo
+          if { [ "$code" != "400" ] && [ "$code" != "401" ]; } || grep -q history pair.txt; then
+            echo "::error::/device/pair did not answer as the pairing route (HTTP $code)."
             exit 1
           fi

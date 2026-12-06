@@ -1,5 +1,5 @@
 /* ============================================================================
-   HuntersFeeder — shared top bar (index, galerija, app, manual).
+   HuntersFeeder — shared top bar (every page).
    Built by js/topbar.js. Everything is prefixed tb- so it cannot collide with
    a page's own classes (app/ has its own .cta, .bar, .lang ...).
    ========================================================================= */
@@ -32,6 +32,16 @@
 .tb-cta{flex:0 0 auto;background:#E9C37B;color:#171204 !important;font-weight:700;font-size:14.5px;
   padding:10px 20px;border-radius:999px;transition:background .25s;white-space:nowrap}
 .tb-cta:hover{background:#F5D89E}
+
+/* account: "Prijava" / "Moj račun" next to the burger; only the icon on phones.
+   Signed in, the icon gets a small green dot. */
+.tb-acct{flex:0 0 auto;position:relative;display:inline-flex;align-items:center;gap:8px;height:44px;padding:0 14px 0 11px;
+  border-radius:10px;border:1px solid rgba(233,195,123,0.5);color:#E9C37B !important;font-weight:700;font-size:14.5px;
+  white-space:nowrap;transition:background .2s,border-color .2s}
+.tb-acct svg{width:21px;height:21px;flex:0 0 auto}
+.tb-acct:hover,.tb-acct[aria-current="page"]{background:rgba(233,195,123,0.1);border-color:#E9C37B;color:#F5D89E !important}
+.tb-acct.tb-on::after{content:"";position:absolute;top:7px;left:25px;width:9px;height:9px;border-radius:50%;
+  background:#7FC48A;box-shadow:0 0 0 2px #0D2414}
 
 /* language: flag only in the bar, flag + code in the list */
 .tb-flag{display:block;width:26px;height:17px;border-radius:3px;overflow:hidden;flex:0 0 auto;
@@ -89,6 +99,9 @@
   .tb-cta{padding:9px 13px;font-size:13.5px}
   .tb-lang>button{height:40px;padding:0 7px}
   .tb-burger{width:42px;height:42px}
+  .tb-acct{width:42px;height:42px;padding:0;justify-content:center}
+  .tb-acct span{display:none}
+  .tb-acct.tb-on::after{top:6px;left:23px}
   .tb-back{font-size:16px;padding:5px 13px 5px 7px}
   .tb-back img{height:30px}
   .tb-menu{top:calc(74px + env(safe-area-inset-top,0px));left:10px;right:10px;width:auto}

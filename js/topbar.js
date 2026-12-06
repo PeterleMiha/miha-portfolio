@@ -13,6 +13,7 @@
    data-fixed   "1": position:fixed (the main page's hero sits under it);
                 otherwise sticky, so sub-page layouts flow below it
    data-page    gallery | app | manual | update | account — marks the current menu item
+                (and, for account, the account button)
    data-select  the page's own language <select>. It stays the source of truth
                 (hidden); picking a flag sets it and fires its "change", so the
                 page's existing language code keeps doing all the work.
@@ -30,17 +31,17 @@
   var selSel = me.getAttribute('data-select');
   var extraSel = me.getAttribute('data-extra');
   var LANGS = ['sl', 'en', 'hr', 'it', 'de'];
-  /* "Moj račun" (racun.html) in the menu. Off until Google sign-in is configured
-     (GOOGLE_CLIENT_ID in the Cloudflare Worker): before that the page only says
-     "not open yet". On its own page the item always shows. */
-  var ACCOUNTS = false;
+  /* The account button next to the burger: "Prijava" when signed out, "Moj račun"
+     when racun.html has left a sign-in token in localStorage ("hf_session", with
+     its expiry). The token itself is only read, never sent from here. */
+  var SESSION_KEY = 'hf_session';
 
   var L = {
-    sl: { f:'Prednosti', h:'Delovanje', p:'Cena', q:'Vprašanja', c:'Kontakt', g:'Galerija', a:'Aplikacija', m:'Navodila', u:'Posodobitev programa', r:'Moj račun', cta:'Rezerviraj', menu:'Meni', back:'Nazaj na HuntersFeeder', lang:'Jezik' },
-    en: { f:'Features', h:'How it works', p:'Price', q:'FAQ', c:'Contact', g:'Gallery', a:'App', m:'Manual', u:'Software update', r:'My account', cta:'Reserve', menu:'Menu', back:'Back to HuntersFeeder', lang:'Language' },
-    hr: { f:'Prednosti', h:'Kako radi', p:'Cijena', q:'Pitanja', c:'Kontakt', g:'Galerija', a:'Aplikacija', m:'Upute', u:'Ažuriranje programa', r:'Moj račun', cta:'Rezerviraj', menu:'Izbornik', back:'Natrag na HuntersFeeder', lang:'Jezik' },
-    it: { f:'Vantaggi', h:'Come funziona', p:'Prezzo', q:'Domande', c:'Contatto', g:'Galleria', a:'App', m:'Istruzioni', u:'Aggiornamento software', r:'Il mio account', cta:'Prenota', menu:'Menu', back:'Torna a HuntersFeeder', lang:'Lingua' },
-    de: { f:'Vorteile', h:'Funktionsweise', p:'Preis', q:'Fragen', c:'Kontakt', g:'Galerie', a:'App', m:'Anleitung', u:'Software-Update', r:'Mein Konto', cta:'Reservieren', menu:'Menü', back:'Zurück zu HuntersFeeder', lang:'Sprache' }
+    sl: { f:'Prednosti', h:'Delovanje', p:'Cena', q:'Vprašanja', c:'Kontakt', g:'Galerija', a:'Aplikacija', m:'Navodila', u:'Posodobitev programa', r:'Moj račun', in:'Prijava', cta:'Rezerviraj', menu:'Meni', back:'Nazaj na HuntersFeeder', lang:'Jezik' },
+    en: { f:'Features', h:'How it works', p:'Price', q:'FAQ', c:'Contact', g:'Gallery', a:'App', m:'Manual', u:'Software update', r:'My account', in:'Sign in', cta:'Reserve', menu:'Menu', back:'Back to HuntersFeeder', lang:'Language' },
+    hr: { f:'Prednosti', h:'Kako radi', p:'Cijena', q:'Pitanja', c:'Kontakt', g:'Galerija', a:'Aplikacija', m:'Upute', u:'Ažuriranje programa', r:'Moj račun', in:'Prijava', cta:'Rezerviraj', menu:'Izbornik', back:'Natrag na HuntersFeeder', lang:'Jezik' },
+    it: { f:'Vantaggi', h:'Come funziona', p:'Prezzo', q:'Domande', c:'Contatto', g:'Galleria', a:'App', m:'Istruzioni', u:'Aggiornamento software', r:'Il mio account', in:'Accedi', cta:'Prenota', menu:'Menu', back:'Torna a HuntersFeeder', lang:'Lingua' },
+    de: { f:'Vorteile', h:'Funktionsweise', p:'Preis', q:'Fragen', c:'Kontakt', g:'Galerie', a:'App', m:'Anleitung', u:'Software-Update', r:'Mein Konto', in:'Anmelden', cta:'Reservieren', menu:'Menü', back:'Zurück zu HuntersFeeder', lang:'Sprache' }
   };
 
   /* Inline SVG flags, not emoji: Windows has no flag emoji and shows "SI". */
@@ -76,7 +77,7 @@
     ['g', base + 'galerija/index.html', 'gallery'], ['a', base + 'app/index.html', 'app'],
     ['m', base + 'manual.html', 'manual'], ['u', base + 'posodobitev.html', 'update']
   ];
-  if (ACCOUNTS || page === 'account') ITEMS.push(null, ['r', base + 'racun.html', 'account']);
+  ITEMS.push(null, ['r', base + 'racun.html', 'account']);
 
   /* ---------- markup ---------- */
   var left = home
@@ -95,6 +96,8 @@
         '<svg class="tb-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>' +
       '</button></div>' +
       '<a class="tb-cta" data-tb="cta" data-msg="reserve" href="' + home_ + (home ? '' : '?m=reserve') + '#kontakt">Rezerviraj</a>' +
+      '<a class="tb-acct" id="tbAcct" href="' + base + 'racun.html"' + (page === 'account' ? ' aria-current="page"' : '') + '>' +
+        ico(I.r) + '<span id="tbAcctT"></span></a>' +
       '<button type="button" class="tb-burger" id="tbBurger" aria-expanded="false" aria-controls="tbMenu"><i></i></button>' +
     '</div>';
 
@@ -119,7 +122,13 @@
   document.body.appendChild(menu);
 
   var $ = function (id) { return document.getElementById(id); };
-  var langBtn = $('tbLangBtn'), burger = $('tbBurger'), inner = bar.firstChild;
+  var langBtn = $('tbLangBtn'), burger = $('tbBurger'), inner = bar.firstChild, acct = $('tbAcct');
+
+  /* signed in = a token whose expiry is still ahead (racun.html checks it for real) */
+  function signedIn() {
+    try { var s = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); return !!(s && s.t && s.exp > Date.now()); }
+    catch (e) { return false; }
+  }
 
   /* ---------- language ---------- */
   function cur() {
@@ -134,6 +143,11 @@
     list.setAttribute('aria-label', t.lang);
     burger.setAttribute('aria-label', t.menu);
     bar.querySelector('[data-tb="cta"]').textContent = t.cta;
+    var on = signedIn();
+    acct.classList.toggle('tb-on', on);
+    $('tbAcctT').textContent = on ? t.r : t['in'];
+    acct.setAttribute('aria-label', on ? t.r : t['in']);
+    acct.title = on ? t.r : t['in'];
     var b = bar.querySelector('[data-tb="back"]');
     if (b) { b.setAttribute('aria-label', t.back); b.title = t.back; }
     menu.querySelectorAll('[data-tbk]').forEach(function (s) { s.textContent = t[s.getAttribute('data-tbk')]; });
@@ -153,6 +167,8 @@
   }
   new MutationObserver(paint).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
   document.addEventListener('hf-lang-change', paint);
+  document.addEventListener('hf-session', paint);                 /* racun.html signed in or out */
+  window.addEventListener('storage', function (e) { if (e.key === SESSION_KEY || e.key === null) paint(); });
 
   function placeList() {
     var r = langBtn.getBoundingClientRect();

@@ -17,14 +17,21 @@
 <link rel="stylesheet" href="css/chat.css">
 <style>
 /* ============================================================================
-   Moj račun - a customer's account: Google sign-in, profile, settings, feeders.
+   Moj račun - a customer's portal: sign-up and sign-in by e-mail (a mailed code
+   or link, no password), Google optional, the pairing code for the feeders,
+   the linked feeders, profile, settings.
 
    The Worker (worker/worker.js, "customer accounts") does the work:
-     GET  /auth/config  -> on/off and Google's client ID (none = "not open yet")
-     POST /auth/google  -> Google's ID token in, our sign-in token out
-     GET/POST /api/me, POST /api/me/delete, POST /auth/logout
+     GET  /auth/config      -> on/off, e-mail "on"/"test"/false, Google's client ID
+     POST /auth/email       -> mails a code and a link
+     POST /auth/email/code  -> the code (or the link #k=...) in, our sign-in token out
+     POST /auth/google      -> Google's ID token in, our sign-in token out
+     GET/POST /api/me, POST /api/me/pair, /api/me/unpair, /api/me/delete, /auth/logout
    The sign-in token sits in localStorage ("hf_session") and goes out as
-   "Authorization: Bearer"; it is never put in the page.
+   "Authorization: Bearer"; it is never put in the page. js/topbar.js reads the
+   same key for its "Prijava" / "Moj račun" button; "hf-session" tells it to look again.
+   The link from the mail opens a button, not a sign-in: mail scanners that open
+   links must not use it up.
    Everything a customer typed is shown with textContent, never innerHTML.
    ========================================================================= */
 :root{
@@ -74,6 +81,7 @@ input.bad{border-color:var(--bad)}
 .btn.danger.go{background:var(--bad);color:#1A0805}
 .msg{font-size:17px;margin:12px 0 0;min-height:1.4em}
 .msg.ok{color:var(--ok)} .msg.err{color:var(--bad)}
+.msg:empty{min-height:0;margin:0}
 
 .gbox{margin:26px 0 18px;min-height:44px}
 .box{border-radius:14px;padding:14px 16px;margin:16px 0 0;font-size:17px;line-height:1.5;background:var(--panel);border:1px solid var(--line);color:var(--ink2)}
@@ -90,6 +98,30 @@ input.bad{border-color:var(--bad)}
   animation:sp 1s linear infinite;vertical-align:-4px;margin-right:10px}
 @keyframes sp{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){ .spin{animation:none} }
+input.code{font:700 30px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.28em;text-align:center;max-width:280px;padding-left:20px}
+.or{display:flex;align-items:center;gap:12px;color:var(--ink3);font-size:16px;margin:26px 0 0}
+.or::before,.or::after{content:"";flex:1;border-top:1px solid var(--line)}
+.pcode{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:14px 0 4px}
+.pcode code{font:800 clamp(28px,8vw,36px)/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.1em;color:var(--gold2);
+  background:#0E1510;border:1px dashed rgba(233,195,123,.55);border-radius:14px;padding:14px 18px;white-space:nowrap}
+.btn.sm{min-height:46px;padding:9px 16px;font-size:17px;border-radius:12px}
+.steps{margin:14px 0 0;padding-left:24px;color:var(--ink2);font-size:17.5px}
+.steps li{margin:8px 0}
+.sms{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--ink);background:#0E1510;border:1px solid var(--line);
+  border-radius:8px;padding:2px 8px;white-space:nowrap}
+.devs li .btn{margin-left:auto}
+.devs .dt{display:flex;flex-direction:column;gap:2px}
+.feat{list-style:none;padding:0;margin:8px 0 0}
+.feat li{padding:12px 0;border-top:1px solid var(--line);color:var(--ink2);font-size:17.5px}
+.feat li:first-child{border-top:0}
+.feat b{color:var(--ink)}
+.tag{display:inline-block;font:700 12.5px/1 'Instrument Sans',system-ui,sans-serif;text-transform:uppercase;letter-spacing:.08em;
+  padding:6px 9px;border-radius:999px;background:rgba(255,255,255,.09);color:var(--ink3);vertical-align:middle;margin-left:8px}
+.card.soon{background:#121713;border-style:dashed;color:var(--ink3);filter:grayscale(1)}
+.card.soon h2{color:var(--ink3)}
+.tiles{list-style:none;padding:0;margin:14px 0 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+.tiles li{border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;align-items:center;gap:10px;font-size:16.5px;color:var(--ink3)}
+.tiles svg{width:24px;height:24px;flex:0 0 auto;opacity:.8}
 footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3);font-size:15px;border-top:1px solid var(--line);background:var(--bg2)}
 </style>
 </head>
@@ -120,20 +152,90 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
     <div class="nav"><button class="btn" id="retry" data-i18n="b_retry">Poskusi znova</button></div>
   </section>
 
-  <!-- signed out -->
+  <!-- signed out: e-mail first (sign-up is the same step), Google below if configured -->
   <section data-v="in" hidden>
-    <h1 data-i18n="t_title">Moj račun</h1>
-    <p class="lead" data-i18n="in_lead">Prijavi se z Google računom – gesla ne potrebuješ.</p>
-    <p class="lead" data-i18n="in_what">V računu imaš svoje podatke za dostavo in podporo, nastavitve obvestil in svoje krmilnike.</p>
-    <div class="gbox" id="gbtn"></div>
+    <h1 data-i18n="in_h">Prijava</h1>
+    <p class="lead" data-i18n="in_lead">Vpiši svoj e-poštni naslov in poslali ti bomo kodo za prijavo.</p>
+    <p class="lead" data-i18n="in_what">V svojem portalu povežeš krmilnike s kodo.</p>
+    <div class="box warn" id="testNote" data-i18n="test_note" hidden></div>
+    <form id="mailForm" novalidate>
+      <label for="fMail" data-i18n="f_mail">E-poštni naslov</label>
+      <input type="email" id="fMail" maxlength="200" autocomplete="email" inputmode="email" spellcheck="false" autocapitalize="off">
+      <p class="ferr" id="eMail" hidden></p>
+      <div class="nav"><button class="btn" type="submit" id="mailGo" data-i18n="b_send">Pošlji kodo</button></div>
+    </form>
+    <form id="codeForm" novalidate hidden>
+      <p class="lead"><span data-i18n="sent_to">Kodo smo poslali na</span> <b id="sentTo"></b></p>
+      <label for="fCode" data-i18n="f_code">Koda iz e-pošte (6 številk)</label>
+      <input type="text" class="code" id="fCode" maxlength="7" autocomplete="one-time-code" inputmode="numeric" spellcheck="false">
+      <p class="ferr" id="eCode" hidden></p>
+      <div class="nav">
+        <button class="btn" type="submit" id="codeGo" data-i18n="b_in">Prijava</button>
+        <button class="btn ghost" type="button" id="again"></button>
+        <button class="btn ghost" type="button" id="other" data-i18n="b_other">Drug e-naslov</button>
+      </div>
+      <p class="small" data-i18n="code_help">Ni e-pošte? Poglej med vsiljeno pošto.</p>
+    </form>
     <p class="msg err" id="inMsg" role="alert"></p>
-    <div class="box" data-i18n="in_priv">Od Googla dobimo samo tvoje ime in e-poštni naslov. Ne objavljamo ju in ju ne delimo z nikomer. Račun lahko kadar koli izbrišeš.</div>
+    <div id="gWrap" hidden>
+      <p class="or"><span data-i18n="or">ali</span></p>
+      <div class="gbox" id="gbtn"></div>
+    </div>
+    <div class="box" data-i18n="in_priv">Hranimo samo tvoj e-poštni naslov in kar vpišeš sam.</div>
+  </section>
+
+  <!-- the link from the mail (#k=...): one tap to use it -->
+  <section data-v="link" hidden>
+    <h1 data-i18n="in_h">Prijava</h1>
+    <p class="lead" data-i18n="link_p">Prijava s povezavo iz e-pošte.</p>
+    <div class="nav"><button class="btn" id="linkGo" data-i18n="b_link">Prijavi me</button></div>
+    <p class="msg err" id="linkMsg" role="alert"></p>
+    <div class="nav" id="linkNew" hidden><button class="btn ghost" id="linkMail" data-i18n="b_send">Pošlji kodo</button></div>
   </section>
 
   <!-- signed in -->
   <section data-v="me" hidden>
     <h1 data-i18n="t_title">Moj račun</h1>
     <p class="who"><b id="meName"></b> <span id="meEmail"></span><br><span class="small" id="meSince"></span></p>
+
+    <div class="card" id="pairCard">
+      <h2 data-i18n="k_h">Poveži krmilnik</h2>
+      <p class="small" data-i18n="k_p">To je koda tvojega računa.</p>
+      <div class="pcode"><code id="pairCode"></code><button class="btn ghost sm" type="button" id="copy" data-i18n="b_copy">Kopiraj</button></div>
+      <ol class="steps">
+        <li data-i18n="k_app">V aplikaciji krmilnika: Meni → Naprava → Spletni račun.</li>
+        <li><span data-i18n="k_sms">Ali s SMS-om z glavnega telefona:</span> <span class="sms" id="pairSms"></span></li>
+      </ol>
+      <div class="box" data-i18n="k_soon">Krmilnik kodo sprejme s programom 3.1.</div>
+      <div class="nav"><button class="btn ghost sm" type="button" id="newCode" data-i18n="b_newcode">Nova koda</button></div>
+      <p class="small" data-i18n="k_new">Nova koda nadomesti staro.</p>
+      <p class="msg" id="pairMsg" role="status"></p>
+    </div>
+
+    <div class="card">
+      <h2 data-i18n="d_h">Moji krmilniki</h2>
+      <ul class="devs" id="devs"></ul>
+      <p class="small" id="devNone" data-i18n="d_none">Še nimaš povezanih krmilnikov.</p>
+      <p class="msg err" id="devMsg" role="alert"></p>
+    </div>
+
+    <div class="card">
+      <h2 data-i18n="r_h">Upravljanje krmilnika</h2>
+      <ul class="feat">
+        <li data-i18n="r_sms">SMS – deluje že zdaj.</li>
+        <li><span data-i18n="r_web">Tukaj, v portalu – s programom 3.1.</span> <span class="tag" data-i18n="tag_soon">Kmalu</span></li>
+      </ul>
+    </div>
+
+    <div class="card soon" aria-disabled="true">
+      <h2><span data-i18n="g_h">Slike, prepoznavanje in obvestila</span> <span class="tag" data-i18n="tag_soon">Kmalu</span></h2>
+      <p class="small" data-i18n="g_p">Za novo različico krmilnika s kamero (Cat-1).</p>
+      <ul class="tiles">
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.4"/><circle cx="8.6" cy="9.4" r="1.7"/><path d="M3.6 17.6l5.2-5.2 3.4 3.4 2.6-2.6 5.6 5.6"/></svg><span data-i18n="g1">Galerija slik</span></li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V4h3M21 7V4h-3M3 17v3h3M21 17v3h-3"/><path d="M8 15c0-2.4 1.8-4.5 4-4.5s4 2.1 4 4.5M9.5 8.5l-1.5-2M14.5 8.5l1.5-2"/></svg><span data-i18n="g2">Prepoznavanje živali (AI)</span></li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9z"/><path d="M10 20a2.2 2.2 0 0 0 4 0"/></svg><span data-i18n="g3">Obvestila na telefon</span></li>
+      </ul>
+    </div>
 
     <form id="form" novalidate>
       <div class="card">
@@ -151,7 +253,7 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
       </div>
 
       <div class="card">
-        <h2 data-i18n="s_h">Nastavitve</h2>
+        <h2 data-i18n="s_h">E-pošta od nas</h2>
         <label for="fLang" data-i18n="f_lang">Jezik e-pošte</label>
         <select id="fLang" name="lang">
           <option value="sl">Slovenščina</option><option value="en">English</option><option value="hr">Hrvatski</option>
@@ -162,12 +264,6 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
         <p class="msg" id="saveMsg" role="status"></p>
       </div>
     </form>
-
-    <div class="card">
-      <h2 data-i18n="d_h">Moji krmilniki</h2>
-      <ul class="devs" id="devs"></ul>
-      <p class="small" id="devNone" data-i18n="d_none">Še nimaš povezanih krmilnikov.</p>
-    </div>
 
     <div class="card">
       <h2 data-i18n="a_h">Prijava in podatki</h2>
@@ -212,28 +308,54 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
   var LOCALE = { sl: 'sl-SI', en: 'en-GB', hr: 'hr-HR', it: 'it-IT', de: 'de-DE' };
 
   /* The app exists in Slovenian and English only, so the other languages name the
-     ENGLISH app's menu (as posodobitev.html does): the hunter must find what we name. */
-  var APP_EN = '<span class="path">Menu → Device → System data → device ID</span>';
+     ENGLISH app's menu (as posodobitev.html does): the hunter must find what we name.
+     The SMS takes the Slovenian or the English word, so the same rule holds there. */
+  var APP_EN = '<span class="path">Menu → Device → Online account</span>';
   var TR = {
     sl: {
-      t_title: 'Moj račun', load: 'Nalagam …',
-      in_lead: 'Prijavi se z Google računom – gesla ne potrebuješ.',
-      in_what: 'V računu imaš svoje podatke za dostavo in podporo, nastavitve obvestil in svoje krmilnike.',
-      in_priv: 'Od Googla dobimo samo tvoje ime in e-poštni naslov. Ne objavljamo ju in ju ne delimo z nikomer. Račun lahko kadar koli izbrišeš.',
+      t_title: 'Moj račun', load: 'Nalagam …', in_h: 'Prijava',
+      in_lead: 'Vpiši svoj e-poštni naslov in poslali ti bomo kodo za prijavo. Gesla ne potrebuješ. Če računa še nimaš, se odpre ob prvi prijavi.',
+      in_what: 'V svojem portalu povežeš krmilnike s kodo, urediš podatke za dostavo in podporo ter izbereš, katera sporočila želiš.',
+      in_priv: 'Hranimo samo tvoj e-poštni naslov (pri prijavi z Googlom še ime) in kar vpišeš sam. Ne objavljamo jih in jih ne delimo z nikomer. Račun lahko kadar koli izbrišeš.',
+      test_note: 'Prijava z e-pošto se odpira v teh dneh. Do takrat nam piši prek <a href="index.html#kontakt">obrazca</a>.',
+      test_err: 'Prijava z e-pošto se odpira v teh dneh. Do takrat nam piši prek obrazca na prvi strani.',
+      f_mail: 'E-poštni naslov', b_send: 'Pošlji kodo', e_mail: 'Vpiši e-poštni naslov, npr. ime@gmail.com.',
+      sent_to: 'Kodo smo poslali na', f_code: 'Koda iz e-pošte (6 številk)', b_in: 'Prijava',
+      b_again: 'Pošlji znova', b_again_s: 'Pošlji znova (%S s)', b_other: 'Drug e-naslov',
+      code_help: 'Ni e-pošte? Poglej med vsiljeno pošto (spam). Koda velja 15 minut. Lahko tudi odpreš povezavo v e-pošti.',
+      e_code6: 'Vpiši 6 številk iz e-pošte.', e_code: 'Koda ni prava. Poskusov še: %N.',
+      e_expired: 'Koda je potekla ali je bila že uporabljena. Pošlji novo.',
+      e_mailfail: 'E-pošte zdaj ne moremo poslati. Poskusi znova čez nekaj minut.', or: 'ali',
+      link_p: 'Prijava s povezavo iz e-pošte.', b_link: 'Prijavi me',
+      link_bad: 'Povezava je potekla ali je bila že uporabljena. Zahtevaj novo kodo.',
       gsi_fail: 'Gumb za prijavo z Googlom se ni naložil. Če imaš blokado oglasov, jo za to stran izklopi ali poskusi v drugem brskalniku.',
       in_err: 'Prijava ni uspela. Poskusi znova.', busy: 'Preveč poskusov. Poskusi čez nekaj minut.',
       off_h: 'Prijava še ni vklopljena', off_p: 'Računi za kupce pridejo kmalu. Do takrat nam piši prek obrazca na prvi strani.', b_form: 'Na obrazec',
       err_h: 'Strežnik se ne odziva', err_p: 'Preveri internetno povezavo in poskusi znova čez minuto.', b_retry: 'Poskusi znova',
       since: 'Račun od %D',
+      k_h: 'Poveži krmilnik',
+      k_p: 'To je koda tvojega računa. Vpiši jo v krmilnik in krmilnik se pridruži tvojemu računu. Ista koda velja za vse tvoje krmilnike.',
+      b_copy: 'Kopiraj', copied: 'Kopirano.',
+      k_app: 'V aplikaciji krmilnika: <span class="path">Meni → Naprava → Spletni račun</span> → vpiši kodo.',
+      k_sms: 'Ali s SMS-om z glavnega telefona:', sms_kw: 'POVEZI',
+      k_soon: 'Krmilnik kodo sprejme s programom 3.1, ki je v pripravi. Ko izide, ga dobiš s <a href="posodobitev.html">posodobitvijo</a> prek domačega WiFi.',
+      b_newcode: 'Nova koda', new_ok: 'Nova koda je pripravljena.',
+      k_new: 'Nova koda nadomesti staro (npr. če si jo komu pokazal). Že povezani krmilniki ostanejo povezani.',
+      d_h: 'Moji krmilniki', d_none: 'Še nimaš povezanih krmilnikov. Poveži jih s kodo zgoraj.',
+      d_fw: 'program %V', d_seen: 'zadnji stik %D', b_unpair: 'Odstrani',
+      unpair_q: 'Odstranim %I iz tvojega računa? Krmilnik bo treba znova povezati s kodo.',
+      r_h: 'Upravljanje krmilnika',
+      r_sms: '<b>SMS</b> – deluje že zdaj, s tvojega telefona. Ukazi so v <a href="manual.html#sms">navodilih</a>.',
+      r_web: '<b>Tukaj, v portalu</b> – stanje in nastavitve povezanih krmilnikov. Pride s programom 3.1, brezplačno.',
+      tag_soon: 'Kmalu',
+      g_h: 'Slike, prepoznavanje in obvestila', g_p: 'Za novo različico krmilnika s kamero in hitrejšim mobilnim omrežjem (Cat-1).',
+      g1: 'Galerija slik', g2: 'Prepoznavanje živali (AI)', g3: 'Obvestila na telefon',
       p_h: 'Profil', p_s: 'Za dostavo in podporo. Vidimo ga samo mi.',
       f_name: 'Ime in priimek', f_phone: 'Telefon', f_place: 'Kraj ali lovišče',
-      s_h: 'Nastavitve', f_lang: 'Jezik e-pošte',
+      s_h: 'E-pošta od nas', f_lang: 'Jezik e-pošte',
       f_news: 'Pošljite mi e-pošto, ko izide nova različica programa ali novost za HuntersFeeder.',
       b_save: 'Shrani', saved: 'Shranjeno.', save_err: 'Ni shranjeno. Poskusi znova.',
       e_phone: 'Vpiši telefonsko številko, npr. 041 123 456 ali +386 41 123 456.', e_long: 'Največ 80 znakov.',
-      d_h: 'Moji krmilniki',
-      d_none: 'Še nimaš povezanih krmilnikov. Kmalu bo mogoče krmilnik dodati s kodo z nalepke. Do takrat nam ID krmilnika pošlji prek <a href="index.html#kontakt">obrazca</a>. V aplikaciji krmilnika ga najdeš pod <span class="path">Meni → Naprava → Sistemski podatki → ID naprave</span> (npr. HF-2C19E4).',
-      d_fw: 'program %V', d_seen: 'zadnji stik %D',
       a_h: 'Prijava in podatki', a_sess: 'Naprave s prijavo: %N',
       b_out: 'Odjava', b_outall: 'Odjava na vseh napravah', b_export: 'Prenesi moje podatke', b_del: 'Izbriši račun',
       del_p: 'Izbrišemo račun, ime, telefon, kraj in nastavitve ter odklopimo tvoje krmilnike. Povpraševanja z obrazca ostanejo kot dopisovanje z nami; če želiš izbris tudi teh, nam piši.',
@@ -243,24 +365,49 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
       ft_home: 'Domov', ft_man: 'Navodila', ft_upd: 'Posodobitev programa'
     },
     en: {
-      t_title: 'My account', load: 'Loading …',
-      in_lead: 'Sign in with your Google account – no password needed.',
-      in_what: 'Your account holds your details for delivery and support, your notification settings and your feeders.',
-      in_priv: 'From Google we only receive your name and e-mail address. We do not publish them or share them with anyone. You can delete your account at any time.',
+      t_title: 'My account', load: 'Loading …', in_h: 'Sign in',
+      in_lead: 'Type your e-mail address and we will send you a sign-in code. No password needed. If you do not have an account yet, it opens with your first sign-in.',
+      in_what: 'In your portal you link your feeders with a code, keep your details for delivery and support, and choose which messages you want.',
+      in_priv: 'We keep only your e-mail address (with Google sign-in also your name) and what you type yourself. We do not publish it or share it with anyone. You can delete your account at any time.',
+      test_note: 'Sign-in by e-mail opens in the next few days. Until then, write to us through the <a href="index.html#kontakt">form</a>.',
+      test_err: 'Sign-in by e-mail opens in the next few days. Until then, write to us through the form on the home page.',
+      f_mail: 'E-mail address', b_send: 'Send the code', e_mail: 'Enter an e-mail address, e.g. name@gmail.com.',
+      sent_to: 'We sent the code to', f_code: 'Code from the e-mail (6 digits)', b_in: 'Sign in',
+      b_again: 'Send again', b_again_s: 'Send again (%S s)', b_other: 'Another address',
+      code_help: 'No e-mail? Look in the spam folder. The code works for 15 minutes. You can also open the link in the e-mail.',
+      e_code6: 'Type the 6 digits from the e-mail.', e_code: 'That code is not right. Tries left: %N.',
+      e_expired: 'The code has expired or was already used. Send a new one.',
+      e_mailfail: 'We cannot send the e-mail right now. Try again in a few minutes.', or: 'or',
+      link_p: 'Sign in with the link from your e-mail.', b_link: 'Sign me in',
+      link_bad: 'This link has expired or was already used. Ask for a new code.',
       gsi_fail: 'The Google sign-in button did not load. If you use an ad blocker, turn it off for this page, or try another browser.',
       in_err: 'Sign-in failed. Please try again.', busy: 'Too many attempts. Try again in a few minutes.',
       off_h: 'Sign-in is not open yet', off_p: 'Customer accounts are coming soon. Until then, write to us through the form on the home page.', b_form: 'To the form',
       err_h: 'The server does not answer', err_p: 'Check your internet connection and try again in a minute.', b_retry: 'Try again',
       since: 'Account since %D',
+      k_h: 'Link a feeder',
+      k_p: 'This is your account’s code. Type it into a feeder and the feeder joins your account. The same code works for all your feeders.',
+      b_copy: 'Copy', copied: 'Copied.',
+      k_app: 'In the feeder app: ' + APP_EN + ' → type the code.',
+      k_sms: 'Or by SMS from the master phone:', sms_kw: 'LINK',
+      k_soon: 'Feeders take the code from software 3.1, which is being prepared. When it is out, you get it with the <a href="posodobitev.html">update</a> over your home WiFi.',
+      b_newcode: 'New code', new_ok: 'Your new code is ready.',
+      k_new: 'A new code replaces the old one (e.g. if you showed it to someone). Feeders already linked stay linked.',
+      d_h: 'My feeders', d_none: 'No feeders linked yet. Link them with the code above.',
+      d_fw: 'software %V', d_seen: 'last contact %D', b_unpair: 'Remove',
+      unpair_q: 'Remove %I from your account? You will have to link it again with the code.',
+      r_h: 'Controlling a feeder',
+      r_sms: '<b>SMS</b> – works today, from your phone. The commands are in the <a href="manual.html#sms">manual</a>.',
+      r_web: '<b>Here, in your portal</b> – the status and settings of your linked feeders. Comes with software 3.1, free of charge.',
+      tag_soon: 'Soon',
+      g_h: 'Photos, recognition and alerts', g_p: 'For the new feeder version with a camera and a faster mobile network (Cat-1).',
+      g1: 'Photo gallery', g2: 'Animal recognition (AI)', g3: 'Alerts on your phone',
       p_h: 'Profile', p_s: 'For delivery and support. Only we see it.',
       f_name: 'Name', f_phone: 'Phone', f_place: 'Town or hunting ground',
-      s_h: 'Settings', f_lang: 'E-mail language',
+      s_h: 'E-mail from us', f_lang: 'E-mail language',
       f_news: 'E-mail me when a new software version or something new for HuntersFeeder comes out.',
       b_save: 'Save', saved: 'Saved.', save_err: 'Not saved. Please try again.',
       e_phone: 'Enter a phone number, e.g. +386 41 123 456.', e_long: 'At most 80 characters.',
-      d_h: 'My feeders',
-      d_none: 'No feeders are linked to your account yet. Soon you will be able to add one with the code on its label. Until then, send us the feeder’s ID through the <a href="index.html#kontakt">form</a>. The feeder app shows it under ' + APP_EN + ' (e.g. HF-2C19E4).',
-      d_fw: 'software %V', d_seen: 'last contact %D',
       a_h: 'Sign-in and data', a_sess: 'Devices signed in: %N',
       b_out: 'Sign out', b_outall: 'Sign out on all devices', b_export: 'Download my data', b_del: 'Delete account',
       del_p: 'We delete the account, your name, phone, place and settings, and unlink your feeders. Inquiries sent through the form stay as our correspondence; write to us if you want those deleted too.',
@@ -270,24 +417,49 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
       ft_home: 'Home', ft_man: 'Manual', ft_upd: 'Software update'
     },
     hr: {
-      t_title: 'Moj račun', load: 'Učitavam …',
-      in_lead: 'Prijavi se Google računom – lozinka nije potrebna.',
-      in_what: 'U računu su tvoji podaci za dostavu i podršku, postavke obavijesti i tvoje hranilice.',
-      in_priv: 'Od Googlea dobivamo samo tvoje ime i adresu e-pošte. Ne objavljujemo ih i ne dijelimo ni s kim. Račun možeš izbrisati u bilo kojem trenutku.',
+      t_title: 'Moj račun', load: 'Učitavam …', in_h: 'Prijava',
+      in_lead: 'Upiši svoju adresu e-pošte i poslat ćemo ti kod za prijavu. Lozinka nije potrebna. Ako još nemaš račun, otvorit će se pri prvoj prijavi.',
+      in_what: 'U svom portalu povezuješ hranilice kodom, uređuješ podatke za dostavu i podršku te biraš koje poruke želiš.',
+      in_priv: 'Čuvamo samo tvoju adresu e-pošte (kod prijave Googleom i ime) i ono što sam upišeš. Ne objavljujemo ih i ne dijelimo ni s kim. Račun možeš izbrisati u bilo kojem trenutku.',
+      test_note: 'Prijava e-poštom otvara se ovih dana. Do tada nam piši putem <a href="index.html#kontakt">obrasca</a>.',
+      test_err: 'Prijava e-poštom otvara se ovih dana. Do tada nam piši putem obrasca na početnoj stranici.',
+      f_mail: 'Adresa e-pošte', b_send: 'Pošalji kod', e_mail: 'Upiši adresu e-pošte, npr. ime@gmail.com.',
+      sent_to: 'Kod smo poslali na', f_code: 'Kod iz e-pošte (6 znamenki)', b_in: 'Prijava',
+      b_again: 'Pošalji ponovno', b_again_s: 'Pošalji ponovno (%S s)', b_other: 'Druga adresa',
+      code_help: 'Nema e-pošte? Pogledaj u neželjenu poštu (spam). Kod vrijedi 15 minuta. Možeš i otvoriti poveznicu u e-pošti.',
+      e_code6: 'Upiši 6 znamenki iz e-pošte.', e_code: 'Kod nije točan. Preostalo pokušaja: %N.',
+      e_expired: 'Kod je istekao ili je već iskorišten. Pošalji novi.',
+      e_mailfail: 'E-poštu trenutno ne možemo poslati. Pokušaj ponovno za nekoliko minuta.', or: 'ili',
+      link_p: 'Prijava poveznicom iz e-pošte.', b_link: 'Prijavi me',
+      link_bad: 'Poveznica je istekla ili je već iskorištena. Zatraži novi kod.',
       gsi_fail: 'Gumb za prijavu Googleom nije se učitao. Ako koristiš blokator oglasa, isključi ga za ovu stranicu ili pokušaj u drugom pregledniku.',
       in_err: 'Prijava nije uspjela. Pokušaj ponovno.', busy: 'Previše pokušaja. Pokušaj za nekoliko minuta.',
       off_h: 'Prijava još nije uključena', off_p: 'Računi za kupce uskoro stižu. Do tada nam piši putem obrasca na početnoj stranici.', b_form: 'Na obrazac',
       err_h: 'Poslužitelj ne odgovara', err_p: 'Provjeri internetsku vezu i pokušaj ponovno za minutu.', b_retry: 'Pokušaj ponovno',
       since: 'Račun od %D',
+      k_h: 'Poveži hranilicu',
+      k_p: 'Ovo je kod tvog računa. Upiši ga u hranilicu i hranilica se pridružuje tvom računu. Isti kod vrijedi za sve tvoje hranilice.',
+      b_copy: 'Kopiraj', copied: 'Kopirano.',
+      k_app: 'U aplikaciji hranilice: ' + APP_EN + ' → upiši kod.',
+      k_sms: 'Ili SMS-om s glavnog telefona:', sms_kw: 'LINK',
+      k_soon: 'Hranilica prima kod od programa 3.1, koji je u pripremi. Kad izađe, dobit ćeš ga <a href="posodobitev.html">ažuriranjem</a> preko kućnog WiFi-ja.',
+      b_newcode: 'Novi kod', new_ok: 'Novi kod je spreman.',
+      k_new: 'Novi kod zamjenjuje stari (npr. ako si ga nekome pokazao). Već povezane hranilice ostaju povezane.',
+      d_h: 'Moje hranilice', d_none: 'Još nemaš povezanih hranilica. Poveži ih kodom gore.',
+      d_fw: 'program %V', d_seen: 'zadnji kontakt %D', b_unpair: 'Ukloni',
+      unpair_q: 'Ukloniti %I iz tvog računa? Hranilicu ćeš morati ponovno povezati kodom.',
+      r_h: 'Upravljanje hranilicom',
+      r_sms: '<b>SMS</b> – radi već sada, s tvog telefona. Naredbe su u <a href="manual.html#sms">uputama</a>.',
+      r_web: '<b>Ovdje, u portalu</b> – stanje i postavke povezanih hranilica. Stiže s programom 3.1, besplatno.',
+      tag_soon: 'Uskoro',
+      g_h: 'Slike, prepoznavanje i obavijesti', g_p: 'Za novu verziju hranilice s kamerom i bržom mobilnom mrežom (Cat-1).',
+      g1: 'Galerija slika', g2: 'Prepoznavanje životinja (AI)', g3: 'Obavijesti na telefon',
       p_h: 'Profil', p_s: 'Za dostavu i podršku. Vidimo ga samo mi.',
       f_name: 'Ime i prezime', f_phone: 'Telefon', f_place: 'Mjesto ili lovište',
-      s_h: 'Postavke', f_lang: 'Jezik e-pošte',
+      s_h: 'E-pošta od nas', f_lang: 'Jezik e-pošte',
       f_news: 'Pošaljite mi e-poštu kad izađe nova verzija programa ili novost za HuntersFeeder.',
       b_save: 'Spremi', saved: 'Spremljeno.', save_err: 'Nije spremljeno. Pokušaj ponovno.',
       e_phone: 'Upiši broj telefona, npr. +385 91 123 4567.', e_long: 'Najviše 80 znakova.',
-      d_h: 'Moje hranilice',
-      d_none: 'Još nemaš povezanih hranilica. Uskoro će se hranilica moći dodati kodom s naljepnice. Do tada nam ID hranilice pošalji putem <a href="index.html#kontakt">obrasca</a>. Aplikacija hranilice prikazuje ga pod ' + APP_EN + ' (npr. HF-2C19E4).',
-      d_fw: 'program %V', d_seen: 'zadnji kontakt %D',
       a_h: 'Prijava i podaci', a_sess: 'Uređaji s prijavom: %N',
       b_out: 'Odjava', b_outall: 'Odjava na svim uređajima', b_export: 'Preuzmi moje podatke', b_del: 'Izbriši račun',
       del_p: 'Brišemo račun, ime, telefon, mjesto i postavke te odspajamo tvoje hranilice. Upiti poslani putem obrasca ostaju kao naša prepiska; ako želiš da i njih izbrišemo, piši nam.',
@@ -297,24 +469,49 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
       ft_home: 'Početna', ft_man: 'Upute', ft_upd: 'Ažuriranje programa'
     },
     it: {
-      t_title: 'Il mio account', load: 'Caricamento …',
-      in_lead: 'Accedi con il tuo account Google – non serve una password.',
-      in_what: 'Nel tuo account trovi i dati per la consegna e l’assistenza, le impostazioni delle notifiche e i tuoi distributori.',
-      in_priv: 'Da Google riceviamo solo il tuo nome e il tuo indirizzo e-mail. Non li pubblichiamo e non li condividiamo con nessuno. Puoi eliminare l’account in qualsiasi momento.',
+      t_title: 'Il mio account', load: 'Caricamento …', in_h: 'Accedi',
+      in_lead: 'Inserisci il tuo indirizzo e-mail e ti invieremo un codice di accesso. Non serve una password. Se non hai ancora un account, si apre al primo accesso.',
+      in_what: 'Nel tuo portale colleghi i distributori con un codice, gestisci i dati per la consegna e l’assistenza e scegli quali messaggi ricevere.',
+      in_priv: 'Conserviamo solo il tuo indirizzo e-mail (con l’accesso Google anche il nome) e ciò che inserisci tu. Non li pubblichiamo e non li condividiamo con nessuno. Puoi eliminare l’account in qualsiasi momento.',
+      test_note: 'L’accesso via e-mail apre nei prossimi giorni. Fino ad allora scrivici tramite il <a href="index.html#kontakt">modulo</a>.',
+      test_err: 'L’accesso via e-mail apre nei prossimi giorni. Fino ad allora scrivici tramite il modulo nella pagina iniziale.',
+      f_mail: 'Indirizzo e-mail', b_send: 'Invia il codice', e_mail: 'Inserisci un indirizzo e-mail, ad es. nome@gmail.com.',
+      sent_to: 'Abbiamo inviato il codice a', f_code: 'Codice dall’e-mail (6 cifre)', b_in: 'Accedi',
+      b_again: 'Invia di nuovo', b_again_s: 'Invia di nuovo (%S s)', b_other: 'Altro indirizzo',
+      code_help: 'Nessuna e-mail? Guarda nella cartella spam. Il codice vale 15 minuti. Puoi anche aprire il link nell’e-mail.',
+      e_code6: 'Inserisci le 6 cifre dell’e-mail.', e_code: 'Il codice non è corretto. Tentativi rimasti: %N.',
+      e_expired: 'Il codice è scaduto o è già stato usato. Invianne uno nuovo.',
+      e_mailfail: 'Al momento non possiamo inviare l’e-mail. Riprova tra qualche minuto.', or: 'oppure',
+      link_p: 'Accesso con il link dell’e-mail.', b_link: 'Accedi',
+      link_bad: 'Il link è scaduto o è già stato usato. Chiedi un nuovo codice.',
       gsi_fail: 'Il pulsante di accesso con Google non si è caricato. Se usi un blocco pubblicità, disattivalo per questa pagina oppure prova un altro browser.',
       in_err: 'Accesso non riuscito. Riprova.', busy: 'Troppi tentativi. Riprova tra qualche minuto.',
       off_h: 'L’accesso non è ancora attivo', off_p: 'Gli account per i clienti arriveranno presto. Fino ad allora scrivici tramite il modulo nella pagina iniziale.', b_form: 'Al modulo',
       err_h: 'Il server non risponde', err_p: 'Controlla la connessione a internet e riprova tra un minuto.', b_retry: 'Riprova',
       since: 'Account dal %D',
+      k_h: 'Collega un distributore',
+      k_p: 'Questo è il codice del tuo account. Inseriscilo in un distributore e il distributore si unisce al tuo account. Lo stesso codice vale per tutti i tuoi distributori.',
+      b_copy: 'Copia', copied: 'Copiato.',
+      k_app: 'Nell’app del distributore: ' + APP_EN + ' → inserisci il codice.',
+      k_sms: 'Oppure via SMS dal telefono principale:', sms_kw: 'LINK',
+      k_soon: 'I distributori accettano il codice dal software 3.1, in preparazione. Quando esce, lo ricevi con l’<a href="posodobitev.html">aggiornamento</a> tramite il WiFi di casa.',
+      b_newcode: 'Nuovo codice', new_ok: 'Il nuovo codice è pronto.',
+      k_new: 'Un nuovo codice sostituisce quello vecchio (ad es. se l’hai mostrato a qualcuno). I distributori già collegati restano collegati.',
+      d_h: 'I miei distributori', d_none: 'Nessun distributore collegato. Collegali con il codice qui sopra.',
+      d_fw: 'software %V', d_seen: 'ultimo contatto %D', b_unpair: 'Rimuovi',
+      unpair_q: 'Rimuovere %I dal tuo account? Dovrai collegarlo di nuovo con il codice.',
+      r_h: 'Controllo del distributore',
+      r_sms: '<b>SMS</b> – funziona già oggi, dal tuo telefono. I comandi sono nelle <a href="manual.html#sms">istruzioni</a>.',
+      r_web: '<b>Qui, nel portale</b> – stato e impostazioni dei distributori collegati. Arriva con il software 3.1, gratis.',
+      tag_soon: 'Presto',
+      g_h: 'Foto, riconoscimento e avvisi', g_p: 'Per la nuova versione del distributore con fotocamera e rete mobile più veloce (Cat-1).',
+      g1: 'Galleria foto', g2: 'Riconoscimento degli animali (AI)', g3: 'Avvisi sul telefono',
       p_h: 'Profilo', p_s: 'Per la consegna e l’assistenza. Lo vediamo solo noi.',
       f_name: 'Nome e cognome', f_phone: 'Telefono', f_place: 'Località o riserva di caccia',
-      s_h: 'Impostazioni', f_lang: 'Lingua delle e-mail',
+      s_h: 'E-mail da noi', f_lang: 'Lingua delle e-mail',
       f_news: 'Inviatemi un’e-mail quando esce una nuova versione del software o una novità per HuntersFeeder.',
       b_save: 'Salva', saved: 'Salvato.', save_err: 'Non salvato. Riprova.',
       e_phone: 'Inserisci un numero di telefono, ad es. +39 333 123 4567.', e_long: 'Al massimo 80 caratteri.',
-      d_h: 'I miei distributori',
-      d_none: 'Non hai ancora distributori collegati. Presto sarà possibile aggiungerne uno con il codice sull’etichetta. Fino ad allora inviaci l’ID del distributore tramite il <a href="index.html#kontakt">modulo</a>. L’app del distributore lo mostra in ' + APP_EN + ' (ad es. HF-2C19E4).',
-      d_fw: 'software %V', d_seen: 'ultimo contatto %D',
       a_h: 'Accesso e dati', a_sess: 'Dispositivi con accesso: %N',
       b_out: 'Esci', b_outall: 'Esci da tutti i dispositivi', b_export: 'Scarica i miei dati', b_del: 'Elimina account',
       del_p: 'Eliminiamo l’account, nome, telefono, località e impostazioni, e scolleghiamo i tuoi distributori. Le richieste inviate tramite il modulo restano come nostra corrispondenza; se vuoi eliminare anche quelle, scrivici.',
@@ -324,24 +521,49 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
       ft_home: 'Home', ft_man: 'Istruzioni', ft_upd: 'Aggiornamento software'
     },
     de: {
-      t_title: 'Mein Konto', load: 'Wird geladen …',
-      in_lead: 'Melde dich mit deinem Google-Konto an – kein Passwort nötig.',
-      in_what: 'In deinem Konto stehen deine Daten für Lieferung und Support, deine Benachrichtigungen und deine Futterautomaten.',
-      in_priv: 'Von Google erhalten wir nur deinen Namen und deine E-Mail-Adresse. Wir veröffentlichen sie nicht und geben sie an niemanden weiter. Du kannst dein Konto jederzeit löschen.',
+      t_title: 'Mein Konto', load: 'Wird geladen …', in_h: 'Anmelden',
+      in_lead: 'Gib deine E-Mail-Adresse ein, und wir schicken dir einen Anmeldecode. Kein Passwort nötig. Wenn du noch kein Konto hast, wird es bei der ersten Anmeldung eröffnet.',
+      in_what: 'In deinem Portal verbindest du deine Futterautomaten mit einem Code, pflegst deine Daten für Lieferung und Support und wählst, welche Nachrichten du bekommst.',
+      in_priv: 'Wir speichern nur deine E-Mail-Adresse (bei der Google-Anmeldung auch deinen Namen) und was du selbst eingibst. Wir veröffentlichen nichts davon und geben es an niemanden weiter. Du kannst dein Konto jederzeit löschen.',
+      test_note: 'Die Anmeldung per E-Mail startet in den nächsten Tagen. Bis dahin schreib uns über das <a href="index.html#kontakt">Formular</a>.',
+      test_err: 'Die Anmeldung per E-Mail startet in den nächsten Tagen. Bis dahin schreib uns über das Formular auf der Startseite.',
+      f_mail: 'E-Mail-Adresse', b_send: 'Code senden', e_mail: 'Gib eine E-Mail-Adresse ein, z. B. name@gmail.com.',
+      sent_to: 'Wir haben den Code geschickt an', f_code: 'Code aus der E-Mail (6 Ziffern)', b_in: 'Anmelden',
+      b_again: 'Erneut senden', b_again_s: 'Erneut senden (%S s)', b_other: 'Andere Adresse',
+      code_help: 'Keine E-Mail? Schau im Spam-Ordner nach. Der Code gilt 15 Minuten. Du kannst auch den Link in der E-Mail öffnen.',
+      e_code6: 'Gib die 6 Ziffern aus der E-Mail ein.', e_code: 'Der Code stimmt nicht. Verbleibende Versuche: %N.',
+      e_expired: 'Der Code ist abgelaufen oder wurde schon benutzt. Fordere einen neuen an.',
+      e_mailfail: 'Wir können die E-Mail gerade nicht senden. Versuche es in ein paar Minuten erneut.', or: 'oder',
+      link_p: 'Anmeldung mit dem Link aus deiner E-Mail.', b_link: 'Anmelden',
+      link_bad: 'Der Link ist abgelaufen oder wurde schon benutzt. Fordere einen neuen Code an.',
       gsi_fail: 'Die Google-Anmeldung wurde nicht geladen. Wenn du einen Werbeblocker nutzt, schalte ihn für diese Seite aus oder versuche es mit einem anderen Browser.',
       in_err: 'Anmeldung fehlgeschlagen. Bitte versuche es erneut.', busy: 'Zu viele Versuche. Versuche es in ein paar Minuten erneut.',
       off_h: 'Die Anmeldung ist noch nicht aktiv', off_p: 'Kundenkonten kommen bald. Bis dahin schreib uns über das Formular auf der Startseite.', b_form: 'Zum Formular',
       err_h: 'Der Server antwortet nicht', err_p: 'Prüfe deine Internetverbindung und versuche es in einer Minute erneut.', b_retry: 'Erneut versuchen',
       since: 'Konto seit %D',
+      k_h: 'Futterautomat verbinden',
+      k_p: 'Das ist der Code deines Kontos. Gib ihn in einen Futterautomaten ein, und er wird deinem Konto zugeordnet. Derselbe Code gilt für alle deine Futterautomaten.',
+      b_copy: 'Kopieren', copied: 'Kopiert.',
+      k_app: 'In der App des Futterautomaten: ' + APP_EN + ' → Code eingeben.',
+      k_sms: 'Oder per SMS vom Haupttelefon:', sms_kw: 'LINK',
+      k_soon: 'Futterautomaten nehmen den Code ab Software 3.1 an, die gerade vorbereitet wird. Sobald sie erscheint, bekommst du sie per <a href="posodobitev.html">Update</a> über dein WLAN zu Hause.',
+      b_newcode: 'Neuer Code', new_ok: 'Der neue Code ist bereit.',
+      k_new: 'Ein neuer Code ersetzt den alten (z. B. wenn du ihn jemandem gezeigt hast). Bereits verbundene Futterautomaten bleiben verbunden.',
+      d_h: 'Meine Futterautomaten', d_none: 'Noch keine Futterautomaten verbunden. Verbinde sie mit dem Code oben.',
+      d_fw: 'Software %V', d_seen: 'letzter Kontakt %D', b_unpair: 'Entfernen',
+      unpair_q: '%I aus deinem Konto entfernen? Du musst ihn dann erneut mit dem Code verbinden.',
+      r_h: 'Futterautomat steuern',
+      r_sms: '<b>SMS</b> – funktioniert schon heute, vom Handy aus. Die Befehle stehen in der <a href="manual.html#sms">Anleitung</a>.',
+      r_web: '<b>Hier im Portal</b> – Status und Einstellungen deiner verbundenen Futterautomaten. Kommt mit Software 3.1, kostenlos.',
+      tag_soon: 'Bald',
+      g_h: 'Fotos, Erkennung und Benachrichtigungen', g_p: 'Für die neue Version des Futterautomaten mit Kamera und schnellerem Mobilfunk (Cat-1).',
+      g1: 'Fotogalerie', g2: 'Tiererkennung (KI)', g3: 'Benachrichtigungen aufs Handy',
       p_h: 'Profil', p_s: 'Für Lieferung und Support. Nur wir sehen es.',
       f_name: 'Vor- und Nachname', f_phone: 'Telefon', f_place: 'Ort oder Revier',
-      s_h: 'Einstellungen', f_lang: 'Sprache der E-Mails',
+      s_h: 'E-Mails von uns', f_lang: 'Sprache der E-Mails',
       f_news: 'Schreibt mir eine E-Mail, wenn eine neue Software-Version oder etwas Neues für HuntersFeeder erscheint.',
       b_save: 'Speichern', saved: 'Gespeichert.', save_err: 'Nicht gespeichert. Bitte versuche es erneut.',
       e_phone: 'Gib eine Telefonnummer ein, z. B. +49 151 1234567.', e_long: 'Höchstens 80 Zeichen.',
-      d_h: 'Meine Futterautomaten',
-      d_none: 'Mit deinem Konto ist noch kein Futterautomat verbunden. Bald kannst du ihn mit dem Code auf dem Etikett hinzufügen. Bis dahin schick uns die ID des Futterautomaten über das <a href="index.html#kontakt">Formular</a>. Die App des Futterautomaten zeigt sie unter ' + APP_EN + ' (z. B. HF-2C19E4).',
-      d_fw: 'Software %V', d_seen: 'letzter Kontakt %D',
       a_h: 'Anmeldung und Daten', a_sess: 'Angemeldete Geräte: %N',
       b_out: 'Abmelden', b_outall: 'Auf allen Geräten abmelden', b_export: 'Meine Daten herunterladen', b_del: 'Konto löschen',
       del_p: 'Wir löschen das Konto, Name, Telefon, Ort und Einstellungen und trennen deine Futterautomaten. Anfragen über das Formular bleiben als unser Schriftverkehr; schreib uns, wenn du auch diese gelöscht haben möchtest.',
@@ -354,15 +576,17 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
 
   function $(id) { return document.getElementById(id); }
   var lang = 'sl', cfg = null, me = null, view = 'load', gsiState = 'none', gsiWaiters = [];
+  var mailTo = '', againAt = 0, againTimer = null, link = null;
   function t(k) { return (TR[lang] && TR[lang][k] != null) ? TR[lang][k] : TR.sl[k]; }
 
-  /* ---------- the sign-in token ---------- */
+  /* ---------- the sign-in token (js/topbar.js reads the same key) ---------- */
   function token() {
     try { var s = JSON.parse(localStorage.getItem(KEY) || 'null'); return s && s.t && s.exp > Date.now() ? s.t : null; }
     catch (e) { return null; }
   }
-  function keep(t, exp) { try { localStorage.setItem(KEY, JSON.stringify({ t: t, exp: exp })); } catch (e) {} }
-  function drop() { try { localStorage.removeItem(KEY); } catch (e) {} }
+  function told() { try { document.dispatchEvent(new Event('hf-session')); } catch (e) {} }
+  function keep(tk, exp) { try { localStorage.setItem(KEY, JSON.stringify({ t: tk, exp: exp })); } catch (e) {} told(); }
+  function drop() { try { localStorage.removeItem(KEY); } catch (e) {} told(); }
 
   /* {status, body}; status 0 = no answer at all */
   function api(method, path, body) {
@@ -383,6 +607,7 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
     try { return new Date(ms).toLocaleDateString(LOCALE[lang], { day: 'numeric', month: 'long', year: 'numeric' }); }
     catch (e) { return new Date(ms).toISOString().slice(0, 10); }
   }
+  function shownCode(c) { return c ? c.slice(0, 4) + '-' + c.slice(4) : ''; }
 
   function fill(m, keepFields) {
     me = m;
@@ -393,21 +618,115 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
       $('fName').value = m.name; $('fPhone').value = m.phone; $('fPlace').value = m.place;
       $('fLang').value = m.lang; $('fNews').checked = !!m.news;
     }
+    $('pairCode').textContent = shownCode(m.pair);
+    $('pairSms').textContent = t('sms_kw') + ' ' + shownCode(m.pair);
     var ul = $('devs');
     ul.textContent = '';
     (m.devices || []).forEach(function (d) {
-      var li = document.createElement('li'), b = document.createElement('b'), s = document.createElement('span');
+      var li = document.createElement('li'), box = document.createElement('div'), b = document.createElement('b'),
+          s = document.createElement('span'), x = document.createElement('button');
+      box.className = 'dt';
       b.textContent = d.id;
       s.textContent = [d.fw ? t('d_fw').replace('%V', d.fw) : '', d.seen ? t('d_seen').replace('%D', fmtDate(d.seen)) : '']
         .filter(Boolean).join(' · ');
-      li.appendChild(b); li.appendChild(s); ul.appendChild(li);
+      x.type = 'button'; x.className = 'btn ghost sm'; x.textContent = t('b_unpair');
+      x.addEventListener('click', function () { unpair(d.id, x); });
+      box.appendChild(b); box.appendChild(s); li.appendChild(box); li.appendChild(x); ul.appendChild(li);
     });
     ul.hidden = !(m.devices && m.devices.length);
     $('devNone').hidden = !ul.hidden;
     $('sess').textContent = t('a_sess').replace('%N', m.sessions);
   }
+  function signedIn(b) {
+    keep(b.token, b.expires);
+    fill(b.me);
+    show('me');
+    try { window.scrollTo(0, 0); } catch (e) {}
+  }
 
-  /* ---------- Google's button (Google Identity Services) ---------- */
+  /* ---------- e-mail sign-in ---------- */
+  function fieldErr(input, box, text) {
+    $(input).classList.toggle('bad', !!text);
+    $(box).textContent = text || ''; $(box).hidden = !text;
+    if (text) $(input).focus();
+  }
+  function againTick() {
+    var left = Math.ceil((againAt - Date.now()) / 1000), b = $('again');
+    b.disabled = left > 0;
+    b.textContent = left > 0 ? t('b_again_s').replace('%S', left) : t('b_again');
+    if (left <= 0 && againTimer) { clearInterval(againTimer); againTimer = null; }
+  }
+  function codeStep(email, wait) {
+    mailTo = email;
+    $('sentTo').textContent = email;
+    $('mailForm').hidden = true; $('codeForm').hidden = false;
+    $('fCode').value = ''; fieldErr('fCode', 'eCode', '');
+    againAt = Date.now() + (wait || 60) * 1000;
+    if (!againTimer) againTimer = setInterval(againTick, 1000);
+    againTick();
+    $('fCode').focus();
+  }
+  function mailStep() {
+    $('codeForm').hidden = true; $('mailForm').hidden = false;
+    if (againTimer) { clearInterval(againTimer); againTimer = null; }
+    $('fMail').focus();
+  }
+  function sendMail(email) {
+    $('inMsg').textContent = '';
+    var btn = $('mailGo');
+    btn.disabled = true;
+    return api('POST', '/auth/email', { email: email, lang: lang }).then(function (r) {
+      btn.disabled = false;
+      if (r.status === 200) { try { localStorage.setItem('hf_login_email', email); } catch (e) {} codeStep(email, r.body.wait); return; }
+      if (r.status === 400 && r.body.error === 'email') return fieldErr('fMail', 'eMail', t('e_mail'));
+      $('inMsg').textContent = r.status === 403 ? t('test_err') : r.status === 429 ? t('busy') :
+        r.status === 502 ? t('e_mailfail') : r.status === 0 ? t('err_p') : t('in_err');
+    });
+  }
+  $('mailForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    fieldErr('fMail', 'eMail', '');
+    var v = $('fMail').value.trim();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(v)) return fieldErr('fMail', 'eMail', t('e_mail'));
+    sendMail(v);
+  });
+  $('again').addEventListener('click', function () { if (mailTo) sendMail(mailTo); });
+  $('other').addEventListener('click', function () { $('inMsg').textContent = ''; mailStep(); });
+  function sendCode() {
+    var c = $('fCode').value.replace(/\D/g, '');
+    $('inMsg').textContent = '';
+    if (c.length !== 6) return fieldErr('fCode', 'eCode', t('e_code6'));
+    fieldErr('fCode', 'eCode', '');
+    var btn = $('codeGo');
+    btn.disabled = true;
+    api('POST', '/auth/email/code', { email: mailTo, code: c }).then(function (r) {
+      btn.disabled = false;
+      if (r.status === 200 && r.body.token) return signedIn(r.body);
+      if (r.status === 400 && r.body.error === 'code') return fieldErr('fCode', 'eCode', t('e_code').replace('%N', r.body.left));
+      if (r.status === 400 && r.body.error === 'expired') { againAt = 0; againTick(); return fieldErr('fCode', 'eCode', t('e_expired')); }
+      $('inMsg').textContent = r.status === 429 ? t('busy') : r.status === 0 ? t('err_p') : t('in_err');
+    });
+  }
+  $('codeForm').addEventListener('submit', function (e) { e.preventDefault(); sendCode(); });
+  /* six digits typed or pasted: sign in without another tap */
+  $('fCode').addEventListener('input', function () {
+    if (this.value.replace(/\D/g, '').length === 6 && !$('codeGo').disabled) sendCode();
+  });
+
+  /* ---------- the link from the mail ---------- */
+  $('linkGo').addEventListener('click', function () {
+    var btn = this;
+    btn.disabled = true; $('linkMsg').textContent = '';
+    api('POST', '/auth/email/code', { link: link }).then(function (r) {
+      btn.disabled = false;
+      if (r.status === 200 && r.body.token) { link = null; return signedIn(r.body); }
+      $('linkMsg').textContent = r.status === 400 ? t('link_bad') : r.status === 429 ? t('busy') : r.status === 0 ? t('err_p') : t('in_err');
+      if (r.status === 400) { $('linkGo').hidden = true; $('linkNew').hidden = false; }
+    });
+  });
+  $('linkMail').addEventListener('click', function () { link = null; signedOut(); });
+
+  /* ---------- Google's button (Google Identity Services), when the Worker has a client ID ---------- */
   function loadGsi(cb) {
     if (gsiState === 'ok') return cb(true);
     if (gsiState === 'fail') return cb(false);
@@ -434,18 +753,25 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
         text: 'signin_with', logo_alignment: 'left', locale: lang, width: Math.min(320, box.clientWidth || 320) });
     });
   }
-  function signedOut(msg) {
-    drop(); me = null;
-    $('inMsg').textContent = msg || '';
-    show('in');
-    drawButton();
-  }
   function onCredential(resp) {
     $('inMsg').textContent = '';
     api('POST', '/auth/google', { credential: resp && resp.credential, lang: lang }).then(function (r) {
-      if (r.status === 200 && r.body.token) { keep(r.body.token, r.body.expires); fill(r.body.me); show('me'); return; }
+      if (r.status === 200 && r.body.token) return signedIn(r.body);
       $('inMsg').textContent = r.status === 429 ? t('busy') : r.status === 0 ? t('err_p') : t('in_err');
     });
+  }
+
+  function signedOut(msg) {
+    drop(); me = null;
+    $('inMsg').textContent = msg || '';
+    var mailOn = !!cfg.email;
+    $('testNote').hidden = cfg.email !== 'test';
+    $('mailForm').hidden = !mailOn; $('codeForm').hidden = true;
+    $('gWrap').hidden = !cfg.google;
+    $('gWrap').querySelector('.or').hidden = !mailOn;
+    if (!$('fMail').value) { try { $('fMail').value = localStorage.getItem('hf_login_email') || ''; } catch (e) {} }
+    show('in');
+    if (cfg.google) drawButton();
   }
 
   /* ---------- start ---------- */
@@ -455,6 +781,7 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
       if (r.status !== 200) return show('err');
       cfg = r.body;
       if (!cfg.on) return show('off');
+      if (link) { $('linkGo').hidden = false; $('linkNew').hidden = true; $('linkMsg').textContent = ''; return show('link'); }
       if (!token()) return signedOut();
       return api('GET', '/api/me').then(function (m) {
         if (m.status === 200) { fill(m.body); show('me'); }
@@ -464,6 +791,41 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
     });
   }
   $('retry').addEventListener('click', start);
+
+  /* ---------- pairing code, feeders ---------- */
+  $('copy').addEventListener('click', function () {
+    var c = shownCode(me && me.pair), msg = $('pairMsg');
+    var done = function () { msg.textContent = t('copied'); msg.className = 'msg ok'; };
+    var byHand = function () {          /* no clipboard API (plain http, old browser): select it and copy */
+      try {
+        var rg = document.createRange(), sel = window.getSelection();
+        rg.selectNodeContents($('pairCode')); sel.removeAllRanges(); sel.addRange(rg);
+        if (document.execCommand('copy')) done();
+      } catch (e) {}
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(c).then(done, byHand);
+    else byHand();
+  });
+  $('newCode').addEventListener('click', function () {
+    var btn = this, msg = $('pairMsg');
+    btn.disabled = true; msg.textContent = '';
+    api('POST', '/api/me/pair').then(function (r) {
+      btn.disabled = false;
+      if (r.status === 200) { fill(r.body, true); msg.textContent = t('new_ok'); msg.className = 'msg ok'; return; }
+      if (r.status === 401) return signedOut();
+      msg.textContent = t('save_err'); msg.className = 'msg err';
+    });
+  });
+  function unpair(id, btn) {
+    if (!window.confirm(t('unpair_q').replace('%I', id))) return;
+    btn.disabled = true; $('devMsg').textContent = '';
+    api('POST', '/api/me/unpair', { id: id }).then(function (r) {
+      btn.disabled = false;
+      if (r.status === 200) return fill(r.body, true);
+      if (r.status === 401) return signedOut();
+      $('devMsg').textContent = t('save_err');
+    });
+  }
 
   /* ---------- profile and settings ---------- */
   var FIELDS = { name: ['fName', 'eName', 'e_long'], phone: ['fPhone', 'ePhone', 'e_phone'], place: ['fPlace', 'ePlace', 'e_long'] };
@@ -533,6 +895,7 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
     $('langSelect').value = lang;
     if (me) fill(me, true);
     if (view === 'in' && gsiState === 'ok') drawButton();
+    againTick();
     clearErrors();
   }
   var l0 = new URLSearchParams(location.search).get('lang');
@@ -540,6 +903,11 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
   applyLang(l0 || 'sl');
   $('langSelect').addEventListener('change', function () { try { localStorage.setItem('hf_lang', this.value); } catch (e) {} applyLang(this.value); });
   $('year').textContent = new Date().getFullYear();
+
+  /* The mail's link: #k=<43 characters>. Taken out of the address bar at once, so it
+     is not in the history, a bookmark or a shared screenshot. */
+  var k = /^#k=([A-Za-z0-9_-]{43})$/.exec(location.hash);
+  if (k) { link = k[1]; try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} }
   start();
 })();
 </script>

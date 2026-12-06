@@ -1,13 +1,13 @@
 {
   "product": "HuntersFeeder",
-  "ver": "3.0.5",
-  "file": "HuntersFeeder-3.0.5.hfu",
-  "size": 1279177,
-  "sha256": "2ea114f862b29453fbfefcdbe4d245ade5bb33ffd65569c0aa0d3c5230023bd3",
-  "date": "2026-12-05",
+  "ver": "3.0.6",
+  "file": "HuntersFeeder-3.0.6.hfu",
+  "size": 1293081,
+  "sha256": "1e41ef63ed7ae0ddb53535d8713d2442c494ec89157fba51c8ddb19daa71034c",
+  "date": "2026-12-06",
   "key": 1,
   "notes": {
-    "sl": "Na prvi strani aplikacije je zgoraj ob imenu HuntersFeeder zdaj napisana različica programa.",
-    "en": "The first screen of the app now shows the software version next to the HuntersFeeder name."
+    "sl": "Krmilnik ima lahko svoje ime (Osebni podatki) - v glavi aplikacije in v SMS. Aplikacija se pokaže hitreje. Pri posodobitvi lahko izbereš tudi prejšnjo različico.",
+    "en": "The feeder can have its own name (Personal data), shown in the app and in SMS. The app appears faster. Update can also install an earlier version."
   }
 }

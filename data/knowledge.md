@@ -303,6 +303,14 @@ The menu (burger, top right) has these items. Names in Slovenian, then English:
   There is NO update over the phone's hotspot. Afterwards the feeder restarts and tests the
   new version (motor does not turn); if anything fails it returns to the previous version.
   Always give the link https://huntersfeeder.com/posodobitev.html when someone asks how to update.
+  Latest version: 3.0.6 (2026-12-06). New in 3.0.6: the feeder can have its own name
+  (Meni -> Osebni podatki -> "Ime krmilnika", also asked at first setup), shown at the top of
+  the app and at the start of the SMS alerts the feeder sends itself; the app appears faster
+  when the phone joins the feeder's WiFi; when updating over home WiFi, "Prejšnje različice"
+  can install one of the recent earlier versions (settings stay; a normal update goes back to
+  the newest). The System page shows the device ID ("ID naprave", e.g. HF-2C19E4) - ask a
+  customer for it when they need support. During a WiFi update the feeder sends
+  huntersfeeder.com its ID, software version and battery state - nothing personal.
 
 The contact form (menu -> Kontakt, or the "Rezerviraj" button) has: Ime in priimek
 (first and last name, required), E-pošta (email, required), Telefon (phone, recommended),

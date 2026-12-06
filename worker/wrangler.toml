@@ -8,3 +8,18 @@ main = "worker.js"
 compatibility_date = "2025-01-01"
 workers_dev = true
 keep_vars = true
+
+# Keep the Worker's log lines (feeder update reports, refused reports, mail errors)
+# for a few days: Cloudflare -> Workers & Pages -> huntersfeeder -> Logs.
+[observability]
+enabled = true
+
+# Optional (2026-12-06, plan B4): a D1 database for feeder reports, customers and
+# inquiries with their AI drafts. Create it once (Cloudflare -> Storage & Databases ->
+# D1 -> Create, name "huntersfeeder"), paste its database_id below and remove the #
+# in front of the four lines. The Worker creates its tables itself on first use.
+# Without it everything works the same, only nothing is stored.
+# [[d1_databases]]
+# binding = "DB"
+# database_name = "huntersfeeder"
+# database_id = "PASTE-THE-DATABASE-ID-HERE"

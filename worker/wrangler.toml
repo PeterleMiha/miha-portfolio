@@ -19,7 +19,7 @@ enabled = true
 # D1 -> Create, name "huntersfeeder"), paste its database_id below and remove the #
 # in front of the four lines. The Worker creates its tables itself on first use.
 # Without it everything works the same, only nothing is stored.
-# [[d1_databases]]
-# binding = "DB"
-# database_name = "huntersfeeder"
-# database_id = "PASTE-THE-DATABASE-ID-HERE"
+[[d1_databases]]
+binding = "DB"
+database_name = "huntersfeeder"
+database_id = "90cfc0e9-f6c0-4d4d-877d-c6e959b6e08f"

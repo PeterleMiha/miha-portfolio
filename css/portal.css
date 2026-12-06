@@ -33,10 +33,8 @@ body.app-on .acct{max-width:none;padding:0;min-height:0}
 .phead .small{flex:1 1 220px}
 .pbody{flex:1;min-height:0;overflow:auto;padding:20px 26px 28px}
 .pbody>[data-sec]{max-width:960px}
-/* the chat button floats bottom right: room under the last card so it can scroll clear of it; the deer stays on the other pages */
-.pbody::after{content:"";display:block;height:64px}
-body.app-on #hfDeerStage,body.app-on #hfDeerSay{display:none!important}
-body.app-on #hfChatWidget{bottom:20px}
+/* room under the last card */
+.pbody::after{content:"";display:block;height:24px}
 .pbody .card{margin-bottom:14px}
 
 /* the phone's top bar and bottom tabs */
@@ -51,7 +49,6 @@ body.app-on #hfChatWidget{bottom:20px}
   .phead{padding:10px 16px;gap:10px;flex-wrap:nowrap} .phead h1,.phead.bare{display:none}
   .phead .small{flex:1 1 auto;min-width:0;font-size:14.5px;margin:0}
   .phead .ibtn{width:42px;height:42px}
-  .demo{font-size:14px;padding:6px 14px;gap:4px 10px}
   .pbody{padding:14px 14px 20px} .pbody::after{display:none}
   .tabbar{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--line);background:var(--bg2);
     padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -59,7 +56,6 @@ body.app-on #hfChatWidget{bottom:20px}
     font:600 13px/1.1 'Instrument Sans',system-ui,sans-serif;color:var(--ink3);text-decoration:none;background:none;border:0;cursor:pointer}
   .tabbar svg{width:22px;height:22px}
   .tabbar [aria-current=page]{color:var(--gold)}
-  body.app-on #hfChatWidget,body.app-on #hfDeerStage,body.app-on #hfDeerSay{display:none!important}
 }
 .ibtn{display:inline-flex;align-items:center;justify-content:center;width:46px;height:46px;border-radius:12px;border:1px solid var(--line);
   background:transparent;color:var(--ink2);cursor:pointer}
@@ -137,5 +133,3 @@ body.app-on #hfChatWidget{bottom:20px}
 /* map */
 .map{height:min(62vh,560px);border-radius:16px;overflow:hidden;border:1px solid var(--line);background:#0E1510}
 .leaflet-container{font:15px 'Instrument Sans',system-ui,sans-serif}
-.demo{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:rgba(233,195,123,.12);border-bottom:1px solid rgba(233,195,123,.35);
-  color:var(--gold2);font-size:15.5px;padding:8px 18px}

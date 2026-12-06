@@ -15,8 +15,8 @@
    A feeder takes settings and commands at its next contact (cloud.sync_min, 30 min
    by default), so everything sent shows "waiting" until the feeder answers.
 
-   racun.html?demo: no sign-in, no network - an invented account with two feeders and
-   90 days of data (demoApi below). Writes work and the "feeder" answers in seconds.
+   Only real data: the invented demo account (racun.html?demo) was removed on
+   2026-12-06 so the owner tests with a real feeder.
 
    Rules: whatever a feeder or a person typed goes in with textContent, never
    innerHTML (only the constant icons below use innerHTML). Text: Slovenian and
@@ -31,7 +31,6 @@
       nv_devs: 'Naprave', nv_acct: 'Račun', nv_more: 'Več', nv_menu: 'Meni',
       s_over: 'Pregled', s_feeds: 'Hranjenja', s_set: 'Nastavitve', s_batt: 'Baterija', s_map: 'Lokacija',
       h_pair: 'Poveži napravo', h_profile: 'Osebni podatki', h_data: 'Prijava in podatki',
-      demo: 'Predstavitev z izmišljenimi podatki. Spremembe ostanejo samo v tem zavihku.', demo_in: 'Prijava v pravi račun',
       fw: 'program %V', seen: 'zadnji stik %R', never: 'še brez stika',
       st_ok: 'V stiku', st_late: 'Ni stika', st_new: 'Čaka na prvi stik', member: 'deljen z mano',
       a_new: 'Krmilnik je povezan, a se še ni oglasil. Prvi stik pride ob naslednjem rednem javljanju (največ 30 min) – nato so tukaj stanje, zgodovina in nastavitve.',
@@ -86,7 +85,6 @@
       nv_devs: 'Devices', nv_acct: 'Account', nv_more: 'More', nv_menu: 'Menu',
       s_over: 'Overview', s_feeds: 'Feedings', s_set: 'Settings', s_batt: 'Battery', s_map: 'Location',
       h_pair: 'Link a device', h_profile: 'Personal details', h_data: 'Sign-in and data',
-      demo: 'A demo with invented data. Changes stay in this tab only.', demo_in: 'Sign in to a real account',
       fw: 'software %V', seen: 'last contact %R', never: 'no contact yet',
       st_ok: 'In contact', st_late: 'No contact', st_new: 'Waiting for first contact', member: 'shared with me',
       a_new: 'The feeder is linked but has not called in yet. Its first contact comes with its next regular call (30 min at most); then its status, history and settings appear here.',
@@ -150,7 +148,7 @@
     warn: '<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/>', ok: '<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.6 2.6L16 9.7"/>'
   };
 
-  var lang = 'sl', api = null, signedOut = null, demo = false, active = false;
+  var lang = 'sl', api = null, signedOut = null, active = false;
   var devs = [], listAt = 0, cache = {}, route = { dev: null, sec: 'pair' };
   var ranges = { feeds: 30, batt: 30 }, setTab = 'sched', edit = {}, editDev = null, feedSecs = 0, timer = null, leaflet = null;
 
@@ -894,19 +892,17 @@
     });
   }
   window.HFPortal = {
-    init: function (o) { api = o.api; signedOut = o.signedOut; demo = !!o.demo; },
+    init: function (o) { api = o.api; signedOut = o.signedOut; },
     lang: function (l) {
       lang = l;
       ['pair', 'profile', 'data'].forEach(function (s) { var a = $('nv_' + s); if (a) a.lastChild.textContent = t('h_' + s); });
       $('nvDevsH').textContent = t('nv_devs'); $('nvAcctH').textContent = t('nv_acct');
       $('pRefresh').title = t('refresh'); $('mMenu').setAttribute('aria-label', t('nv_menu'));
-      $('demoBar').firstChild.textContent = t('demo'); $('demoIn').textContent = t('demo_in');
       if (active) render();
     },
     enter: function () {
       var first = !active;
       active = true;
-      $('demoBar').hidden = !demo;
       if (first) {
         window.addEventListener('hashchange', onHash);
         if (!timer) timer = setInterval(tick, 60000);
@@ -928,8 +924,7 @@
           return api('GET', '/api/device/' + x.id + '?days=400').then(function (q) { return q.status === 200 ? q.body : { id: x.id }; });
         }));
       });
-    },
-    demoApi: demoApi
+    }
   };
   document.addEventListener('DOMContentLoaded', function () {
     var m = $('mMenu'), rf = $('pRefresh');
@@ -939,155 +934,4 @@
     var rs = null;
     window.addEventListener('resize', function () { clearTimeout(rs); rs = setTimeout(function () { if (active && route.dev && route.sec !== 'set' && route.sec !== 'map') redraw(); }, 200); });
   });
-
-  /* ---------- racun.html?demo: an invented account, answered in the page ---------- */
-  var D = null;
-  function rnd(seed) { return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; var x = Math.imul(seed ^ seed >>> 15, 1 | seed); x = x + Math.imul(x ^ x >>> 7, 61 | x) ^ x; return ((x ^ x >>> 14) >>> 0) / 4294967296; }; }
-  function demoDev(id, name, seed, share, pos, fw) {
-    var r = rnd(seed), now = nowS(), t0 = now - 90 * 86400, hop = 92, batt = 97, n = 0, samples = [], log = [];
-    var dayStart = new Date(); dayStart.setHours(0, 0, 0, 0);
-    var feedsAt = [];
-    for (var k = 90; k >= 0; k--) {
-      var ft = Math.floor(dayStart.getTime() / 1000) - k * 86400 + 16 * 3600 + 30 * 60 + Math.floor(r() * 2400);
-      if (ft < now) feedsAt.push(ft);
-      if (r() < 0.12) feedsAt.push(ft - 6 * 3600 - Math.floor(r() * 3600));
-    }
-    feedsAt.sort(function (a, b) { return a - b; });
-    var fi = 0, empty = false;
-    for (var ts = t0; ts <= now; ts += 1800) {
-      while (fi < feedsAt.length && feedsAt[fi] <= ts) {
-        var x = feedsAt[fi++], fs = Math.round((2.4 + r() * 0.8) * 10) / 10, why = r() < 0.85 ? 'sched' : r() < 0.5 ? 'app' : 'sms', end = 'ok';
-        if (empty) { continue; }
-        if (seed === 7 && x > now - 41 * 86400 && x < now - 40 * 86400) { end = 'jam'; fs = 0.6; log.push({ n: n++, t: x + 2, k: 'jam', d: {} }); }
-        log.push({ n: n++, t: x, k: 'feed', d: { ms: 3000, fs: fs, why: why, end: end } });
-        hop -= fs * 1.15; batt -= 0.35;
-        if (hop < 6) { hop = 2; empty = true; log.push({ n: n++, t: x + 5, k: 'empty', d: {} }); }
-      }
-      if (empty && r() < 0.03) { empty = false; hop = 100; log.push({ n: n++, t: ts, k: 'refill', d: {} }); }
-      batt -= 0.0075;
-      if (batt < 34 && seed === 7) { batt = 99; log.push({ n: n++, t: ts, k: 'boot', d: { why: 'power' } }); }
-      var hour = new Date(ts * 1000).getHours(), cold = hour < 7 || hour > 20 ? 2.5 : 0;
-      var bp = Math.max(1, Math.round(batt - cold + (r() - 0.5)));
-      samples.push([ts, bp, Math.round(3300 + bp * 8.6), Math.max(0, Math.round(hop)), Math.round(55 + r() * 20)]);
-    }
-    var last = samples[samples.length - 1];
-    var state = { 'sys.name': name, 'sys.fw': fw, 'batt.pct': last[1], 'batt.v': last[2] / 1000, 'feed.pct': last[3], 'sig.pct': last[4], 'sig.op': 'A1 SI',
-                  'sched.enabled': true, 'sched.mode': seed === 7 ? 'dusk' : 'fixed', 'sched.time_local': '17:30', 'sched.dusk_offset_min': -30,
-                  'sched.run_ms': 3000, 'motor.speed_pct': 85, 'sms.alert_level': 2, 'sms.alert_level_others': 1, 'sms.day_cap': 20,
-                  'cloud.sync_min': 30, 'cloud.share_pos': share, 'pwr.mode': 1, 'gnss.enabled': true, 'geo.enabled': share, 'geo.radius_m': 100,
-                  'feed.empty_lock': empty, 'calib.motor_stuck': false, 'next.at': feedsAt.length ? feedsAt[feedsAt.length - 1] + 86400 : 0 };
-    if (share) { state['gnss.lat'] = pos[0]; state['gnss.lon'] = pos[1]; }
-    return { id: id, role: 'owner', fw: fw, seen: now - 7 * 60 - Math.floor(r() * 600), paired: (now - 120 * 86400) * 1000, state: state,
-             samples: samples, log: log, n: n, cfg: { rev: 0, acked_rev: 0, want: {}, pending: [], ack: null, acked: null, changed: null },
-             cmds: [], prefs: seed === 7 ? { g_per_10s: 1200 } : {}, syncs: 4300 };
-  }
-  function demoData() {
-    if (D) return D;
-    D = { me: { email: 'demo@huntersfeeder.com', name: 'Janez Novak', phone: '', place: 'LD Dolina', lang: lang, news: false,
-                since: Date.now() - 200 * 86400000, sessions: 1, google: false, pair: 'K7Q2M9XD', devices: [] },
-          devs: [demoDev('HF-2C19E4', 'Krmilnica dolina', 7, true, [45.6402, 14.8521], '3.1.0'),
-                 demoDev('HF-7A31B0', 'Krmilnica jasa', 11, true, [45.6519, 14.8297], '3.1.0')],
-          cmdId: 100 };
-    D.devs[1].state['cloud.share_pos'] = false; delete D.devs[1].state['gnss.lat']; delete D.devs[1].state['gnss.lon'];
-    return D;
-  }
-  function demoMe() {
-    var x = demoData();
-    x.me.devices = x.devs.map(function (d) { return { id: d.id, fw: d.fw, seen: d.seen * 1000, paired: d.paired }; });
-    return JSON.parse(JSON.stringify(x.me));
-  }
-  function demoCfgView(d) {
-    var c = d.cfg, pending = Object.keys(c.want).filter(function (k) { return c.revs[k] > c.acked_rev; });
-    return { rev: c.rev, acked_rev: c.acked_rev, want: JSON.parse(JSON.stringify(c.want)), pending: pending, ack: c.ack, acked: c.acked, changed: c.changed };
-  }
-  function demoDetail(d, days) {
-    var from = nowS() - days * 86400, bucket = days <= 7 ? 1 : days <= 31 ? 7200 : days <= 120 ? 21600 : 86400, groups = {}, order = [];
-    d.samples.forEach(function (s) {
-      if (s[0] < from) return;
-      var k = Math.floor(s[0] / bucket);
-      if (!groups[k]) { groups[k] = []; order.push(k); }
-      groups[k].push(s);
-    });
-    var avg = function (g, i) { var a = g.filter(function (s) { return s[i] != null; }); return a.length ? Math.round(a.reduce(function (p, s) { return p + s[i]; }, 0) / a.length) : null; };
-    if (!d.cfg.revs) d.cfg.revs = {};
-    return JSON.parse(JSON.stringify({
-      id: d.id, role: d.role, paired: d.paired, now: nowS(), days: days, fw: d.fw, seen: d.seen, syncs: d.syncs, state: d.state,
-      cfg: demoCfgView(d), cmds: d.cmds.slice().reverse().slice(0, 20),
-      log: d.log.filter(function (e) { return e.t >= from; }).slice(-2000),
-      samples: order.map(function (k) { var g = groups[k]; return [g[0][0], avg(g, 1), avg(g, 2), avg(g, 3), avg(g, 4)]; }),
-      prefs: d.prefs, writable: [], commands: ['feed.now', 'feed.stop', 'gnss.fix', 'sync']
-    }));
-  }
-  /* the "feeder" calls in a few seconds after anything is sent to it */
-  function demoContact(d) {
-    setTimeout(function () {
-      var now = nowS();
-      d.seen = now; d.syncs++;
-      if (d.cfg.rev > d.cfg.acked_rev) {
-        var ok = [];
-        Object.keys(d.cfg.want).forEach(function (k) { if (d.cfg.revs[k] > d.cfg.acked_rev) { d.state[k] = d.cfg.want[k]; ok.push(k); } });
-        if (d.state['cloud.share_pos'] && d.state['gnss.lat'] == null) { d.state['gnss.lat'] = 45.6519; d.state['gnss.lon'] = 14.8297; }
-        if (!d.state['cloud.share_pos']) { delete d.state['gnss.lat']; delete d.state['gnss.lon']; }
-        d.cfg.acked_rev = d.cfg.rev; d.cfg.ack = { ok: ok, bad: {} }; d.cfg.acked = now;
-      }
-      d.cmds.forEach(function (c) {
-        if (c.status !== 'wait' && c.status !== 'sent') return;
-        c.status = 'ok'; c.sent = now; c.done = now;
-        if (c.c === 'feed.now') {
-          var fs = (c.a.s || 3) * 0.85;
-          d.log.push({ n: d.n++, t: now, k: 'feed', d: { ms: (c.a.s || 3) * 1000, fs: Math.round(fs * 10) / 10, why: 'cloud', end: 'ok' } });
-          d.state['feed.pct'] = Math.max(0, d.state['feed.pct'] - Math.round(fs * 1.15));
-        }
-      });
-      var s = d.state;
-      d.samples.push([now, s['batt.pct'], Math.round(s['batt.v'] * 1000), s['feed.pct'], s['sig.pct']]);
-      tick();
-    }, 4000);
-  }
-  function demoApi(method, path, body) {
-    var x = demoData(), ok = function (b) { return Promise.resolve({ status: 200, body: b }); };
-    var no = function (s, b) { return Promise.resolve({ status: s, body: b || {} }); };
-    if (path === '/auth/config') return ok({ on: true, email: 'on', google: null });
-    if (path === '/api/me' && method === 'GET') return ok(demoMe());
-    if (path === '/api/me' && method === 'POST') { ['name', 'phone', 'place', 'lang', 'news'].forEach(function (k) { if (body[k] !== undefined) x.me[k] = body[k]; }); return ok(demoMe()); }
-    if (path === '/api/me/pair') { x.me.pair = 'M9XD' + 'K7Q2'; return ok(demoMe()); }
-    if (path === '/api/me/unpair') { x.devs = x.devs.filter(function (d) { return d.id !== body.id; }); return ok(demoMe()); }
-    if (path === '/auth/logout' || path === '/api/me/delete') return ok({ ok: true });
-    if (path === '/api/devices') {
-      return ok({ now: nowS(), devices: x.devs.map(function (d) {
-        var s = d.state;
-        return { id: d.id, role: d.role, name: s['sys.name'], fw: d.fw, seen: d.seen, paired: d.paired, batt: s['batt.pct'], feed: s['feed.pct'],
-                 sig: s['sig.pct'], pos: s['gnss.lat'] != null ? [s['gnss.lat'], s['gnss.lon']] : null,
-                 cmds: d.cmds.filter(function (c) { return c.status === 'wait' || c.status === 'sent'; }).length,
-                 cfg_pending: d.cfg.rev > d.cfg.acked_rev, prefs: JSON.parse(JSON.stringify(d.prefs)) };
-      }) });
-    }
-    var m = /^\/api\/device\/(HF-[0-9A-F]{6})(?:\/(cfg|cmd|cancel|prefs))?(?:\?days=(\d+))?$/.exec(path);
-    var d = m && x.devs.filter(function (q) { return q.id === m[1]; })[0];
-    if (!d) return no(404, { error: 'device' });
-    if (!d.cfg.revs) d.cfg.revs = {};
-    if (!m[2]) return ok(demoDetail(d, Math.min(400, Math.max(1, +m[3] || 30))));
-    if (m[2] === 'cfg') {
-      var rev = d.cfg.rev + 1;
-      Object.keys(body.set).forEach(function (k) { d.cfg.want[k] = body.set[k]; d.cfg.revs[k] = rev; });
-      d.cfg.rev = rev; d.cfg.changed = nowS();
-      demoContact(d);
-      return ok({ cfg: demoCfgView(d) });
-    }
-    if (m[2] === 'cmd') {
-      var waiting = d.cmds.filter(function (c) { return c.status === 'wait' || c.status === 'sent'; }).length;
-      if (waiting >= 5) return no(429, { error: 'queue' });
-      d.cmds.push({ id: ++x.cmdId, c: body.c, a: body.a || {}, status: 'wait', created: nowS(), expires: nowS() + 3600, sent: null, done: null, result: null });
-      demoContact(d);
-      return ok({ cmds: d.cmds.slice().reverse().slice(0, 20) });
-    }
-    if (m[2] === 'cancel') {
-      var c = d.cmds.filter(function (q) { return q.id === body.id && (q.status === 'wait' || q.status === 'sent'); })[0];
-      if (!c) return no(409, { error: 'state' });
-      c.status = 'cancelled'; c.done = nowS();
-      return ok({ cmds: d.cmds.slice().reverse().slice(0, 20) });
-    }
-    Object.keys(body).forEach(function (k) { if (body[k] === null) delete d.prefs[k]; else d.prefs[k] = body[k]; });
-    return ok({ prefs: JSON.parse(JSON.stringify(d.prefs)) });
-  }
 })();

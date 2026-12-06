@@ -497,6 +497,20 @@ const CONFIG = {
     }
     window.hfBambiSend = ask;
 
+    /* Bambi lives on the home page only (owner, 2026-12-06). The other pages link
+       here with the question: index.html?bambi=<question> opens the chat and asks
+       it. The question leaves the address bar at once, so a reload does not ask again. */
+    const asked = new URLSearchParams(location.search).get('bambi');
+    if (asked && asked.trim()) {
+      try {
+        const u = new URL(location.href);
+        u.searchParams.delete('bambi');
+        window.history.replaceState(null, '', u.pathname + u.search + u.hash);
+      } catch (e) {}
+      setOpen(true);
+      ask(asked.trim().slice(0, 300));
+    }
+
     form.addEventListener('submit', (e) => {
       e.preventDefault();
       const text = input.value.trim();

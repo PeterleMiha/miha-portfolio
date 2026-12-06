@@ -250,7 +250,8 @@
   function drawNav() {
     var box = $('navDevs');
     box.textContent = '';
-    (devs.length ? devs : [GHOST]).forEach(function (d) {
+    var list = devs.length ? devs : [GHOST];
+    list.forEach(function (d) {
       var det = anyDet(d.id), on = route.dev === d.id;
       var a = el('a', 'dev' + (grey(d) ? ' ghost' : ''));
       a.href = href(d.id, 'over');
@@ -258,7 +259,9 @@
       a.appendChild(dot);
       a.appendChild(el('span', '', d.ghost ? t('g_name') : devName(d)));
       box.appendChild(a);      /* its sub-link carries aria-current, never the feeder's own line too */
-      if (on) SECS.forEach(function (s) { box.appendChild(navLink(href(d.id, s), t('s_' + s), s, 'sub' + (grey(d) ? ' ghost' : ''), route.sec === s)); });
+      /* the whole menu shows: a lone feeder (or the grey preview) always open, several
+         feeders open the chosen one (owner, 2026-12-06) */
+      if (on || list.length === 1) SECS.forEach(function (s) { box.appendChild(navLink(href(d.id, s), t('s_' + s), s, 'sub' + (grey(d) ? ' ghost' : ''), on && route.sec === s)); });
     });
     /* until a feeder has sent data, Poveži napravo is the one lit item */
     var pl = $('nv_pair');

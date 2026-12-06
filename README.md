@@ -250,11 +250,13 @@ Every page's top bar has an account button next to the menu: **Prijava** when si
   - **Prijava** mails only an address that has an account (`/auth/email` with `mode:"login"` answers 404 `none` otherwise, without a mail); the page then offers *Ustvari račun*. **Registracija** opens the account when the code comes back, so only a real mailbox gets one. Google opens it at the first sign-in from either tab.
   - One account per e-mail address: Google and the code with the same address land in the same account.
   - After the code, the link or Google the page shows the account at once. `racun.html?m=signup` opens on Registracija.
-- **Pairing code:** 8 characters, e.g. `K7Q2-M9XD`, one per account.
-  - The customer types it into each feeder: the feeder app (*Meni → Naprava → Spletni račun*), or the SMS `POVEZI K7Q2-M9XD` (English `LINK`) from the master phone.
-  - The feeder then calls `POST /device/pair` and appears under **Moji krmilniki**.
-  - **Nova koda** replaces the code; linked feeders stay linked. **Odstrani** lets a feeder go.
+- **Pairing (owner, 2026-12-06: "nobody may try codes and join someone else's account"):**
+  - **Ustvari kodo** makes the account's code: 8 characters, e.g. `K7Q2-M9XD`, **valid 30 minutes** (`PAIR_CODE_MIN`); none exists until asked for. **Nova koda** replaces it.
+  - The customer types it into the feeder: the feeder app (*Meni → Naprava → Spletni račun*), or the SMS `POVEZI K7Q2-M9XD` (English `LINK`) from the master phone. The feeder calls `POST /device/pair`.
+  - **Check number, then confirm.** A feeder new to the account waits (`device_keys.pending = 1`): the account does not see it and `/device/sync` answers `403 confirm`. The feeder and the Worker each work out six digits from the feeder's own key, `HMAC-SHA256(key, "HF-PAIR\n" + id)` (first 4 bytes, big-endian, mod 1 000 000); the portal shows them under **Čaka na tvojo potrditev** with **Potrdi** / **Zavrni** (`POST /api/me/confirm`, refusing = `/api/me/unpair`).
+  - A feeder confirmed before stays confirmed when it pairs again to the same account; moving to another account waits for the new owner. Feeders paired before this change stay confirmed; old codes (no expiry) stop working.
   - Feeders accept the code from firmware **3.1** (planned), and the page says so.
+- **Before a feeder sends data** the portal shows a grey **Moj krmilnik** (`#/preview/...`) with every section and empty charts, nothing invented; a linked feeder without data is grey the same way. Only **Poveži napravo** is lit.
 - **Signed in = the portal app** (`js/portal.js`, `css/portal.css`): menu on the left (each feeder with Pregled, Hranjenja, Nastavitve, Baterija, Lokacija; then Poveži napravo, Osebni podatki, Prijava in podatki), on a phone a top bar and tabs. Without a feeder it opens on **Poveži napravo** (the code); **Moji krmilniki** with *Odstrani* shows there once a feeder is linked.
 - **Cache:** GitHub Pages lets browsers keep `js/` and `css/` for 10 minutes. `racun.html` and `index.html` load `portal.js/css` and `chat.js/css` with `?v=<date+letter>`: **change that `v` whenever you change one of those files**, or a browser mixes the new page with the old script (2026-12-06: the page hung on *Nalagam …*).
 - **Real data only.** The invented demo account (`racun.html?demo`) was removed on 2026-12-06 so the owner tests with a real feeder; to try the portal without hardware use the simulator `tools/hf-sim.mjs` (below).

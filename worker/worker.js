@@ -681,8 +681,10 @@ function plain(status, text) {
      POST /auth/logout     {all}  - this device, or every device of the account
      GET  /api/me          profile, settings, pairing code, feeders
      POST /api/me          {name, phone, place, lang, news}, any subset
-     POST /api/me/pair     a new pairing code; the old one stops working, paired
-                           feeders stay
+     POST /api/me/pair     a new pairing code, valid PAIR_CODE_MIN minutes; the old one
+                           stops working, paired feeders stay
+     POST /api/me/confirm  {id}: the owner confirms a feeder that paired with the code
+                           and shows the same check number as the portal (see devicePair)
      POST /api/me/unpair   {id}: the feeder leaves the account and everything kept about
                            it is deleted; it must be paired again (with any code) to come back
      POST /api/me/delete   {confirm: the account's e-mail}
@@ -715,6 +717,7 @@ const LOGIN_MAILS_PER_ADDRESS = 5;        // an hour
 const LOGIN_MAILS_PER_DAY = 50;           // all addresses (Resend free: 100 a day for everything)
 const ACCOUNT_LANGS = ["sl", "en", "hr", "it", "de"];
 const PAIR_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";   // Crockford base32: no I, L, O, U
+const PAIR_CODE_MIN = 30;                 // a pairing code lives this long (owner, 2026-12-06)
 const loginHits = new Map();
 const codeHits = new Map();
 const saveHits = new Map();
@@ -745,7 +748,8 @@ async function accountRoute(request, env, path) {
     if (m === "POST" && path === "/auth/logout") return await logout(request, d, s);
     if (m === "GET" && path === "/api/me") return json(await profile(d, s, now));
     if (m === "POST" && path === "/api/me") return await saveProfile(request, d, s, now);
-    if (m === "POST" && path === "/api/me/pair") { await newPairCode(d, s.account_id); return json(await profile(d, s, now)); }
+    if (m === "POST" && path === "/api/me/pair") { await newPairCode(d, s.account_id, now); return json(await profile(d, s, now)); }
+    if (m === "POST" && path === "/api/me/confirm") return await confirmDevice(request, d, s, now);
     if (m === "POST" && path === "/api/me/unpair") return await unpair(request, d, s, now);
     if (m === "POST" && path === "/api/me/delete") return await deleteAccount(request, d, s);
     if (m === "GET" && path === "/api/devices") return json(await deviceList(d, s, now));
@@ -881,9 +885,8 @@ async function ensureAccount(d, { email, lang, name, sub, now }) {
   /* Two first sign-ins at once (two tabs) end in the same account. */
   acc = await d.prepare(
     "INSERT INTO accounts (email, customer_id, google_sub, created, last_login) VALUES (?,?,?,?,?) " +
-    "ON CONFLICT(email) DO UPDATE SET last_login = excluded.last_login RETURNING id, customer_id, pair_code"
+    "ON CONFLICT(email) DO UPDATE SET last_login = excluded.last_login RETURNING id, customer_id"
   ).bind(email, cust.id, sub || null, now, now).first();
-  if (!acc.pair_code) await newPairCode(d, acc.id);
   return { id: acc.id, customer_id: acc.customer_id, isNew: true };
 }
 
@@ -913,18 +916,23 @@ async function sessionOf(request, d, now) {
 
 async function profile(d, s, now) {
   const p = await d.prepare(
-    "SELECT a.email, a.pair_code, a.google_sub, c.name, c.phone, c.place, c.lang, c.news, a.created, " +
+    "SELECT a.email, a.pair_code, a.pair_exp, a.google_sub, c.name, c.phone, c.place, c.lang, c.news, a.created, " +
     "(SELECT COUNT(*) FROM sessions WHERE account_id = a.id AND expires > ?) AS sessions " +
     "FROM accounts a JOIN customers c ON c.id = a.customer_id WHERE a.id = ?"
   ).bind(now, s.account_id).first();
   if (!p) throw new Error("account " + s.account_id + " has no customer");
   const dev = await d.prepare(
-    "SELECT d.id, d.fw, d.last_seen, k.created AS paired FROM devices d LEFT JOIN device_keys k ON k.device_id = d.id " +
-    "WHERE d.customer_id = ? ORDER BY d.last_seen DESC LIMIT 50"
+    "SELECT d.id, d.fw, d.last_seen, k.created AS paired, k.pending, k.check_code, k.account_id FROM devices d " +
+    "LEFT JOIN device_keys k ON k.device_id = d.id WHERE d.customer_id = ? ORDER BY d.last_seen DESC LIMIT 50"
   ).bind(s.customer_id).all();
+  const live = !!p.pair_code && p.pair_exp > now;
   return { email: p.email, name: p.name || "", phone: p.phone || "", place: p.place || "", lang: p.lang || "sl",
-           news: p.news === 1, since: p.created, sessions: p.sessions, google: !!p.google_sub, pair: p.pair_code || "",
-           devices: (dev.results || []).map(r => ({ id: r.id, fw: r.fw, seen: r.last_seen, paired: r.paired || null })) };
+           news: p.news === 1, since: p.created, sessions: p.sessions, google: !!p.google_sub,
+           pair: live ? p.pair_code : "", pair_exp: live ? p.pair_exp : null,
+           devices: (dev.results || []).map(r => {
+             const pend = r.pending === 1 && r.account_id === s.account_id;
+             return { id: r.id, fw: r.fw, seen: r.last_seen, paired: r.paired || null, pending: pend, check: pend ? r.check_code : null };
+           }) };
 }
 
 /* Only the fields sent change. A wrong field is refused by name ({error: "phone"}),
@@ -959,13 +967,18 @@ async function saveProfile(request, d, s, now) {
   return json(await profile(d, s, now));
 }
 
-/* A fresh pairing code for the account. Codes are unique; a clash (one in 10^12) draws again. */
-async function newPairCode(d, accountId) {
+/* A fresh pairing code for the account, valid PAIR_CODE_MIN minutes (an account has none
+   until its owner asks for one in Poveži napravo). Codes are unique; a clash (one in
+   10^12) draws again. */
+async function newPairCode(d, accountId, now) {
   for (let i = 0; ; i++) {
     const r = crypto.getRandomValues(new Uint8Array(8));
     let code = "";
     for (const x of r) code += PAIR_ALPHABET[x & 31];
-    try { await d.prepare("UPDATE accounts SET pair_code = ? WHERE id = ?").bind(code, accountId).run(); return code; }
+    try {
+      await d.prepare("UPDATE accounts SET pair_code = ?, pair_exp = ? WHERE id = ?").bind(code, now + PAIR_CODE_MIN * 60000, accountId).run();
+      return code;
+    }
     catch (e) { if (i >= 2 || !/UNIQUE/i.test(errText(e))) throw e; }
   }
 }
@@ -983,6 +996,24 @@ async function unpair(request, d, s, now) {
     d.prepare("UPDATE devices SET customer_id = NULL WHERE id = ? AND customer_id = ?").bind(b.id, s.customer_id)
   ]);
   logLine("device_unpaired", { id: b.id, account: s.account_id });
+  return json(await profile(d, s, now));
+}
+
+/* The owner confirms a feeder waiting after pairing: the check number on the feeder
+   (its app, or its SMS answer to POVEZI) is the one the portal shows. Only then does
+   the account see it and may /device/sync talk for it. Refusing it = /api/me/unpair. */
+async function confirmDevice(request, d, s, now) {
+  const b = await smallJson(request);
+  if (!b || typeof b.id !== "string" || !/^HF-[0-9A-F]{6}$/.test(b.id)) return json({ error: "id" }, 400);
+  const k = await d.prepare("SELECT pending FROM device_keys WHERE device_id = ? AND account_id = ?").bind(b.id, s.account_id).first();
+  if (!k) return json({ error: "device" }, 404);
+  if (k.pending === 1) {
+    await d.batch([
+      d.prepare("UPDATE device_keys SET pending = 0 WHERE device_id = ? AND account_id = ?").bind(b.id, s.account_id),
+      d.prepare("INSERT OR IGNORE INTO device_access (device_id, account_id, role, since) VALUES (?,?,'owner',?)").bind(b.id, s.account_id, now)
+    ]);
+    logLine("device_confirmed", { id: b.id, account: s.account_id });
+  }
   return json(await profile(d, s, now));
 }
 
@@ -1075,9 +1106,21 @@ function ipOf(request) { return request.headers.get("CF-Connecting-IP") || "?"; 
    DEVICE_KEY_WRAP is set, the key itself encrypted (key_enc, see wrapKey): /device/sync
    checks every later call with it and signs every answer. A feeder paired while the
    secret was missing pairs again (same code, same key) to get key_enc.
+   Two locks against a stranger joining someone's account (owner, 2026-12-06):
+     1. The code lives PAIR_CODE_MIN minutes: the owner asks for it in Poveži napravo
+        just before typing it in (10^12 codes, of which a handful live at a time).
+     2. A feeder new to the account waits (device_keys.pending = 1) until the owner
+        confirms it in the portal. Both sides show the same check number, which each
+        works out from the feeder's key without sending it:
+          check = first 4 bytes (big-endian) of HMAC-SHA256(key, "HF-PAIR\n" + id)
+                  mod 1000000, six digits with leading zeros
+        The feeder shows it in its app (Meni -> Naprava -> Spletni račun) and in its SMS
+        answer to POVEZI. Until confirmed the account does not see the feeder and
+        /device/sync answers 403 confirm.
    Answers (the feeder reads the status line only):
-     204        paired (again with the same code: still 204, nothing changes)
-     404 code   no account has this code (mistyped, or replaced with "Nova koda")
+     204        paired; waiting for the owner's confirmation unless it was confirmed for
+                this account before (again with the same code: still 204, nothing changes)
+     404 code   no account has this code (mistyped, expired, or replaced with "Nova koda")
      409 owned  the feeder belongs to an account and came with a different key (it was
                 wiped, or it is not the feeder it says it is): its owner removes it in
                 the portal first, then any code pairs it
@@ -1108,12 +1151,15 @@ async function devicePair(request, env) {
   try {
     const d = await db(env);
     if (!d || !accountsReady) return plain(503, "off");
-    const acc = await d.prepare("SELECT id, customer_id FROM accounts WHERE pair_code = ?").bind(pairCodeOf(r.code)).first();
+    const acc = await d.prepare("SELECT id, customer_id FROM accounts WHERE pair_code = ? AND pair_exp > ?").bind(pairCodeOf(r.code), now).first();
     if (!acc) return refuse(404, "code", request, r.id);
     const keyHash = await sha256hex(r.key);
-    const known = await d.prepare("SELECT key_hash, account_id, created FROM device_keys WHERE device_id = ?").bind(r.id).first();
+    const known = await d.prepare("SELECT key_hash, account_id, created, pending FROM device_keys WHERE device_id = ?").bind(r.id).first();
     if (known && known.key_hash !== keyHash) return refuse(409, "owned", request, r.id);
     const moved = !!known && known.account_id !== acc.id;
+    /* confirmed before for this very account: stays confirmed; anything else waits */
+    const pending = known && !moved ? (known.pending === 1 ? 1 : 0) : 1;
+    const check = await pairCheck(r.key, r.id);
     const keyEnc = wrap ? await wrapDeviceKey(wrap, r.id, hexBytes(r.key)) : null;
     if (!wrap) logLine("config_error", { what: "DEVICE_KEY_WRAP is not set: " + r.id + " paired without key_enc, /device/sync refuses it" });
     const opt = v => v === undefined ? null : v;
@@ -1122,21 +1168,28 @@ async function devicePair(request, env) {
                 "ON CONFLICT(id) DO UPDATE SET mac = COALESCE(excluded.mac, devices.mac), hw = COALESCE(excluded.hw, devices.hw), " +
                 "fw = excluded.fw, last_seen = excluded.last_seen, last_ev = 'pair', customer_id = excluded.customer_id")
         .bind(r.id, opt(r.mac), opt(r.hw), r.fw, now, now, acc.customer_id),
-      d.prepare("INSERT INTO device_keys (device_id, key_hash, account_id, created, key_enc) VALUES (?,?,?,?,?) " +
+      d.prepare("INSERT INTO device_keys (device_id, key_hash, account_id, created, key_enc, pending, check_code) VALUES (?,?,?,?,?,?,?) " +
                 "ON CONFLICT(device_id) DO UPDATE SET account_id = excluded.account_id, " +
-                "key_enc = COALESCE(excluded.key_enc, device_keys.key_enc)")
-        .bind(r.id, keyHash, acc.id, now, keyEnc),
+                "key_enc = COALESCE(excluded.key_enc, device_keys.key_enc), pending = excluded.pending, check_code = excluded.check_code")
+        .bind(r.id, keyHash, acc.id, now, keyEnc, pending, check),
       ...(moved ? forgetDevice(d, r.id) : []),
-      d.prepare("INSERT OR IGNORE INTO device_access (device_id, account_id, role, since) VALUES (?,?,'owner',?)").bind(r.id, acc.id, now),
+      ...(pending ? [] : [d.prepare("INSERT OR IGNORE INTO device_access (device_id, account_id, role, since) VALUES (?,?,'owner',?)").bind(r.id, acc.id, now)]),
       /* paired again (after a wipe that kept the key, or an NVS restore): it counts from 1 */
       d.prepare("UPDATE device_state SET seq = 0 WHERE device_id = ?").bind(r.id)
     ]);
-    logLine("device_paired", { id: r.id, account: acc.id, moved, sync: !!keyEnc });
+    logLine("device_paired", { id: r.id, account: acc.id, moved, sync: !!keyEnc, pending: !!pending });
     return new Response(null, { status: 204 });
   } catch (e) {
     logLine("pair_error", { id: r.id, msg: errText(e) });
     return plain(500, "server");
   }
+}
+
+/* The six-digit check number both sides show before the owner confirms a feeder. */
+async function pairCheck(keyHex, id) {
+  const k = await crypto.subtle.importKey("raw", hexBytes(keyHex), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const m = new Uint8Array(await crypto.subtle.sign("HMAC", k, new TextEncoder().encode("HF-PAIR\n" + id)));
+  return String((((m[0] << 24) >>> 0) + (m[1] << 16) + (m[2] << 8) + m[3]) % 1000000).padStart(6, "0");
 }
 
 /* "" when the pairing request is well-formed, else the first field that is not. */
@@ -1201,6 +1254,7 @@ function forgetDevice(d, id) {
      400 id | time | json | version | seq | fw | state | ev | ack | done
      401 signature, or time (X-HF-T more than 10 min off: send 0 until the clock is good)
      403 pair  not paired, or paired before the Worker had DEVICE_KEY_WRAP: pair again
+     403 confirm  paired, waiting for the owner to confirm it in the portal (check number)
      405  413 size  429 rate  503 config | off  500 server
      409 seq   seq not above the last one taken. Signed JSON {"v":1, "seq":<last>}: the
                feeder goes on from last + 1 (after an NVS restore, say).
@@ -1268,9 +1322,10 @@ async function deviceSync(request, env) {
   try {
     const d = await db(env);
     if (!d || !accountsReady) return plain(503, "off");
-    const row = await d.prepare("SELECT key_enc FROM device_keys WHERE device_id = ?").bind(id).first();
+    const row = await d.prepare("SELECT key_enc, pending FROM device_keys WHERE device_id = ?").bind(id).first();
     const key = row && row.key_enc ? await unwrapDeviceKey(wrap, id, row.key_enc) : null;
     if (!key) return refuse(403, "pair", request, id);
+    if (row.pending === 1) return refuse(403, "confirm", request, id);
     const te = new TextEncoder().encode(tHead + "\n");
     const signed = new Uint8Array(te.length + bytes.length);
     signed.set(te); signed.set(bytes, te.length);
@@ -1753,7 +1808,7 @@ const SCHEMA = [
      sign-in mails of a day (UTC) against Resend's daily limit. */
   "CREATE TABLE IF NOT EXISTS accounts (id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT NOT NULL UNIQUE, " +
     "customer_id INTEGER NOT NULL REFERENCES customers(id), google_sub TEXT UNIQUE, pair_code TEXT UNIQUE, " +
-    "created INTEGER NOT NULL, last_login INTEGER NOT NULL)",
+    "created INTEGER NOT NULL, last_login INTEGER NOT NULL, pair_exp INTEGER)",
   "CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, " +
     "account_id INTEGER NOT NULL REFERENCES accounts(id), created INTEGER NOT NULL, expires INTEGER NOT NULL)",
   "CREATE INDEX IF NOT EXISTS sessions_by_account ON sessions (account_id)",
@@ -1763,7 +1818,8 @@ const SCHEMA = [
     "hour_start INTEGER NOT NULL, hour_n INTEGER NOT NULL, lang TEXT)",
   "CREATE TABLE IF NOT EXISTS mail_count (day TEXT NOT NULL, kind TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (day, kind))",
   "CREATE TABLE IF NOT EXISTS device_keys (device_id TEXT PRIMARY KEY, key_hash TEXT NOT NULL, " +
-    "account_id INTEGER NOT NULL REFERENCES accounts(id), created INTEGER NOT NULL, key_enc TEXT)",
+    "account_id INTEGER NOT NULL REFERENCES accounts(id), created INTEGER NOT NULL, key_enc TEXT, " +
+    "pending INTEGER NOT NULL DEFAULT 0, check_code TEXT)",
   "CREATE INDEX IF NOT EXISTS device_keys_by_account ON device_keys (account_id)",
   /* Firmware 3.1, /device/sync (HuntersFeeder-V3 plan/portal-in-3.1-2026-12-06.md §5).
      device_access: who sees a feeder - its owner now, members when sharing comes (one
@@ -1794,7 +1850,7 @@ const SCHEMA = [
   "CREATE TABLE IF NOT EXISTS device_prefs (device_id TEXT NOT NULL, account_id INTEGER NOT NULL REFERENCES accounts(id), " +
     "prefs TEXT NOT NULL DEFAULT '{}', PRIMARY KEY (device_id, account_id))",
   "INSERT OR IGNORE INTO device_access (device_id, account_id, role, since) " +
-    "SELECT device_id, account_id, 'owner', created FROM device_keys"
+    "SELECT device_id, account_id, 'owner', created FROM device_keys WHERE pending = 0"
 ];
 let schemaReady = false;
 let accountsReady = false;
@@ -1811,19 +1867,26 @@ async function db(env) {
   return env.DB;
 }
 
-/* device_keys before 3.1 had no key_enc: the column is added once. false = D1 failed
-   (or another instance added it this moment): tried again on the next request. */
+/* Columns added after a table was first made, each once: device_keys.key_enc (3.1 sync),
+   device_keys.pending + check_code and accounts.pair_exp (codes that expire and feeders
+   the owner confirms, 2026-12-06). Old pairing codes have no pair_exp, so they stop
+   working; feeders paired before stay confirmed (pending defaults to 0). false = D1
+   failed (or another instance added it this moment): tried again on the next request. */
+const ADDED_COLUMNS = [["device_keys", "key_enc", "TEXT"], ["device_keys", "pending", "INTEGER NOT NULL DEFAULT 0"],
+                       ["device_keys", "check_code", "TEXT"], ["accounts", "pair_exp", "INTEGER"]];
 async function migrateDeviceKeys(D) {
-  try {
-    const t = await D.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'device_keys'").first();
-    if (!t || /key_enc/i.test(t.sql || "")) return true;
-    await D.prepare("ALTER TABLE device_keys ADD COLUMN key_enc TEXT").run();
-    logLine("schema_migrated", { what: "device_keys.key_enc" });
-    return true;
-  } catch (e) {
-    logLine("schema_error", { what: "device_keys.key_enc", msg: errText(e) });
-    return false;
+  for (const [table, col, type] of ADDED_COLUMNS) {
+    try {
+      const t = await D.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?").bind(table).first();
+      if (!t || new RegExp("\\b" + col + "\\b", "i").test(t.sql || "")) continue;
+      await D.prepare("ALTER TABLE " + table + " ADD COLUMN " + col + " " + type).run();
+      logLine("schema_migrated", { what: table + "." + col });
+    } catch (e) {
+      logLine("schema_error", { what: table + "." + col, msg: errText(e) });
+      return false;
+    }
   }
+  return true;
 }
 
 /* The first accounts table (#30, Google only) had google_sub NOT NULL and no e-mail key.

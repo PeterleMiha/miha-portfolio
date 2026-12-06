@@ -57,3 +57,17 @@ jobs:
             echo "::error::Worker deployed but the fix mode did not answer (HTTP $code). If the body says 'busy' it is the Gemini per-minute limit — re-run in a minute. Otherwise check that GEMINI_API_KEY is still set in Cloudflare."
             exit 1
           fi
+
+      # A feeder reports over plain HTTP/1.0 (it has no TLS client). A report with a
+      # wrong version is refused (400, or 401 once DEVICE_REPORT_KEY is set) and
+      # sends no mail; the chat's "empty history" would mean the route is missing.
+      - name: Smoke test (feeder update reports reach /device/report over plain HTTP)
+        run: |
+          url="http://huntersfeeder.miha-peterlea.workers.dev/device/report"
+          code=$(curl -s --http1.0 -o rep.txt -w '%{http_code}' -X POST "$url" \
+            -H 'Content-Type: application/json' -d '{"v":0}')
+          echo "HTTP $code"; cat rep.txt; echo
+          if { [ "$code" != "400" ] && [ "$code" != "401" ]; } || grep -q history rep.txt; then
+            echo "::error::/device/report did not answer as the feeder report route (HTTP $code). A 301/308 means plain HTTP is redirected to HTTPS, which feeders cannot follow."
+            exit 1
+          fi

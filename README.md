@@ -202,6 +202,42 @@ One-time setup:
    Secrets → Add → Type **Secret**, name `RESEND_API_KEY`, value = the key → Deploy.
 4. Optional: plain variable `NOTIFY_TO` if the Resend account uses another address.
 
+### Feeder update reports (firmware 3.0.6+)
+
+A feeder that updates over its owner's home WiFi tells the Worker
+(`POST http://huntersfeeder.miha-peterlea.workers.dev/device/report`): when it checks,
+starts, fails or finishes an update. You get a mail for **start, failure and success**
+(subject like `HF-2C19E4: posodobitev 3.0.6 → 3.0.7 se začenja`) and when a feeder came
+back on its old version after an update; plain checks are only logged. A report holds
+the device ID, firmware versions, battery, WiFi signal and uptime - never the feeder's
+name, people, phone numbers, WiFi or place.
+
+Reports are signed (HMAC). One-time setup, on the PC with the release key:
+1. In `HuntersFeeder-V3`: `python tools/hf_release.py report-key` prints 64 hex digits.
+2. Cloudflare → Workers & Pages → huntersfeeder → Settings → Variables and Secrets →
+   Add → Type **Secret**, name `DEVICE_REPORT_KEY`, value = those digits → Deploy.
+   Never put the value in a file or a chat.
+
+Without the secret, reports are still taken and mailed, marked "NEPREVERJEN"
+(unchecked). Limits: 30 reports and 6 mails an hour per feeder, 60 report mails a day.
+Logs: Cloudflare → huntersfeeder → Logs (`device_report`, `device_report_refused`).
+
+### AI reply drafts and customer records
+
+After a contact-form mail you get a second mail, **"Predlog odgovora: …"**: a draft
+reply by Gemini in the customer's language, from the product knowledge only, with
+`[CENA]`-style gaps for what only you know. "Reply" answers the customer directly;
+nothing is ever sent to a customer automatically. Spam gets no draft.
+
+Optional D1 database (records of customers, inquiries with their drafts, and feeder
+reports): Cloudflare → Storage & Databases → D1 → Create, name `huntersfeeder` → copy
+its ID into `worker/wrangler.toml` (the commented `[[d1_databases]]` lines; remove the
+`#`) → merge. The Worker creates its tables on first use. (If the deploy then fails
+with an authorization error, give the `CLOUDFLARE_API_TOKEN` token the permission
+**D1: Edit** as well.) Look at the data in
+Cloudflare → D1 → huntersfeeder → Console, e.g.
+`SELECT * FROM device_events ORDER BY t DESC LIMIT 20`.
+
 Bambi's answers can end with tags such as `[[go:manual]]`; js/chat.js turns them
 into buttons that open the burger menu, highlight the item and follow it.
 

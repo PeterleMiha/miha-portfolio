@@ -306,9 +306,10 @@ Limits:
 - **One-time setup, before the first 3.1 feeder pairs:** make 64 random hex digits (`python -c "import secrets; print(secrets.token_hex(32))"`), then Cloudflare → Workers & Pages → huntersfeeder → Settings → Variables and Secrets → Add → Type **Secret**, name `DEVICE_KEY_WRAP`, value = those digits → Deploy. Never put the value in a file or a chat, and **never change it**: every 3.1 feeder would have to pair again. Without it `/device/sync` answers 503 `config`, and a feeder paired in the meantime pairs again (same code) once it is set.
 - Limits: 16 KB a call, 30 calls an hour per feeder. Logs: `device_sync`, `device_sync_refused`, `sync_error`.
 - The portal reads and steers through `/api/devices` and `/api/device/<id>` (`/cfg`, `/cmd`, `/cancel`, `/prefs`), described in the Worker's account section. Only the owner changes settings and gives commands (*Nahrani zdaj*, *Ustavi*, *Določi položaj*, *Oglasi se*); a command waits an hour for the feeder's next contact. Logs: `device_cfg`, `device_cmd`.
+- **Simulator** `tools/hf-sim.mjs`: a feeder that speaks the protocol exactly as firmware 3.1 must (the reference for its step P4), to try the cloud and the portal without hardware. `pair <code>` (needs `HF_REPORT_KEY` in the environment: from the firmware folder, `$env:HF_REPORT_KEY = python tools/hf_release.py report-key`), then `sync`, `run`, `feed`, `show`, `forget`. It keeps its key in `~/.hf-sim/`. Remove the simulated feeder in the portal when done.
 
 **Tests:**
-- `node tools/test-accounts.mjs` (Node 22.13+) runs the Worker against a local D1, a mail catcher and a fake Google key: sign-in, limits, test mode, pairing, feeder sync (signatures both ways, privacy filters, settings, commands, moving and removing a feeder), deletion, and the table migrations.
+- `node tools/test-accounts.mjs` (Node 22.13+) runs the Worker against a local D1, a mail catcher and a fake Google key: sign-in, limits, test mode, pairing, feeder sync (signatures both ways, privacy filters, settings, commands, moving and removing a feeder), the simulator's full round trip (lost seq, wrong clock, forged answer), deletion, and the table migrations.
 - CI runs it before every Worker deploy, and a failure stops the deploy.
 - After the deploy, CI checks that `/auth/config` says `"on":true` and that `/device/pair` answers.
 

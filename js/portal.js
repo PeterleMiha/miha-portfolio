@@ -4,8 +4,15 @@
    ...), the chosen part in the middle, no page scrolling, friendly on a phone;
    feeding history, corn thrown out, battery over time, where the feeders are.
 
-   Routes (location.hash):  #/<HF-xxxxxx>/over | feeds | set | batt | map
+   Routes (location.hash):  #/<HF-xxxxxx>/over | feed | dev     (#/preview/... before any feeder)
                             #/acct/pair | profile | data
+   Owner (2026-12-06, "simpler and more useful"): three sections per feeder -
+     Pregled   battery, signal, status on top; commands; charts; events
+     Hranjenje schedule with a sky slider (sun sinking before dusk, blue night and
+               the moon after), run time, motor speed, grams in 10 s
+     Naprava   name, location, theft protection, SMS alerts, battery and calls,
+               more users (soon)
+   On a phone: those three and Račun as the bottom tabs, nothing else.
    The account parts are racun.html's own cards (data-sec="pair|profile|data"); the
    feeder parts are drawn here into #devPane.
 
@@ -66,7 +73,7 @@
       k_sms_alert_level_others: 'SMS opozorila (ostali)', k_sms_day_cap: 'Največ SMS na dan', k_sys_name: 'Ime krmilnice',
       k_cloud_sync_min: 'Javljanje portalu', k_cloud_share_pos: 'Deli lokacijo s portalom', k_pwr_mode: 'Način delovanja',
       k_gnss_enabled: 'GPS', k_geo_enabled: 'Opozorilo ob premiku', k_geo_radius_m: 'Polmer za opozorilo',
-      h_sched_dusk_offset_min: 'Negativno = pred mrakom, pozitivno = po mraku.', h_sched_run_ms: 'Toliko sekund se vrti izmetalnik.',
+      h_sched_run_ms: 'Toliko sekund se vrti izmetalnik.',
       h_cloud_sync_min: 'Pogosteje = sveži podatki, a več porabe baterije.', h_cloud_share_pos: 'Izklop takoj izbriše shranjene položaje v portalu.',
       o_dusk: 'ob mraku', o_fixed: 'ob uri', o_lvl0: 'Izklop', o_lvl1: 'Osnovno', o_lvl2: 'Razširjeno', o_lvl3: 'Vse',
       o_pwr0: 'Odzivno', o_pwr1: 'Uravnoteženo', o_pwr2: 'Varčno', o_min: 'vsakih %M min', o_h: 'vsake %H h', o_day: 'enkrat na dan',
@@ -79,6 +86,14 @@
       m_on: 'Vklopi deljenje lokacije', m_pending: 'Vklop čaka na krmilnik. Položaj pride po naslednjem stiku z GPS.',
       m_fail: 'Zemljevida ni bilo mogoče naložiti.', m_when: 'položaj %R',
       ago_now: 'pravkar', b_save: 'Shrani',
+      s_feed: 'Hranjenje', s_dev: 'Naprava', t_state: 'Stanje', hist_h: 'Skozi čas',
+      sk_at: 'ob mraku', sk_before: '%T pred mrakom', sk_after: '%T po mraku', sk_e_before: '4 h prej', sk_e_after: '4 h pozneje',
+      fg_when: 'Urnik', fg_much: 'Koliko', fg_corn: 'Koliko koruze', save_ok_p: 'Shranjeno.',
+      fg_calib: 'Kalibracija motorja in senzorja se dela samo na krmilniku (aplikacija), da napaka na daljavo ne ustavi hranjenja.',
+      dg_name: 'Ime', dg_loc: 'Lokacija', dg_theft: 'Zaščita pred krajo',
+      dg_theft_p: 'Ko se krmilnik premakne dlje od izbranega polmera, pošlje SMS opozorilo na glavni telefon. Potrebuje GPS.',
+      dg_sms: 'SMS opozorila', dg_power: 'Baterija in javljanje', dg_users: 'Več uporabnikov', tag_soon: 'Kmalu',
+      dg_users_p: 'Krmilnik boš lahko delil z drugimi lovci – samo ogled ali tudi upravljanje. Vsak se prijavi s svojim računom.',
       g_name: 'Moj krmilnik', g_chip: 'brez podatkov', g_sub: 'še ni povezan',
       g_note: 'Tako bo videti tvoj krmilnik. Vse je sivo, dokler ga ne povežeš in ne pošlje prvih podatkov.', g_go: 'Poveži napravo',
       g_wait: 'Krmilnik je povezan in potrjen. Razdelki se osvetlijo, ko pošlje prve podatke (ob naslednjem javljanju, največ 30 min).'
@@ -123,7 +138,7 @@
       k_sms_alert_level_others: 'SMS alerts (others)', k_sms_day_cap: 'At most SMS a day', k_sys_name: 'Feeder name',
       k_cloud_sync_min: 'Calls to the portal', k_cloud_share_pos: 'Share location with the portal', k_pwr_mode: 'Operating mode',
       k_gnss_enabled: 'GPS', k_geo_enabled: 'Alert when moved', k_geo_radius_m: 'Radius for the alert',
-      h_sched_dusk_offset_min: 'Negative = before dusk, positive = after dusk.', h_sched_run_ms: 'The spinner turns this many seconds.',
+      h_sched_run_ms: 'The spinner turns this many seconds.',
       h_cloud_sync_min: 'More often = fresher data, but more battery.', h_cloud_share_pos: 'Turning it off deletes the stored positions at once.',
       o_dusk: 'at dusk', o_fixed: 'at a time', o_lvl0: 'Off', o_lvl1: 'Basic', o_lvl2: 'Extended', o_lvl3: 'All',
       o_pwr0: 'Responsive', o_pwr1: 'Balanced', o_pwr2: 'Saving', o_min: 'every %M min', o_h: 'every %H h', o_day: 'once a day',
@@ -136,13 +151,26 @@
       m_on: 'Turn on location sharing', m_pending: 'Waiting for the feeder. The position comes after its next contact with a GPS fix.',
       m_fail: 'The map could not be loaded.', m_when: 'position %R',
       ago_now: 'just now', b_save: 'Save',
+      s_feed: 'Feeding', s_dev: 'Device', t_state: 'Status', hist_h: 'Over time',
+      sk_at: 'at dusk', sk_before: '%T before dusk', sk_after: '%T after dusk', sk_e_before: '4 h before', sk_e_after: '4 h after',
+      fg_when: 'Schedule', fg_much: 'How much', fg_corn: 'How much corn', save_ok_p: 'Saved.',
+      fg_calib: 'Motor and sensor calibration is done on the feeder only (its app), so a mistake from afar cannot stop the feeding.',
+      dg_name: 'Name', dg_loc: 'Location', dg_theft: 'Theft protection',
+      dg_theft_p: 'When the feeder moves further than the chosen radius, it sends an SMS alert to the master phone. Needs GPS.',
+      dg_sms: 'SMS alerts', dg_power: 'Battery and calls', dg_users: 'More users', tag_soon: 'Soon',
+      dg_users_p: 'You will be able to share the feeder with other hunters – view only, or control too. Each signs in with their own account.',
       g_name: 'My feeder', g_chip: 'no data', g_sub: 'not linked yet',
       g_note: 'This is how your feeder will look. Everything stays grey until you link it and it sends its first data.', g_go: 'Link a device',
       g_wait: 'The feeder is linked and confirmed. The sections light up when it sends its first data (at its next call, 30 min at most).'
     }
   };
-  var SECS = ['over', 'feeds', 'set', 'batt', 'map'], ACCT = ['pair', 'profile', 'data'];
+  var SECS = ['over', 'feed', 'dev'], ACCT = ['pair', 'profile', 'data'];
+  /* links from before the three sections (2026-12-06) still land in the right one */
+  var OLD_SECS = { feeds: 'over', batt: 'over', set: 'feed', map: 'dev' };
   var ICON = {
+    feed: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.6 2.6M9.5 2.5h5"/>',
+    dev: '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
+    acct: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
     over: '<path d="M4 13a8 8 0 0 1 16 0"/><path d="M12 13l4-4"/><circle cx="12" cy="13" r="1.4"/><path d="M4 18h16"/>',
     feeds: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
     set: '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
@@ -156,7 +184,7 @@
 
   var lang = 'sl', api = null, signedOut = null, active = false;
   var devs = [], listAt = 0, cache = {}, route = { dev: null, sec: 'pair' };
-  var ranges = { feeds: 30, batt: 30 }, setTab = 'sched', edit = {}, editDev = null, feedSecs = 0, timer = null, leaflet = null;
+  var ranges = { over: 30 }, edit = {}, editDev = null, feedSecs = 0, timer = null, leaflet = null;
 
   function t(k) { var d = T[lang] || T.en; return d[k] != null ? d[k] : T.en[k] != null ? T.en[k] : k; }
   function $(id) { return document.getElementById(id); }
@@ -208,6 +236,7 @@
   /* ---------- routing ---------- */
   function parse() {
     var m = /^#\/(HF-[0-9A-F]{6}|acct|preview)\/([a-z]+)$/.exec(location.hash);
+    if (m && OLD_SECS[m[2]]) m[2] = OLD_SECS[m[2]];
     if (m && m[1] === 'acct' && ACCT.indexOf(m[2]) >= 0) return { dev: null, sec: m[2] };
     if (m && m[1] === 'preview' && SECS.indexOf(m[2]) >= 0 && !devs.length) return { dev: 'preview', sec: m[2] };
     if (m && SECS.indexOf(m[2]) >= 0 && devById(m[1])) return { dev: m[1], sec: m[2] };
@@ -225,7 +254,7 @@
       return true;
     });
   }
-  function daysFor(sec) { return sec === 'feeds' ? ranges.feeds : sec === 'batt' ? ranges.batt : 7; }
+  function daysFor(sec) { return sec === 'over' ? ranges.over : 7; }
   function load(id, days) {
     return api('GET', '/api/device/' + id + '?days=' + days).then(function (r) {
       if (r.status === 401) { signedOut(); return null; }
@@ -271,27 +300,36 @@
       if (a) { if (!route.dev && route.sec === s) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
     });
   }
+  /* The phone's bottom bar: the feeder's three sections and the account - the whole
+     portal in four taps, nothing listed twice (owner, 2026-12-06). With more than one
+     feeder the top bar picks which. */
   function drawTabs() {
     var bar = $('tabbar'), dev = route.dev || (devs[0] && devs[0].id) || 'preview';
     bar.textContent = '';
-    bar.hidden = !dev;
-    if (!dev) return;
-    ['over', 'feeds', 'set'].forEach(function (s) {
+    bar.hidden = false;
+    SECS.forEach(function (s) {
       var a = el('a');
       a.href = href(dev, s);
       a.appendChild(icon(s));
       a.appendChild(el('span', '', t('s_' + s)));
-      if (route.dev === dev && route.sec === s) a.setAttribute('aria-current', 'page');
+      if (route.dev && route.sec === s) a.setAttribute('aria-current', 'page');
       bar.appendChild(a);
     });
-    var more = el('button');
-    more.type = 'button';
-    more.appendChild(icon('more'));
-    more.appendChild(el('span', '', t('nv_more')));
-    if (!route.dev || route.sec === 'batt' || route.sec === 'map') more.setAttribute('aria-current', 'page');
-    more.addEventListener('click', function () { $('app').classList.toggle('menu'); });
-    bar.appendChild(more);
+    var ac = el('a', devs.some(function (d) { return !!d.seen; }) ? '' : 'lit');
+    ac.href = href(null, route.dev ? lastAcct : route.sec);
+    ac.appendChild(icon('acct'));
+    ac.appendChild(el('span', '', t('nv_acct')));
+    if (!route.dev) ac.setAttribute('aria-current', 'page');
+    bar.appendChild(ac);
+    var sel = $('mDev');
+    if (sel) {
+      sel.hidden = devs.length < 2 || !route.dev;
+      sel.textContent = '';
+      devs.forEach(function (d) { var o = el('option', '', devName(d)); o.value = d.id; sel.appendChild(o); });
+      if (route.dev) sel.value = route.dev;
+    }
   }
+
   function head(title, sub, chip) {
     $('pTitle').textContent = title;
     $('pSub').textContent = sub || '';
@@ -303,10 +341,12 @@
     $('pTitle').parentNode.classList.toggle('bare', !sub && !chip && !route.dev);   /* a phone hides a header with only the title */
   }
 
+  var lastAcct = 'pair';
   function render() {
     route = parse();
     $('app').classList.remove('menu');
-    drawNav(); drawTabs();
+    if (!route.dev) lastAcct = route.sec;
+    drawNav(); drawTabs(); acctSeg();
     var acct = !route.dev;
     document.querySelectorAll('#pbody > [data-sec]').forEach(function (s) {
       s.hidden = acct ? s.getAttribute('data-sec') !== route.sec : s.getAttribute('data-sec') !== 'dev';
@@ -323,7 +363,27 @@
       if (!active || route.dev !== want || route.sec !== sec) return;
       if (!fresh) { if (!det) failed(); return; }
       devHead(d, fresh);
-      if (!(sec === 'set' && dirty(fresh))) drawDev(d, fresh);
+      if (!(sec !== 'over' && dirty(fresh))) drawDev(d, fresh);
+    });
+  }
+  /* On a phone the account's three parts are a segmented control on top (the sidebar
+     with them is the desktop's). */
+  function acctSeg() {
+    var box = $('acctSeg');
+    if (!box) {
+      box = el('div', 'seg acctseg');
+      box.id = 'acctSeg';
+      $('pbody').insertBefore(box, $('pbody').firstChild);
+    }
+    box.hidden = !!route.dev;
+    box.textContent = '';
+    if (route.dev) return;
+    ACCT.forEach(function (s) {
+      var b = el('button', '', t('h_' + s));
+      b.type = 'button';
+      b.setAttribute('aria-pressed', String(route.sec === s));
+      b.addEventListener('click', function () { location.hash = href(null, s); });
+      box.appendChild(b);
     });
   }
   function devHead(d, det) {
@@ -350,7 +410,7 @@
   function drawDev(d, det) {
     var p = $('devPane');
     p.textContent = '';
-    ({ over: drawOver, feeds: drawFeeds, set: drawSet, batt: drawBatt, map: drawMap })[route.sec](p, d, det);
+    ({ over: drawOver, feed: drawFeed, dev: drawDevice })[route.sec](p, d, det);
     if (grey(d)) ghostify(p, d);
   }
   /* Everything drawn goes grey and still (only the range and settings tabs still switch);
@@ -360,7 +420,7 @@
     while (p.firstChild) body.appendChild(p.firstChild);
     body.setAttribute('aria-disabled', 'true');
     body.querySelectorAll('button, input, select, textarea').forEach(function (x) {
-      if (!x.closest('.seg')) { x.disabled = true; x.tabIndex = -1; }
+      if (!x.closest('.seg') || x.closest('.segf')) { x.disabled = true; x.tabIndex = -1; }
     });
     var old = !d.ghost && d.fw && !/^3\.(?:[1-9]|\d\d)|^[4-9]\./.test(d.fw);
     note.appendChild(el('p', '', d.ghost ? t('g_note') : old ? t('a_old') : t('g_wait')));
@@ -370,15 +430,15 @@
   }
   function redraw() { if (!active || !route.dev) return; var det = cache[route.dev + '|' + daysFor(route.sec)]; if (det) drawDev(devById(route.dev), det); }
 
-  /* ---------- Pregled ---------- */
+  /* ---------- Pregled: the state on top, then commands, charts and events ---------- */
   function alertBox(kind, text) {
     var a = el('div', 'alert ' + kind);
     a.appendChild(icon(kind === 'ok' ? 'ok' : 'warn'));
     a.appendChild(el('span', '', text));
     return a;
   }
-  function tile(k, v, unit, sub, pct) {
-    var b = el('div', 'tile'), vv = el('div', 'v', v);
+  function tile(k, v, unit, sub, pct, small) {
+    var b = el('div', 'tile'), vv = el('div', 'v' + (small ? ' sm' : ''), v);
     b.appendChild(el('div', 'k', k));
     if (unit) vv.appendChild(el('small', '', unit));
     b.appendChild(vv);
@@ -389,37 +449,36 @@
   function lastOf(det, k) { for (var i = det.log.length - 1; i >= 0; i--) if (det.log[i].k === k) return det.log[i]; return null; }
   function feedSecsOf(e) { return typeof e.d.fs === 'number' ? e.d.fs : typeof e.d.ms === 'number' ? e.d.ms / 1000 : 0; }
   function drawOver(p, d, det) {
-    var s = det.state || {}, al = el('div', 'alerts'), v = function (k) { return typeof s[k] === 'number' ? s[k] : null; };
+    var s = det.state || {}, v = function (k) { return typeof s[k] === 'number' ? s[k] : null; };
+    /* 1. at a glance (owner: "first and on top: battery, signal, status") */
+    var c = d.ghost ? 'new' : contact(d, det), tl = el('div', 'tiles2'), last = lastOf(det, 'feed'), next = t('none');
+    if (s['sched.enabled'] === false) next = t('next_off');
+    else if (v('next.at')) next = when(v('next.at'));
+    else if (s['sched.mode'] === 'dusk') next = t('next_dusk').replace('%O', duskText(v('sched.dusk_offset_min') || 0));
+    else if (typeof s['sched.time_local'] === 'string') next = t('next_fixed').replace('%T', s['sched.time_local']);
+    tl.appendChild(tile(t('t_state'), t('st_' + c), '', d.seen ? t('seen').replace('%R', ago(d.seen)) : t('never'), null, true));
+    tl.appendChild(tile(t('t_batt'), v('batt.pct') !== null ? num(v('batt.pct')) : t('none'), v('batt.pct') !== null ? '%' : '',
+                        v('batt.v') !== null ? t('b_v').replace('%V', num(v('batt.v'), 2)) : '', v('batt.pct')));
+    tl.appendChild(tile(t('t_sig'), v('sig.pct') !== null ? num(v('sig.pct')) : t('none'), v('sig.pct') !== null ? '%' : '',
+                        typeof s['sig.op'] === 'string' ? s['sig.op'] : '', v('sig.pct')));
+    tl.appendChild(tile(t('t_feed'), v('feed.pct') !== null ? num(v('feed.pct')) : t('none'), v('feed.pct') !== null ? '%' : '', '', v('feed.pct')));
+    tl.appendChild(tile(t('t_next'), next, '', '', null, true));
+    tl.appendChild(tile(t('t_last'), last ? when(last.t) : t('none'), '', last ? num(feedSecsOf(last), 1) + ' s · ' + t('w_' + (last.d.why || 'sched')) : '', null, true));
+    p.appendChild(tl);
+    /* 2. what needs a hand */
     if (d.seen) {
+      var al = el('div', 'alerts');
       if (s['calib.motor_stuck']) al.appendChild(alertBox('bad', t('a_jam')));
       if (s['feed.empty_lock']) al.appendChild(alertBox('bad', t('a_empty')));
       if (v('calib.short_want_mv')) al.appendChild(alertBox('warn', t('a_short').replace('%W', num(v('calib.short_want_mv') / 1000, 1))
                                                                           .replace('%G', num((v('calib.short_got_mv') || 0) / 1000, 1))));
       if (v('batt.pct') !== null && v('batt.pct') < 20) al.appendChild(alertBox('warn', t('a_batt').replace('%P', num(v('batt.pct')))));
-      if (contact(d, det) === 'late') al.appendChild(alertBox('warn', t('a_late').replace('%R', ago(d.seen))));
-      if (!al.childNodes.length) al.appendChild(alertBox('ok', t('a_good')));
+      if (c === 'late') al.appendChild(alertBox('warn', t('a_late').replace('%R', ago(d.seen))));
+      if (al.childNodes.length) p.appendChild(al);
     }
-    if (al.childNodes.length) p.appendChild(al);
-    if (d.seen || grey(d)) {
-      var tl = el('div', 'tiles2'), last = lastOf(det, 'feed'), next = t('none');
-      if (s['sched.enabled'] === false) next = t('next_off');
-      else if (v('next.at')) next = when(v('next.at'));
-      else if (s['sched.mode'] === 'dusk') next = t('next_dusk').replace('%O', (v('sched.dusk_offset_min') > 0 ? '+' : '') + num(v('sched.dusk_offset_min') || 0) + ' min');
-      else if (typeof s['sched.time_local'] === 'string') next = t('next_fixed').replace('%T', s['sched.time_local']);
-      tl.appendChild(tile(t('t_feed'), v('feed.pct') !== null ? num(v('feed.pct')) : t('none'), v('feed.pct') !== null ? '%' : '', '', v('feed.pct')));
-      tl.appendChild(tile(t('t_batt'), v('batt.pct') !== null ? num(v('batt.pct')) : t('none'), v('batt.pct') !== null ? '%' : '',
-                          v('batt.v') !== null ? t('b_v').replace('%V', num(v('batt.v'), 2)) : '', v('batt.pct')));
-      tl.appendChild(tile(t('t_sig'), v('sig.pct') !== null ? num(v('sig.pct')) : t('none'), v('sig.pct') !== null ? '%' : '',
-                          typeof s['sig.op'] === 'string' ? s['sig.op'] : '', v('sig.pct')));
-      tl.appendChild(tile(t('t_next'), next, '', ''));
-      tl.appendChild(tile(t('t_last'), last ? when(last.t) : t('none'), '', last ? num(feedSecsOf(last), 1) + ' s · ' + t('w_' + (last.d.why || 'sched')) : ''));
-      tl.lastChild.querySelector('.v').style.fontSize = '22px';
-      tl.childNodes[3].querySelector('.v').style.fontSize = '22px';
-      p.appendChild(tl);
-    }
-    /* commands */
-    var c = el('div', 'card');
-    c.appendChild(el('h2', '', t('act_h')));
+    /* 3. commands */
+    var cc = el('div', 'card');
+    cc.appendChild(el('h2', '', t('act_h')));
     if (d.role === 'owner') {
       var acts = el('div', 'acts'), step = el('div', 'step'), minus = el('button', '', '−'), plus = el('button', '', '+');
       if (!feedSecs) feedSecs = Math.min(20, Math.max(1, Math.round((v('sched.run_ms') || 3000) / 1000)));
@@ -438,34 +497,81 @@
       sync.type = 'button';
       sync.addEventListener('click', function () { cmd(d, 'sync', {}, sync); });
       acts.appendChild(sync);
-      if (s['gnss.enabled'] !== false) {
-        var fix = el('button', 'btn ghost sm', t('act_fix'));
-        fix.type = 'button';
-        fix.addEventListener('click', function () { cmd(d, 'gnss.fix', {}, fix); });
-        acts.appendChild(fix);
-      }
-      c.appendChild(acts);
-      c.appendChild(el('p', 'small', t('act_note').replace('%M', syncMin(det))));
-    } else c.appendChild(el('p', 'small', t('act_member')));
+      cc.appendChild(acts);
+      cc.appendChild(el('p', 'small', t('act_note').replace('%M', syncMin(det))));
+    } else cc.appendChild(el('p', 'small', t('act_member')));
     var msg = el('p', 'msg');
     msg.id = 'cmdMsg';
     msg.setAttribute('role', 'status');
-    c.appendChild(msg);
-    c.appendChild(cmdRows(d, det));
-    p.appendChild(c);
-    /* events */
-    var e = el('div', 'card'), ul = el('ul', 'rows'), evs = det.log.slice(-6).reverse();
+    cc.appendChild(msg);
+    cc.appendChild(cmdRows(d, det));
+    p.appendChild(cc);
+    /* 4. over time: one range for every chart */
+    var hh = el('div', 'histhead');
+    hh.appendChild(el('h2', '', t('hist_h')));
+    rangeSeg(hh, 'over');
+    p.appendChild(hh);
+    feedChart(p, d, det);
+    battChart(p, det);
+    levelChart(p, det);
+    /* 5. events */
+    var e = el('div', 'card'), ul = el('ul', 'rows'), evs = det.log.slice(-10).reverse();
     e.appendChild(el('h2', '', t('ev_h')));
     evs.forEach(function (x) {
       var li = el('li');
       li.appendChild(el('span', 'when', when(x.t)));
-      li.appendChild(el('span', 'grow', t('e_' + x.k) !== 'e_' + x.k ? t('e_' + x.k) : x.k));
+      li.appendChild(el('span', 'grow', (t('e_' + x.k) !== 'e_' + x.k ? t('e_' + x.k) : x.k) + (x.k === 'feed' ? ' · ' + t('w_' + (x.d.why || 'sched')) : '')));
       if (x.k === 'feed') li.appendChild(endChip(x));
       ul.appendChild(li);
     });
     e.appendChild(evs.length ? ul : el('p', 'small', t('ev_none')));
     p.appendChild(e);
   }
+  function feedChart(p, d, det) {
+    var g10 = gramsOf(d, det), days = det.days, feeds = det.log.filter(function (x) { return x.k === 'feed'; });
+    var start0 = new Date(); start0.setHours(0, 0, 0, 0);
+    var first = Math.floor(start0.getTime() / 1000) - (days - 1) * 86400, buckets = [], total = 0, n = 0;
+    for (var i = 0; i < days; i++) {
+      var ds = new Date((first + i * 86400 + 43200) * 1000); ds.setHours(0, 0, 0, 0);
+      buckets.push({ x: Math.floor(ds.getTime() / 1000), y: 0, n: 0 });
+    }
+    feeds.forEach(function (x) {
+      var k = Math.floor((x.t - first) / 86400);
+      if (k < 0 || k >= days) return;
+      var fs = feedSecsOf(x);
+      buckets[k].y += g10 ? fs * g10 / 10 / 1000 : fs;
+      buckets[k].n++;
+      total += fs; n++;
+    });
+    buckets.forEach(function (b) {
+      b.tipX = dayLabel(b.x);
+      b.tip = (g10 ? num(b.y, 2) + ' kg' : num(b.y, 1) + ' s') + ' · ' + b.n + '×';
+    });
+    var amount = g10 ? num(total * g10 / 10 / 1000, 1) + ' kg' : t('f_sum_s').replace('%S', num(total, 0));
+    chart(p, { title: g10 ? t('f_chart') : t('f_chart_s'), sub: t('f_sum').replace('%N', n).replace('%A', amount), kind: 'bar',
+               pts: n ? buckets : [], x0: first, x1: first + days * 86400, step: 86400, empty: t('f_none'),
+               fmtY: function (y, dc) { return num(y, dc); } });
+  }
+  function battChart(p, det) {
+    var pts = det.samples.filter(function (r) { return r[1] != null; }).map(function (r) {
+      return { x: r[0], y: r[1], tipX: when(r[0]), tip: num(r[1]) + ' %' + (r[2] ? ' · ' + num(r[2] / 1000, 2) + ' V' : '') };
+    });
+    var sub = '';
+    if (pts.length) {
+      var minP = Math.min.apply(null, pts.map(function (q) { return q.y; }));
+      sub = t('b_now').replace('%P', num(pts[pts.length - 1].y)) + ' · ' + t('b_min').replace('%P', num(minP));
+    }
+    chart(p, { title: t('b_h'), sub: sub, kind: 'line', pts: pts, x0: nowS() - det.days * 86400, x1: nowS(), yMax: 100, gap: gapFor(det.days),
+               empty: t('b_none'), fmtY: function (y) { return num(y) + ' %'; } });
+  }
+  function levelChart(p, det) {
+    var lv = det.samples.filter(function (r) { return r[3] != null; }).map(function (r) {
+      return { x: r[0], y: r[3], tipX: when(r[0]), tip: num(r[3]) + ' %' };
+    });
+    chart(p, { title: t('f_level'), kind: 'line', pts: lv, x0: nowS() - det.days * 86400, x1: nowS(), yMax: 100, gap: gapFor(det.days),
+               empty: t('b_none'), fmtY: function (y) { return num(y) + ' %'; } });
+  }
+  function gramsOf(d, det) { return d.prefs && typeof d.prefs.g_per_10s === 'number' ? d.prefs.g_per_10s : (det.prefs && det.prefs.g_per_10s) || null; }
   function endChip(x) {
     var end = x.d.end || 'ok', k = { ok: 'ok', jam: 'bad', batt: 'warn', cut: 'warn' }[end] || '';
     return el('span', 'chip ' + k, (num(feedSecsOf(x), 1) + ' s · ') + (t('x_' + end) !== 'x_' + end ? t('x_' + end) : end));
@@ -631,110 +737,26 @@
     host.appendChild(seg);
   }
 
-  /* ---------- Hranjenja ---------- */
-  function drawFeeds(p, d, det) {
-    rangeSeg(p, 'feeds');
-    var g10 = d.prefs && typeof d.prefs.g_per_10s === 'number' ? d.prefs.g_per_10s : (det.prefs && det.prefs.g_per_10s) || null;
-    var days = det.days, feeds = det.log.filter(function (x) { return x.k === 'feed'; });
-    var start0 = new Date(); start0.setHours(0, 0, 0, 0);
-    var first = Math.floor(start0.getTime() / 1000) - (days - 1) * 86400, buckets = [];
-    for (var i = 0; i < days; i++) {
-      var ds = new Date((first + i * 86400 + 43200) * 1000); ds.setHours(0, 0, 0, 0);
-      buckets.push({ x: Math.floor(ds.getTime() / 1000), y: 0, n: 0 });
-    }
-    var total = 0;
-    feeds.forEach(function (x) {
-      var k = Math.floor((x.t - first) / 86400);
-      if (k < 0 || k >= days) return;
-      var fs = feedSecsOf(x);
-      buckets[k].y += g10 ? fs * g10 / 10 / 1000 : fs;
-      buckets[k].n++;
-      total += fs;
-    });
-    buckets.forEach(function (b) {
-      b.tipX = dayLabel(b.x);
-      b.tip = (g10 ? num(b.y, 2) + ' kg' : num(b.y, 1) + ' s') + ' · ' + b.n + '×';
-    });
-    var amount = g10 ? num(total * g10 / 10 / 1000, 1) + ' kg' : t('f_sum_s').replace('%S', num(total, 0));
-    chart(p, { title: g10 ? t('f_chart') : t('f_chart_s'), sub: t('f_sum').replace('%N', feeds.length).replace('%A', amount), kind: 'bar',
-               pts: feeds.length ? buckets : [], x0: first, x1: first + days * 86400, step: 86400, empty: t('f_none'),
-               fmtY: function (y, dc) { return num(y, dc); } });
-    /* hopper level */
-    var lv = det.samples.filter(function (r) { return r[3] != null; }).map(function (r) {
-      return { x: r[0], y: r[3], tipX: when(r[0]), tip: num(r[3]) + ' %' };
-    });
-    chart(p, { title: t('f_level'), kind: 'line', pts: lv, x0: nowS() - days * 86400, x1: nowS(), yMax: 100, gap: gapFor(days), empty: t('b_none'),
-               fmtY: function (y) { return num(y) + ' %'; } });
-    /* grams in 10 s */
-    var c = el('div', 'card'), row = el('div', 'acts'), inp = el('input'), sb = el('button', 'btn ghost sm', t('b_save')), msg = el('p', 'msg');
-    var lab = el('label', '', t('f_g10'));
-    lab.htmlFor = 'g10';
-    inp.id = 'g10'; inp.type = 'number'; inp.min = '1'; inp.max = '5000'; inp.step = '1'; inp.inputMode = 'decimal';
-    inp.style.maxWidth = '160px';
-    inp.value = g10 || '';
-    sb.type = 'button';
-    sb.addEventListener('click', function () {
-      var v = inp.value === '' ? null : Number(inp.value);
-      if (v !== null && !(v > 0 && v <= 5000)) { msg.textContent = t('save_bad'); msg.className = 'msg err'; return; }
-      sb.disabled = true;
-      api('POST', '/api/device/' + d.id + '/prefs', { g_per_10s: v }).then(function (r) {
-        sb.disabled = false;
-        if (r.status === 200) { d.prefs = r.body.prefs; patchAll(d.id, function (x) { x.prefs = r.body.prefs; }); redraw(); return; }
-        msg.textContent = t('save_err'); msg.className = 'msg err';
-      });
-    });
-    c.appendChild(lab);
-    row.appendChild(inp); row.appendChild(el('span', 'small', 'g')); row.appendChild(sb);
-    c.appendChild(row);
-    c.appendChild(el('p', 'small', t('f_g10_h')));
-    c.appendChild(msg);
-    /* the list (the chart's table view) */
-    var l = el('div', 'card'), ul = el('ul', 'rows');
-    l.appendChild(el('h2', '', t('f_list')));
-    feeds.slice(-30).reverse().forEach(function (x) {
-      var li = el('li');
-      li.appendChild(el('span', 'when', when(x.t)));
-      li.appendChild(el('span', 'grow', t('w_' + (x.d.why || 'sched')) + (g10 ? ' · ' + num(feedSecsOf(x) * g10 / 10) + ' g' : '')));
-      li.appendChild(endChip(x));
-      ul.appendChild(li);
-    });
-    l.appendChild(feeds.length ? ul : el('p', 'small', t('f_none')));
-    p.appendChild(l);
-    p.appendChild(c);
-  }
   function gapFor(days) { return days <= 7 ? 3 * 3600 : days <= 31 ? 6 * 3600 : days <= 120 ? 18 * 3600 : 3 * 86400; }
 
-  /* ---------- Baterija ---------- */
-  function drawBatt(p, d, det) {
-    rangeSeg(p, 'batt');
-    var pts = det.samples.filter(function (r) { return r[1] != null; }).map(function (r) {
-      return { x: r[0], y: r[1], tipX: when(r[0]), tip: num(r[1]) + ' %' + (r[2] ? ' · ' + num(r[2] / 1000, 2) + ' V' : '') };
-    });
-    var sub = '';
-    if (pts.length) {
-      var minP = Math.min.apply(null, pts.map(function (q) { return q.y; }));
-      sub = t('b_now').replace('%P', num(pts[pts.length - 1].y)) + ' · ' + t('b_min').replace('%P', num(minP));
-    }
-    chart(p, { title: t('b_h'), sub: sub, kind: 'line', pts: pts, x0: nowS() - det.days * 86400, x1: nowS(), yMax: 100, gap: gapFor(det.days),
-               empty: t('b_none'), fmtY: function (y) { return num(y) + ' %'; } });
-    p.appendChild(el('p', 'small', t('b_note')));
-  }
-
-  /* ---------- Nastavitve ---------- */
-  var LV = [[0, 'o_lvl0'], [1, 'o_lvl1'], [2, 'o_lvl2'], [3, 'o_lvl3']];
-  var SET = {
-    sched: [['sched.enabled', 'sw'], ['sched.mode', 'sel', [['dusk', 'o_dusk'], ['fixed', 'o_fixed']]],
-            ['sched.time_local', 'time', null, function (v) { return v('sched.mode') === 'fixed'; }],
-            ['sched.dusk_offset_min', 'num', { min: -360, max: 360, step: 5, unit: 'u_min' }, function (v) { return v('sched.mode') !== 'fixed'; }],
-            ['sched.run_ms', 'secs', { min: 1, max: 20 }]],
-    motor: [['motor.speed_pct', 'range', { min: 0, max: 100, step: 5 }], ['sms.alert_level', 'sel', LV], ['sms.alert_level_others', 'sel', LV],
-            ['sms.day_cap', 'num', { min: 5, max: 50, step: 5 }]],
-    dev: [['sys.name', 'text', { max: 32 }],
-          ['cloud.sync_min', 'sel', [[15, 'm'], [30, 'm'], [60, 'h'], [120, 'h'], [240, 'h'], [720, 'h'], [1440, 'd']]],
-          ['cloud.share_pos', 'sw'], ['pwr.mode', 'sel', [[0, 'o_pwr0'], [1, 'o_pwr1'], [2, 'o_pwr2']]],
-          ['gnss.enabled', 'sw'], ['geo.enabled', 'sw'],
-          ['geo.radius_m', 'num', { min: 10, max: 2000, step: 10, unit: 'u_m' }, function (v) { return v('geo.enabled') === true; }]]
+  /* ---------- settings: Hranjenje and Naprava ----------
+     Sliders as in the feeder app (one gesture, gloves, dark field). What may change
+     from afar is the Worker's CLOUD_CFG; VALID repeats its checks so a value the
+     feeder would refuse is caught here first. Never from afar: phone numbers, PIN,
+     WiFi, calibration (a mistake must not stop the feeding). */
+  var intIn = function (lo, hi, st) { return function (v) { return typeof v === 'number' && Math.round(v) === v && v >= lo && v <= hi && (v - lo) % (st || 1) === 0; }; };
+  var isB = function (v) { return typeof v === 'boolean'; };
+  var VALID = {
+    'sched.enabled': isB, 'sched.mode': function (v) { return v === 'fixed' || v === 'dusk'; },
+    'sched.time_local': function (v) { return typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v); },
+    'sched.dusk_offset_min': intIn(-360, 360), 'sched.run_ms': intIn(1000, 20000, 1000), 'motor.speed_pct': intIn(0, 100),
+    'sms.alert_level': intIn(0, 3), 'sms.alert_level_others': intIn(0, 3), 'sms.day_cap': intIn(5, 50, 5),
+    'sys.name': function (v) { return typeof v === 'string' && v === v.trim() && new TextEncoder().encode(v).length <= 32 && !/[\u0000-\u001f\u007f]/.test(v); },
+    'gnss.enabled': isB, 'geo.enabled': isB, 'geo.radius_m': intIn(10, 2000), 'pwr.mode': intIn(0, 2),
+    'cloud.sync_min': intIn(15, 1440), 'cloud.share_pos': isB
   };
+  var LV = [[0, 'o_lvl0'], [1, 'o_lvl1'], [2, 'o_lvl2'], [3, 'o_lvl3']];
+  var SYNC_OPTS = [15, 30, 60, 120, 240, 720, 1440];
   function lbl(k) { return t('k_' + k.replace(/\./g, '_')); }
   function cfgVal(det, k) {
     var c = det.cfg || {}, s = det.state || {};
@@ -742,108 +764,180 @@
     if (Object.prototype.hasOwnProperty.call(s, k)) return s[k];
     return c.want ? c.want[k] : undefined;
   }
-  function dirty(det) { return editDev === det.id && Object.keys(edit).some(function (k) { return edit[k] !== cfgVal(det, k); }); }
-  function okVal(f, v) {
-    var o = f[2] || {};
-    if (f[1] === 'num' || f[1] === 'range') return typeof v === 'number' && isFinite(v) && v >= o.min && v <= o.max && Math.round(v) === v &&
-                                                   ((v - o.min) % (f[0] === 'sms.day_cap' ? 5 : 1) === 0);
-    if (f[1] === 'secs') return typeof v === 'number' && v >= 1000 && v <= 20000 && v % 1000 === 0;
-    if (f[1] === 'time') return typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
-    if (f[1] === 'text') return typeof v === 'string' && v === v.trim() && new TextEncoder().encode(v).length <= 32 && !/[\u0000-\u001f\u007f]/.test(v);
-    return true;
+  function changed(det) { return Object.keys(edit).filter(function (k) { return edit[k] !== cfgVal(det, k); }); }
+  function dirty(det) { return editDev === det.id && changed(det).length > 0; }
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+  function hm(min) {
+    var a = Math.abs(min), h = Math.floor(a / 60), m = a % 60;
+    return h ? h + ' h' + (m ? ' ' + m + ' min' : '') : m + ' min';
   }
-  function drawSet(p, d, det) {
-    if (editDev !== d.id) { edit = {}; editDev = d.id; }
-    var owner = d.role === 'owner', seg = el('div', 'seg');
-    ['sched', 'motor', 'dev'].forEach(function (g) {
-      var b = el('button', '', t('sg_' + g));
-      b.type = 'button';
-      b.setAttribute('aria-pressed', String(setTab === g));
-      b.addEventListener('click', function () { setTab = g; drawDev(d, det); });
-      seg.appendChild(b);
+  function duskText(o) { return o === 0 ? t('sk_at') : (o < 0 ? t('sk_before') : t('sk_after')).replace('%T', hm(o)); }
+  function syncText(m) { return m >= 1440 ? t('o_day') : m >= 60 ? t('o_h').replace('%H', m / 60) : t('o_min').replace('%M', m); }
+
+  /* The sky over the feeder. Before dusk the sun sinks towards the hills, at dusk it
+     touches them, after dusk the sky turns blue, the moon rises and the stars come out
+     (owner, 2026-12-06). For a fixed time of day the same sky follows the clock. */
+  var SKYC = { day: ['#3B6EA5', '#A9CBE3'], gold: ['#4F6A9C', '#F1C27D'], set: ['#3A3D78', '#EE8A4E'],
+               dusk: ['#1C2352', '#7A4566'], night: ['#060B20', '#15224A'] };
+  function rgbOf(c) { return [1, 3, 5].map(function (i) { return parseInt(c.substr(i, 2), 16); }); }
+  function mixC(a, b, f) {
+    var x = rgbOf(a), y = rgbOf(b);
+    return 'rgb(' + x.map(function (q, i) { return Math.round(q + (y[i] - q) * f); }).join(',') + ')';
+  }
+  function skyCols(sunH, night) {
+    var pick = function (a, b, f) { return [mixC(SKYC[a][0], SKYC[b][0], f), mixC(SKYC[a][1], SKYC[b][1], f)]; };
+    if (night > 0) return night < 0.5 ? pick('set', 'dusk', night * 2) : pick('dusk', 'night', (night - 0.5) * 2);
+    var f = Math.max(0, Math.min(1, sunH));
+    return f < 0.35 ? pick('set', 'gold', f / 0.35) : pick('gold', 'day', Math.min(1, (f - 0.35) / 0.45));
+  }
+  var skyN = 0, STARS = [[22, 14], [48, 30], [70, 10], [104, 24], [131, 8], [158, 34], [176, 16], [212, 9], [236, 28], [262, 14], [289, 33], [305, 12], [88, 44], [196, 46]];
+  function sky(kind) {
+    var id = 'sky' + (++skyN), H0 = 94;
+    var s = sv('svg', { viewBox: '0 0 320 120', 'class': 'sky', 'aria-hidden': 'true', preserveAspectRatio: 'xMidYMid slice' });
+    var defs = sv('defs', {}), g = sv('linearGradient', { id: id, x1: 0, y1: 0, x2: 0, y2: 1 }), s0 = sv('stop', { offset: '0' }), s1 = sv('stop', { offset: '1' });
+    g.appendChild(s0); g.appendChild(s1); defs.appendChild(g); s.appendChild(defs);
+    s.appendChild(sv('rect', { x: 0, y: 0, width: 320, height: 120, fill: 'url(#' + id + ')' }));
+    var stars = sv('g', {});
+    STARS.forEach(function (q, i) { stars.appendChild(sv('circle', { cx: q[0], cy: q[1], r: i % 3 ? 0.9 : 1.4, fill: '#FFF8E7' })); });
+    s.appendChild(stars);
+    var moon = sv('g', {}), mDisc = sv('circle', { r: 9, fill: '#F3EBD3' }), mCut = sv('circle', { r: 8, cx: 4, cy: -3 });
+    moon.appendChild(mDisc); moon.appendChild(mCut);
+    s.appendChild(moon);
+    var sun = sv('g', {});
+    sun.appendChild(sv('circle', { r: 22, fill: '#FFD27A', opacity: 0.28 }));
+    sun.appendChild(sv('circle', { r: 11, fill: '#FFD27A' }));
+    s.appendChild(sun);
+    s.appendChild(sv('path', { d: 'M0 98 Q40 86 84 93 T170 90 T252 92 T320 89 V120 H0Z', fill: '#16251A' }));
+    s.appendChild(sv('path', { d: 'M0 106 Q60 96 120 104 T236 101 T320 104 V120 H0Z', fill: '#0D160F' }));
+    /* a few spruces on the ridge */
+    [[30, 95], [44, 93], [228, 94], [262, 93], [276, 95]].forEach(function (q) {
+      s.appendChild(sv('path', { d: 'M' + q[0] + ' ' + (q[1] - 16) + 'l6 16h-12z', fill: '#0D160F' }));
     });
-    p.appendChild(seg);
-    if (!owner) p.appendChild(alertBox('warn', t('set_member')));
-    var card = el('div', 'card'), grid = el('div', 'fgrid'), shows = [], cfg = det.cfg || { pending: [], want: {} };
-    var cur = function (k) { return Object.prototype.hasOwnProperty.call(edit, k) ? edit[k] : cfgVal(det, k); };
+    function paint(sunX, sunH, moonX, moonH, moonA, starA, night) {
+      var c = skyCols(sunH, night);
+      s0.setAttribute('stop-color', c[0]); s1.setAttribute('stop-color', c[1]);
+      sun.setAttribute('transform', 'translate(' + sunX + ',' + (H0 - sunH * 70) + ')');
+      moon.setAttribute('transform', 'translate(' + moonX + ',' + (H0 - moonH * 70) + ')');
+      moon.setAttribute('opacity', moonA);
+      mCut.setAttribute('fill', c[0]);
+      stars.setAttribute('opacity', starA);
+    }
+    var clamp = function (x) { return Math.max(0, Math.min(1, x)); };
+    return { el: s, set: kind === 'dusk' ? function (o) {           /* o: minutes from dusk, -240..240 */
+      var q = Math.max(-1, Math.min(1, o / 240));
+      if (q <= 0) paint(200 + q * 90, -q * 0.75, 70, -0.3, 0, 0, 0);
+      else paint(200 + q * 40, -0.15 - q * 0.3, 80 + q * 40, 0.15 + q * 0.55, clamp((q - 0.1) * 2), clamp((q - 0.25) * 1.6), Math.min(1, q * 1.3));
+    } : function (m) {                                                  /* m: minutes of the day */
+      var sunH = Math.sin(Math.PI * (m - 360) / 720), x = 20 + 280 * (((m - 360) % 1440 + 1440) % 1440) / 720;
+      var mx = 20 + 280 * (((m + 360) % 1440 + 1440) % 1440) / 720, night = sunH < 0 ? Math.min(1, -sunH * 2.2) : 0;
+      paint(x, sunH, mx, -sunH * 0.9, clamp(-sunH * 2), clamp(-sunH * 1.8 - 0.2), night);
+    } };
+  }
+
+  /* one setting: switch, choice, slider (plain, stepped, sky) or text */
+  function field(f, ctx) {
+    var k = f[0], type = f[1], o = f[2] || {}, box = el('div', 'fld'), v = ctx.cur(k), id = 'f_' + k.replace(/\./g, '_');
+    if (type === 'sw') {
+      var lab = el('label', 'sw'), cb = el('input');
+      cb.type = 'checkbox'; cb.id = id; cb.checked = v === true;
+      cb.addEventListener('change', function () { ctx.set(k, cb.checked); });
+      lab.appendChild(cb); lab.appendChild(el('span', '', lbl(k)));
+      box.appendChild(lab); ctx.ctl(cb);
+    } else if (type === 'seg') {
+      box.appendChild(el('div', 'flab', lbl(k)));
+      var seg = el('div', 'seg segf');
+      seg.setAttribute('role', 'group');
+      seg.setAttribute('aria-label', lbl(k));
+      o.opts.forEach(function (op) {
+        var b = el('button', '', t(op[1]));
+        b.type = 'button';
+        b.setAttribute('aria-pressed', String(v === op[0]));
+        b.addEventListener('click', function () {
+          seg.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+          ctx.set(k, op[0]);
+        });
+        seg.appendChild(b); ctx.ctl(b);
+      });
+      box.appendChild(seg);
+    } else if (type === 'text') {
+      var l2 = el('label', '', lbl(k)), inp = el('input');
+      l2.htmlFor = id;
+      inp.type = 'text'; inp.id = id; inp.maxLength = 32; inp.value = v == null ? '' : v; inp.className = 'tin';
+      inp.addEventListener('input', function () { var x = inp.value.trim(); inp.classList.toggle('bad', !VALID[k](x)); ctx.set(k, x); });
+      box.appendChild(l2); box.appendChild(inp); ctx.ctl(inp);
+    } else {
+      var head = el('div', 'sldhead'), l3 = el('label', '', lbl(k)), out = el('span', 'sldval'), r = el('input', 'sld');
+      l3.htmlFor = id; head.appendChild(l3); head.appendChild(out);
+      var sc = type === 'dusk' || type === 'time' ? sky(type) : null, toPos, fromPos, show;
+      if (sc) box.appendChild(sc.el);
+      box.appendChild(head);
+      r.type = 'range'; r.id = id;
+      if (type === 'dusk') {
+        r.min = -240; r.max = 240; r.step = 15;
+        toPos = function (x) { return typeof x === 'number' ? Math.max(-240, Math.min(240, Math.round(x / 15) * 15)) : 0; };
+        fromPos = function (n) { return n; }; show = duskText;
+      } else if (type === 'time') {
+        r.min = 0; r.max = 1435; r.step = 5;
+        toPos = function (x) { var m = /^(\d\d):(\d\d)$/.exec(x || '') || [0, '19', '00']; return +m[1] * 60 + +m[2]; };
+        fromPos = function (n) { return pad2(Math.floor(n / 60)) + ':' + pad2(n % 60); }; show = function (x) { return x; };
+      } else if (type === 'steps') {
+        r.min = 0; r.max = o.opts.length - 1; r.step = 1;
+        toPos = function (x) { var i = o.opts.indexOf(x); return i < 0 ? o.def : i; };
+        fromPos = function (i) { return o.opts[i]; }; show = o.fmt;
+      } else {
+        r.min = o.min; r.max = o.max; r.step = o.step;
+        toPos = function (x) { return typeof x === 'number' ? x : o.def; };
+        fromPos = function (n) { return n; }; show = o.fmt;
+      }
+      r.value = toPos(v);
+      var paint = function () { var n = Number(r.value), val = fromPos(n); out.textContent = show(val); if (sc) sc.set(n); return val; };
+      paint();
+      r.addEventListener('input', function () { ctx.set(k, paint()); });
+      box.appendChild(r);
+      if (o.ends) { var en = el('div', 'sldends'); en.appendChild(el('span', '', o.ends[0])); en.appendChild(el('span', '', o.ends[1])); box.appendChild(en); }
+      ctx.ctl(r);
+    }
+    var hk = 'h_' + k.replace(/\./g, '_');
+    if (t(hk) !== hk) box.appendChild(el('div', 'hint', t(hk)));
+    if (v === undefined && !ctx.d.ghost) box.appendChild(el('div', 'hint', t('set_old')));
+    if (ctx.cfg.pending && ctx.cfg.pending.indexOf(k) >= 0) { var w = el('div', 'st'); w.appendChild(el('span', 'chip warn', t('p_wait'))); box.appendChild(w); }
+    else if (ctx.cfg.ack && ctx.cfg.ack.bad && ctx.cfg.ack.bad[k]) { var bd = el('div', 'st'); bd.appendChild(el('span', 'chip bad', t('p_bad').replace('%R', ctx.cfg.ack.bad[k]))); box.appendChild(bd); }
+    if (f[3]) ctx.shows.push([box, f[3]]);
+    return box;
+  }
+  /* cards of settings and one "Pošlji krmilniku" for everything changed on this feeder */
+  function settingsPane(p, d, det, groups) {
+    if (editDev !== d.id) { edit = {}; editDev = d.id; }
+    var owner = d.role === 'owner', cfg = det.cfg || { pending: [], want: {} }, shows = [], ctls = [];
     var bar = el('div', 'savebar'), save = el('button', 'btn', ''), msg = el('p', 'msg');
     msg.setAttribute('role', 'status');
+    var ctx = { d: d, cfg: cfg, shows: shows,
+      cur: function (k) { return Object.prototype.hasOwnProperty.call(edit, k) ? edit[k] : cfgVal(det, k); },
+      set: function (k, v) { edit[k] = v; msg.textContent = ''; refresh(); },
+      ctl: function (c) { ctls.push(c); } };
     function refresh() {
-      shows.forEach(function (x) { x[0].hidden = !x[1](cur); });
-      var n = Object.keys(edit).filter(function (k) { return edit[k] !== cfgVal(det, k); }).length;
+      shows.forEach(function (x) { x[0].hidden = !x[1](ctx.cur); });
+      var n = changed(det).length;
       save.disabled = !owner || !n;
-      bar.classList.toggle('idle', !n);       /* floats over the fields only while there is something to send */
+      bar.classList.toggle('idle', !n);
       save.textContent = t('save_send') + (n ? ' ' + t('save_n').replace('%N', n) : '');
     }
-    function set(k, v) { edit[k] = v; msg.textContent = ''; refresh(); }
-    SET[setTab].forEach(function (f) {
-      var k = f[0], box = el('div', 'fld'), id = 'f_' + k.replace(/\./g, '_'), v = cur(k), ctl;
-      if (f[1] === 'sw') {
-        var lab = el('label', 'sw');
-        ctl = el('input'); ctl.type = 'checkbox'; ctl.checked = v === true;
-        ctl.addEventListener('change', function () { set(k, ctl.checked); });
-        lab.appendChild(ctl); lab.appendChild(el('span', '', lbl(k)));
-        box.appendChild(lab);
-      } else {
-        var l2 = el('label', '', lbl(k));
-        l2.htmlFor = id;
-        box.appendChild(l2);
-        if (f[1] === 'sel') {
-          ctl = el('select');
-          f[2].forEach(function (o) {
-            var op = el('option', '', o[1] === 'm' ? t('o_min').replace('%M', o[0]) : o[1] === 'h' ? t('o_h').replace('%H', o[0] / 60) :
-                                       o[1] === 'd' ? t('o_day') : t(o[1]));
-            op.value = String(o[0]);
-            ctl.appendChild(op);
-          });
-          ctl.value = v == null ? '' : String(v);
-          ctl.addEventListener('change', function () { set(k, typeof f[2][0][0] === 'number' ? Number(ctl.value) : ctl.value); });
-        } else if (f[1] === 'range') {
-          var row = el('div', 'acts'), out = el('b', '', v == null ? '' : v + ' %');
-          ctl = el('input'); ctl.type = 'range'; ctl.min = f[2].min; ctl.max = f[2].max; ctl.step = f[2].step;
-          ctl.value = v == null ? 50 : v;
-          ctl.style.flex = '1';
-          ctl.addEventListener('input', function () { out.textContent = ctl.value + ' %'; set(k, Number(ctl.value)); });
-          row.appendChild(ctl); row.appendChild(out);
-          box.appendChild(row);
-        } else {
-          ctl = el('input');
-          if (f[1] === 'text') { ctl.type = 'text'; ctl.maxLength = 64; ctl.value = v == null ? '' : v; }
-          else if (f[1] === 'time') { ctl.type = 'time'; ctl.value = v == null ? '' : v; }
-          else { ctl.type = 'number'; ctl.min = f[2].min; ctl.max = f[2].max; ctl.step = f[2].step || 1; ctl.inputMode = 'numeric';
-                 ctl.value = v == null ? '' : f[1] === 'secs' ? v / 1000 : v; }
-          ctl.addEventListener('input', function () {
-            var x = f[1] === 'text' ? ctl.value.trim() : f[1] === 'time' ? ctl.value : f[1] === 'secs' ? Number(ctl.value) * 1000 : Number(ctl.value);
-            ctl.classList.toggle('bad', !okVal(f, x));
-            set(k, x);
-          });
-        }
-        if (f[1] !== 'range') box.appendChild(ctl);
-        var unit = f[1] === 'secs' ? t('u_s') : f[2] && f[2].unit ? t(f[2].unit) : '';
-        if (unit) box.appendChild(el('div', 'hint', unit + ' · ' + f[2].min + '–' + f[2].max));
-      }
-      ctl.id = id;
-      ctl.disabled = !owner;
-      var hk = 'h_' + k.replace(/\./g, '_');
-      if (t(hk) !== hk) box.appendChild(el('div', 'hint', t(hk)));
-      if (v === undefined && !d.ghost) box.appendChild(el('div', 'hint', t('set_old')));
-      if (cfg.pending && cfg.pending.indexOf(k) >= 0) { var w = el('div', 'st'); w.appendChild(el('span', 'chip warn', t('p_wait'))); box.appendChild(w); }
-      else if (cfg.ack && cfg.ack.bad && cfg.ack.bad[k]) { var bd = el('div', 'st'); bd.appendChild(el('span', 'chip bad', t('p_bad').replace('%R', cfg.ack.bad[k]))); box.appendChild(bd); }
-      if (f[3]) shows.push([box, f[3]]);
-      grid.appendChild(box);
+    if (!owner) p.appendChild(alertBox('warn', t('set_member')));
+    groups.forEach(function (g) {
+      var c = el('div', 'card setcard');
+      var h = el('h2', '', t(g.h));
+      if (g.soon) h.appendChild(el('span', 'tag', t('tag_soon')));
+      c.appendChild(h);
+      if (g.p) c.appendChild(el('p', 'small', t(g.p)));
+      (g.fields || []).forEach(function (f) { c.appendChild(field(f, ctx)); });
+      if (g.after) g.after(c);
+      p.appendChild(c);
     });
-    card.appendChild(grid);
-    p.appendChild(card);
-    p.appendChild(el('p', 'small', t('set_note')));
+    ctls.forEach(function (x) { x.disabled = !owner; });
     save.type = 'button';
     save.addEventListener('click', function () {
       var send = {}, bad = null;
-      SET.sched.concat(SET.motor, SET.dev).forEach(function (f) {
-        if (Object.prototype.hasOwnProperty.call(edit, f[0]) && edit[f[0]] !== cfgVal(det, f[0])) {
-          if (!okVal(f, edit[f[0]])) bad = bad || f[0];
-          send[f[0]] = edit[f[0]];
-        }
-      });
+      changed(det).forEach(function (k) { if (!VALID[k] || !VALID[k](edit[k])) bad = bad || k; send[k] = edit[k]; });
       if (bad) { msg.textContent = lbl(bad) + ': ' + t('save_bad'); msg.className = 'msg err'; return; }
       save.disabled = true;
       api('POST', '/api/device/' + d.id + '/cfg', { set: send }).then(function (r) {
@@ -851,8 +945,8 @@
         if (r.status === 200) {
           patchAll(d.id, function (x) { x.cfg = r.body.cfg; });
           edit = {};
-          if (send['sys.name'] !== undefined) { d.name = send['sys.name']; }
-          drawDev(d, det); drawNav();
+          if (send['sys.name'] !== undefined) d.name = send['sys.name'];
+          drawDev(d, det); drawNav(); devHead(d, det);
           var m = $('devPane').querySelector('.savebar .msg');
           if (m) { m.textContent = t('save_ok'); m.className = 'msg ok'; }
           return;
@@ -865,6 +959,72 @@
     bar.appendChild(save); bar.appendChild(msg);
     p.appendChild(bar);
     refresh();
+  }
+
+  /* Hranjenje: when, how much, how much corn */
+  function drawFeed(p, d, det) {
+    var fixed = function (v) { return v('sched.mode') === 'fixed'; }, on = function (v) { return v('sched.enabled') !== false; };
+    settingsPane(p, d, det, [
+      { h: 'fg_when', fields: [
+        ['sched.enabled', 'sw'],
+        ['sched.mode', 'seg', { opts: [['dusk', 'o_dusk'], ['fixed', 'o_fixed']] }, on],
+        ['sched.dusk_offset_min', 'dusk', { ends: [t('sk_e_before'), t('sk_e_after')] }, function (v) { return on(v) && !fixed(v); }],
+        ['sched.time_local', 'time', { ends: ['00:00', '23:55'] }, function (v) { return on(v) && fixed(v); }]] },
+      { h: 'fg_much', fields: [
+        ['sched.run_ms', 'slider', { min: 1000, max: 20000, step: 1000, def: 3000, fmt: function (x) { return num(x / 1000) + ' s'; }, ends: ['1 s', '20 s'] }],
+        ['motor.speed_pct', 'slider', { min: 0, max: 100, step: 5, def: 100, fmt: function (x) { return num(x) + ' %'; }, ends: ['0 %', '100 %'] }]],
+        after: function (c) { c.appendChild(el('p', 'small', t('fg_calib'))); } }
+    ]);
+    gramsCard(p, d, det);
+  }
+  function gramsCard(p, d, det) {
+    var g10 = gramsOf(d, det), c = el('div', 'card'), row = el('div', 'acts'), inp = el('input'), sb = el('button', 'btn ghost sm', t('b_save')), msg = el('p', 'msg');
+    var lab = el('label', '', t('f_g10'));
+    lab.htmlFor = 'g10';
+    inp.id = 'g10'; inp.type = 'number'; inp.min = '1'; inp.max = '5000'; inp.step = '1'; inp.inputMode = 'decimal'; inp.className = 'tin';
+    inp.style.maxWidth = '160px';
+    inp.value = g10 || '';
+    sb.type = 'button';
+    sb.addEventListener('click', function () {
+      var v = inp.value === '' ? null : Number(inp.value);
+      if (v !== null && !(v > 0 && v <= 5000)) { msg.textContent = t('save_bad'); msg.className = 'msg err'; return; }
+      sb.disabled = true;
+      api('POST', '/api/device/' + d.id + '/prefs', { g_per_10s: v }).then(function (r) {
+        sb.disabled = false;
+        if (r.status === 200) { d.prefs = r.body.prefs; patchAll(d.id, function (x) { x.prefs = r.body.prefs; }); msg.textContent = t('save_ok_p'); msg.className = 'msg ok'; return; }
+        msg.textContent = t('save_err'); msg.className = 'msg err';
+      });
+    });
+    c.appendChild(el('h2', '', t('fg_corn')));
+    c.appendChild(lab);
+    row.appendChild(inp); row.appendChild(el('span', 'small', 'g')); row.appendChild(sb);
+    c.appendChild(row);
+    c.appendChild(el('p', 'small', t('f_g10_h')));
+    c.appendChild(msg);
+    p.appendChild(c);
+  }
+
+  /* Naprava: name, where it is and theft alarm, SMS, battery and calls, more people */
+  function drawDevice(p, d, det) {
+    settingsPane(p, d, det, [
+      { h: 'dg_name', fields: [['sys.name', 'text']] },
+      { h: 'dg_loc', fields: [['gnss.enabled', 'sw'], ['cloud.share_pos', 'sw']], after: function (c) {
+        mapInto(c, d, det);
+        if (d.role !== 'owner' || d.ghost) return;
+        var fx = el('button', 'btn ghost sm', t('act_fix')), m = el('p', 'msg');
+        fx.type = 'button'; m.id = 'cmdMsg'; m.setAttribute('role', 'status');
+        fx.addEventListener('click', function () { cmd(d, 'gnss.fix', {}, fx); });
+        c.appendChild(fx); c.appendChild(m);
+      } },
+      { h: 'dg_theft', p: 'dg_theft_p', fields: [['geo.enabled', 'sw'],
+        ['geo.radius_m', 'slider', { min: 10, max: 2000, step: 10, def: 100, fmt: function (x) { return num(x) + ' m'; }, ends: ['10 m', '2 km'] },
+         function (v) { return v('geo.enabled') === true; }]] },
+      { h: 'dg_sms', fields: [['sms.alert_level', 'seg', { opts: LV }], ['sms.alert_level_others', 'seg', { opts: LV }],
+        ['sms.day_cap', 'slider', { min: 5, max: 50, step: 5, def: 20, fmt: function (x) { return num(x); }, ends: ['5', '50'] }]] },
+      { h: 'dg_power', fields: [['pwr.mode', 'seg', { opts: [[0, 'o_pwr0'], [1, 'o_pwr1'], [2, 'o_pwr2']] }],
+        ['cloud.sync_min', 'steps', { opts: SYNC_OPTS, def: 1, fmt: syncText, ends: [syncText(15), syncText(1440)] }]] },
+      { h: 'dg_users', soon: true, p: 'dg_users_p' }
+    ]);
   }
 
   /* ---------- Lokacija (Leaflet + OpenStreetMap, loaded on first use) ---------- */
@@ -884,33 +1044,19 @@
     });
     return leaflet;
   }
-  function drawMap(p, d, det) {
-    if (d.ghost) { var gm = el('div', 'map mapempty'); gm.appendChild(el('p', 'empty', t('m_none'))); p.appendChild(gm); return; }
+  function mapInto(host, d, det) {
+    if (d.ghost) { var gm = el('div', 'map mapempty'); gm.appendChild(el('p', 'empty', t('m_none'))); host.appendChild(gm); return; }
     var mine = d.pos, shared = devs.filter(function (x) { return x.pos; });
     if (!mine) {
       var pend = det.cfg && det.cfg.pending && det.cfg.pending.indexOf('cloud.share_pos') >= 0;
-      var a = el('div', 'card');
-      a.appendChild(el('p', '', pend ? t('m_pending') : t('m_off')));
-      if (!pend && d.role === 'owner') {
-        var on = el('button', 'btn sm', t('m_on'));
-        on.type = 'button';
-        on.addEventListener('click', function () {
-          on.disabled = true;
-          api('POST', '/api/device/' + d.id + '/cfg', { set: { 'cloud.share_pos': true } }).then(function (r) {
-            if (r.status === 200) { patchAll(d.id, function (x) { x.cfg = r.body.cfg; }); redraw(); } else on.disabled = false;
-          });
-        });
-        a.appendChild(on);
-      }
-      a.appendChild(el('p', 'small', t('h_cloud_share_pos')));
-      p.appendChild(a);
+      host.appendChild(el('p', 'small', pend ? t('m_pending') : t('m_off')));
     }
-    if (!shared.length) { p.appendChild(el('p', 'empty', t('m_none'))); return; }
+    if (!shared.length) return;
     var m = el('div', 'map');
-    p.appendChild(m);
+    host.appendChild(m);
     loadLeaflet().then(function (L) {
       if (!m.isConnected) return;
-      var map = L.map(m, { scrollWheelZoom: true, attributionControl: true });
+      var map = L.map(m, { scrollWheelZoom: false, attributionControl: true });
       L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18,
         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(map);
       var pts = [];
@@ -941,7 +1087,7 @@
       load(want, days).then(function (det) {
         if (!det || !active || route.dev !== want || route.sec !== sec) return;
         devHead(d, det);
-        if (sec !== 'set' && sec !== 'map') drawDev(d, det);
+        if (sec === 'over') drawDev(d, det);
       });
     });
   }
@@ -951,7 +1097,7 @@
       lang = l;
       ['pair', 'profile', 'data'].forEach(function (s) { var a = $('nv_' + s); if (a) a.lastChild.textContent = t('h_' + s); });
       $('nvDevsH').textContent = t('nv_devs'); $('nvAcctH').textContent = t('nv_acct');
-      $('pRefresh').title = t('refresh'); $('mMenu').setAttribute('aria-label', t('nv_menu'));
+      $('pRefresh').title = t('refresh'); if ($('mMenu')) $('mMenu').setAttribute('aria-label', t('nv_menu'));
       if (active) render();
     },
     enter: function () {
@@ -981,11 +1127,12 @@
     }
   };
   document.addEventListener('DOMContentLoaded', function () {
-    var m = $('mMenu'), rf = $('pRefresh');
+    var m = $('mMenu'), rf = $('pRefresh'), sel = $('mDev');
     if (m) { m.appendChild(icon('menu')); m.addEventListener('click', function () { $('app').classList.toggle('menu'); }); }
+    if (sel) sel.addEventListener('change', function () { location.hash = href(sel.value, route.dev ? route.sec : 'over'); });
     if (rf) { rf.appendChild(icon('refresh')); rf.addEventListener('click', function () { cache = {}; tick(); render(); }); }
     ['pair', 'profile', 'data'].forEach(function (s) { var a = $('nv_' + s); if (a) a.insertBefore(icon(s), a.firstChild); });
     var rs = null;
-    window.addEventListener('resize', function () { clearTimeout(rs); rs = setTimeout(function () { if (active && route.dev && route.sec !== 'set' && route.sec !== 'map') redraw(); }, 200); });
+    window.addEventListener('resize', function () { clearTimeout(rs); rs = setTimeout(function () { if (active && route.dev && route.sec === 'over') redraw(); }, 200); });
   });
 })();

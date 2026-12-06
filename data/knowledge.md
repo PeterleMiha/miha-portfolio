@@ -303,9 +303,15 @@ The menu (burger, top right) has these items. Names in Slovenian, then English:
   sign-in is switched on); with any other address (e.g. @siol.net) you get a 6-digit code
   and a link by e-mail and type the code. "Prijava" with an address that has no account
   offers "Ustvari račun" (Create account). One account per e-mail address. The account is
-  free. Inside, like an app: a menu with the feeders (Pregled, Hranjenja, Nastavitve,
-  Baterija, Lokacija), "Poveži napravo" (Link a device), "Osebni podatki", "Prijava in
-  podatki". Before any feeder sends data, a grey "Moj krmilnik" shows every section with
+  free. Inside, like an app, three sections per feeder: "Pregled" (Overview: battery,
+  signal, status, feed level, next and last feeding, "Nahrani zdaj", charts over 7/30/90
+  days, events), "Hranjenje" (Feeding: schedule at dusk with a sky slider - before dusk
+  the sun sinks, after dusk the sky turns blue and the moon rises - or at a fixed time,
+  run time, motor speed, grams in 10 s) and "Naprava" (Device: name, location and map,
+  theft protection = SMS alert when moved beyond a radius, SMS alerts, operating mode,
+  how often it calls the portal; sharing with other hunters comes later). On a phone
+  these three and "Račun" (Account: Poveži napravo, Osebni podatki, Prijava in podatki)
+  are the four tabs at the bottom. Before any feeder sends data, a grey "Moj krmilnik" shows every section with
   empty charts and only "Poveži napravo" is lit. Linking a feeder (software 3.1, being
   prepared): in Poveži napravo tap "Ustvari kodo" (Make a code: 8 characters, e.g.
   K7Q2-M9XD, valid 30 minutes), type it into the feeder app (Meni -> Naprava -> Spletni

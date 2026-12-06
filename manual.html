@@ -17,7 +17,6 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/topbar.css">
-<link rel="stylesheet" href="css/chat.css">
 <style>
 /* ============================================================================
    Navodila (manual). Plain HTML, no build step, no CDN scripts: one chapter is
@@ -168,7 +167,7 @@ details.q summary::after{content:"+";color:var(--gold);font-size:22px;line-heigh
 details.q[open] summary::after{content:"–"}
 details.q .a{padding:0 18px 14px;color:var(--ink2)}
 details.q .a ol{padding-left:20px;margin:4px 0}
-.askb{font:inherit;font-size:14px;font-weight:600;cursor:pointer;background:transparent;color:var(--gold);border:1px solid rgba(233,195,123,.45);border-radius:999px;padding:6px 14px;margin-top:6px}
+.askb{display:inline-block;text-decoration:none;font:inherit;font-size:14px;font-weight:600;cursor:pointer;background:transparent;color:var(--gold);border:1px solid rgba(233,195,123,.45);border-radius:999px;padding:6px 14px;margin-top:6px}
 .askb:hover{background:rgba(233,195,123,.1)}
 
 .contact{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:14px}
@@ -836,7 +835,7 @@ footer{text-align:center;padding:34px 20px 90px;color:var(--ink3);font-size:14px
   <div class="chhead">
     <div class="num">Poglavje 6</div>
     <h2>🩺 Težave in rešitve</h2>
-    <p>Klikni na težavo. Če rešitve ni, vprašaj Bambija (okrogel gumb spodaj desno) ali piši podpori.</p>
+    <p>Klikni na težavo. Če rešitve ni, vprašaj pomočnika Bambija na <a href="index.html">prvi strani</a> ali piši podpori.</p>
   </div>
 
   <h3 class="sub" style="margin-top:10px">SMS in omrežje</h3>
@@ -846,7 +845,7 @@ footer{text-align:center;padding:34px 20px 90px;color:var(--ink3);font-size:14px
     <li>Počakaj 1–2 minuti: krmilnik morda krmi, išče GPS ali je v varčnem načinu.</li>
     <li>Ob krmilniku odpri aplikacijo: kartica <b>Signal</b> pokaže stanje kartice in omrežje.</li>
     <li>Ima kartica dobroimetje in je aktivna? Pri kartici Telemach glej <a href="#omrezje-telemach" data-go="omrezje">opombo</a>.</li>
-  </ol><button class="askb" data-ask="Krmilnik ne odgovori na moj SMS. Kaj naj preverim?">Vprašaj Bambija</button></div></details>
+  </ol><a class="askb" href="index.html?bambi=Krmilnik%20ne%20odgovori%20na%20moj%20SMS.%20Kaj%20naj%20preverim%3F">Vprašaj Bambija</a></div></details>
   <details class="q"><summary>Piše NB-IoT, SMS pa ne delujejo</summary><div class="a">Znan pojav: NB-IoT se lahko poveže, SMS pa na njem pri nekaterih operaterjih ne delujejo. V <span class="ui">Meni → SIM in omrežje</span> izberi <b>🤖 Samodejno</b> (ali Cat-M / 2G). Navodila: <a href="#omrezje-menjava" data-go="omrezje">Kako zamenjaš omrežje</a>.</div></details>
   <details class="q"><summary>Telefon ima signal, krmilnik pa ne</summary><div class="a">Telefon uporablja 4G/5G, krmilnik Cat-M, 2G in NB-IoT – pokritost je lahko drugačna. Krmilnik postavi višje in stran od kovine ali poskusi kartico drugega operaterja.</div></details>
   <details class="q"><summary>Ročno sem izbral omrežje, zdaj piše Samodejno</summary><div class="a">Izbranega omrežja krmilnik ni našel v 60 sekundah, zato se je sam vrnil na Samodejno – namerno, da ne ostane brez omrežja.</div></details>
@@ -926,8 +925,6 @@ footer{text-align:center;padding:34px 20px 90px;color:var(--ink3);font-size:14px
     }
     var s = e.target.closest('a[data-sub]');
     if (s) { e.preventDefault(); var id = s.getAttribute('href').slice(1); show(id, id); return; }
-    var q = e.target.closest('[data-ask]');
-    if (q) { if (window.hfBambiSend) window.hfBambiSend(q.getAttribute('data-ask')); return; }
     var img = e.target.closest('.shot img');
     if (img) {
       var lb = document.getElementById('lb');
@@ -958,10 +955,10 @@ footer{text-align:center;padding:34px 20px 90px;color:var(--ink3);font-size:14px
 
   // Language: the manual is Slovenian (the test series is Slovenia-only).
   var NOTE = {
-    en: 'This manual is currently available in Slovenian only. Bambi, the assistant at the bottom right, answers your questions in English.',
-    hr: 'Upute su trenutno dostupne samo na slovenskom. Bambi, asistent dolje desno, odgovara na vaša pitanja na hrvatskom.',
-    it: 'Il manuale è al momento disponibile solo in sloveno. Bambi, l’assistente in basso a destra, risponde alle tue domande in italiano.',
-    de: 'Diese Anleitung gibt es derzeit nur auf Slowenisch. Bambi, der Assistent unten rechts, beantwortet deine Fragen auf Deutsch.'
+    en: 'This manual is currently available in Slovenian only. Bambi, the assistant on the home page, answers your questions in English.',
+    hr: 'Upute su trenutno dostupne samo na slovenskom. Bambi, asistent na početnoj stranici, odgovara na vaša pitanja na hrvatskom.',
+    it: 'Il manuale è al momento disponibile solo in sloveno. Bambi, l’assistente nella pagina iniziale, risponde alle tue domande in italiano.',
+    de: 'Diese Anleitung gibt es derzeit nur auf Slowenisch. Bambi, der Assistent auf der Startseite, beantwortet deine Fragen auf Deutsch.'
   };
   var sel = document.getElementById('langSelect');
   function lang(l) {
@@ -976,6 +973,5 @@ footer{text-align:center;padding:34px 20px 90px;color:var(--ink3);font-size:14px
   document.getElementById('year').textContent = new Date().getFullYear();
 })();
 </script>
-<script src="js/chat.js"></script>
 </body>
 </html>

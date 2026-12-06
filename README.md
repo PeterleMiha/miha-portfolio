@@ -108,7 +108,7 @@ The Worker holds your Gemini key so it never appears in your website.
 - **Change what the bot knows:** edit `data/knowledge.md`, commit. (Updates within ~5 min.)
 - **Add manual steps:** put `step-06.webp` etc. in `Slike/manual/`, then add a matching
   entry to the `steps` array in `manual.html`, and to Section 6 of `knowledge.md`.
-- **Turn the bot off on one page:** remove the `<script src="js/chat.js">` line from that page.
+- **Bambi is on the home page only** (owner, 2026-12-06): `index.html` is the only page with `css/chat.css` and `js/chat.js`. Other pages link to it; `index.html?bambi=<question>` opens the chat and asks the question (the manual's *Vprašaj Bambija*).
 
 ---
 
@@ -255,8 +255,8 @@ Every page's top bar has an account button next to the menu: **Prijava** when si
   - The feeder then calls `POST /device/pair` and appears under **Moji krmilniki**.
   - **Nova koda** replaces the code; linked feeders stay linked. **Odstrani** lets a feeder go.
   - Feeders accept the code from firmware **3.1** (planned), and the page says so.
-- **Upravljanje krmilnika:** SMS today. Status and settings in the portal come with 3.1.
-- **Greyed out ("Kmalu"):** photo gallery, animal recognition (AI), phone alerts. These are for the next hardware with a camera and Cat-1.
+- **Signed in = the portal app** (`js/portal.js`, `css/portal.css`): menu on the left (each feeder with Pregled, Hranjenja, Nastavitve, Baterija, Lokacija; then Poveži napravo, Osebni podatki, Prijava in podatki), on a phone a top bar and tabs. Without a feeder it opens on **Poveži napravo** (the code); **Moji krmilniki** with *Odstrani* shows there once a feeder is linked.
+- **Real data only.** The invented demo account (`racun.html?demo`) was removed on 2026-12-06 so the owner tests with a real feeder; to try the portal without hardware use the simulator `tools/hf-sim.mjs` (below).
 - **Profile** (name, phone, place), **e-mail settings** (language, news), **sign out** (here or everywhere), **download my data**, **delete the account**.
 
 The Worker does the work (the "customer accounts" section of `worker/worker.js`). D1 tables:

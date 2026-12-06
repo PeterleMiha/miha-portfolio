@@ -350,5 +350,5 @@ replies personally, usually the same day.
 The footer at the bottom of the main page shows the email address, phone number, the
 user manual link and the development gallery link.
 
-The chat with you (Bambi) is the round button at the bottom right of the page.
+The chat with you (Bambi) is the round button at the bottom right of the home page (index.html). It is only on the home page, not on the manual, the update page or the account.
 Conversations are saved so the answers can be improved.

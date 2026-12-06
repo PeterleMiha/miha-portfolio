@@ -14,7 +14,6 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/topbar.css">
-<link rel="stylesheet" href="css/chat.css">
 <link rel="stylesheet" href="css/portal.css">
 <style>
 /* ============================================================================
@@ -24,8 +23,10 @@
    e-mail field. An @gmail.com address gets Google's button instead of a mailed
    code (no mail spent); other addresses (@siol.net …) get a 6-digit code and a
    link. "Prijava" mails only an address that has an account; "Registracija" opens
-   one when the code comes back. Signed in: the pairing code for the feeders, the
-   linked feeders, profile, settings.
+   one when the code comes back. Signed in: the portal app (js/portal.js) - the
+   feeders, Poveži napravo (pairing code), Osebni podatki, Prijava in podatki.
+   Real data only (no demo account) and no chat assistant: Bambi lives on the
+   home page only.
 
    The Worker (worker/worker.js, "customer accounts") does the work:
      GET  /auth/config      -> on/off, e-mail "on"/"test"/false, Google's client ID
@@ -117,17 +118,6 @@ input.code{font:700 30px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
   border-radius:8px;padding:2px 8px;white-space:nowrap}
 .devs li .btn{margin-left:auto}
 .devs .dt{display:flex;flex-direction:column;gap:2px}
-.feat{list-style:none;padding:0;margin:8px 0 0}
-.feat li{padding:12px 0;border-top:1px solid var(--line);color:var(--ink2);font-size:17.5px}
-.feat li:first-child{border-top:0}
-.feat b{color:var(--ink)}
-.tag{display:inline-block;font:700 12.5px/1 'Instrument Sans',system-ui,sans-serif;text-transform:uppercase;letter-spacing:.08em;
-  padding:6px 9px;border-radius:999px;background:rgba(255,255,255,.09);color:var(--ink3);vertical-align:middle;margin-left:8px}
-.card.soon{background:#121713;border-style:dashed;color:var(--ink3);filter:grayscale(1)}
-.card.soon h2{color:var(--ink3)}
-.tiles{list-style:none;padding:0;margin:14px 0 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
-.tiles li{border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;align-items:center;gap:10px;font-size:16.5px;color:var(--ink3)}
-.tiles svg{width:24px;height:24px;flex:0 0 auto;opacity:.8}
 /* the signed-out card */
 .auth{max-width:400px;margin:8px auto 0}
 .tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;margin:0 0 24px;background:#0E1510;border:1px solid var(--line);border-radius:16px}
@@ -245,7 +235,6 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
     </nav>
     <div class="mtop"><button class="ibtn" type="button" id="mMenu" aria-label="Meni"></button><b id="mTitle"></b></div>
     <div class="pane">
-      <div class="demo" id="demoBar" hidden><span></span><a id="demoIn" href="racun.html"></a></div>
       <div class="phead">
         <h1 id="pTitle"></h1><span class="chip" id="pChip" hidden></span>
         <span class="small" id="pSub"></span>
@@ -268,29 +257,10 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
       <p class="msg" id="pairMsg" role="status"></p>
     </div>
 
-    <div class="card">
+    <div class="card" id="devCard" hidden>
       <h2 data-i18n="d_h">Moji krmilniki</h2>
       <ul class="devs" id="devs"></ul>
-      <p class="small" id="devNone" data-i18n="d_none">Še nimaš povezanih krmilnikov.</p>
       <p class="msg err" id="devMsg" role="alert"></p>
-    </div>
-
-    <div class="card">
-      <h2 data-i18n="r_h">Upravljanje krmilnika</h2>
-      <ul class="feat">
-        <li data-i18n="r_sms">SMS – deluje že zdaj.</li>
-        <li><span data-i18n="r_web">Tukaj, v portalu – s programom 3.1.</span> <span class="tag" data-i18n="tag_soon">Kmalu</span></li>
-      </ul>
-    </div>
-
-    <div class="card soon" aria-disabled="true">
-      <h2><span data-i18n="g_h">Slike, prepoznavanje in obvestila</span> <span class="tag" data-i18n="tag_soon">Kmalu</span></h2>
-      <p class="small" data-i18n="g_p">Za novo različico krmilnika s kamero (Cat-1).</p>
-      <ul class="tiles">
-        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.4"/><circle cx="8.6" cy="9.4" r="1.7"/><path d="M3.6 17.6l5.2-5.2 3.4 3.4 2.6-2.6 5.6 5.6"/></svg><span data-i18n="g1">Galerija slik</span></li>
-        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V4h3M21 7V4h-3M3 17v3h3M21 17v3h-3"/><path d="M8 15c0-2.4 1.8-4.5 4-4.5s4 2.1 4 4.5M9.5 8.5l-1.5-2M14.5 8.5l1.5-2"/></svg><span data-i18n="g2">Prepoznavanje živali (AI)</span></li>
-        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9z"/><path d="M10 20a2.2 2.2 0 0 0 4 0"/></svg><span data-i18n="g3">Obvestila na telefon</span></li>
-      </ul>
     </div>
        </div>
        <div data-sec="profile" hidden>
@@ -367,8 +337,6 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
 (function () {
   'use strict';
   var API = 'https://huntersfeeder.miha-peterlea.workers.dev';
-  /* racun.html?demo: the portal with invented data, no sign-in and no network (js/portal.js) */
-  var DEMO = new URLSearchParams(location.search).has('demo');
   var KEY = 'hf_session';
   var LANGS = ['sl', 'en', 'hr', 'it', 'de'];
   var LOCALE = { sl: 'sl-SI', en: 'en-GB', hr: 'hr-HR', it: 'it-IT', de: 'de-DE' };
@@ -402,15 +370,9 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
       k_soon: 'Krmilnik kodo sprejme s programom 3.1, ki je v pripravi. Ko izide, ga dobiš s <a href="posodobitev.html">posodobitvijo</a> prek domačega WiFi.',
       b_newcode: 'Nova koda', new_ok: 'Nova koda je pripravljena.',
       k_new: 'Nova koda nadomesti staro (npr. če si jo komu pokazal). Že povezani krmilniki ostanejo povezani.',
-      d_h: 'Moji krmilniki', d_none: 'Še nimaš povezanih krmilnikov. Poveži jih s kodo zgoraj.',
+      d_h: 'Moji krmilniki',
       d_fw: 'program %V', d_seen: 'zadnji stik %D', b_unpair: 'Odstrani',
       unpair_q: 'Odstranim %I iz tvojega računa? Izbrišemo tudi njegovo zgodovino v portalu. Krmilnik bo treba znova povezati s kodo.',
-      r_h: 'Upravljanje krmilnika',
-      r_sms: '<b>SMS</b> – deluje že zdaj, s tvojega telefona. Ukazi so v <a href="manual.html#sms">navodilih</a>.',
-      r_web: '<b>Tukaj, v portalu</b> – stanje in nastavitve povezanih krmilnikov. Pride s programom 3.1, brezplačno. Poglej <a href="racun.html?demo">predstavitev</a>.',
-      tag_soon: 'Kmalu',
-      g_h: 'Slike, prepoznavanje in obvestila', g_p: 'Za novo različico krmilnika s kamero in hitrejšim mobilnim omrežjem (Cat-1).',
-      g1: 'Galerija slik', g2: 'Prepoznavanje živali (AI)', g3: 'Obvestila na telefon',
       p_h: 'Profil', p_s: 'Za dostavo in podporo. Vidimo ga samo mi.',
       f_name: 'Ime in priimek', f_phone: 'Telefon', f_place: 'Kraj ali lovišče',
       s_h: 'E-pošta od nas', f_lang: 'Jezik e-pošte',
@@ -449,15 +411,9 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
       k_soon: 'Feeders take the code from software 3.1, which is being prepared. When it is out, you get it with the <a href="posodobitev.html">update</a> over your home WiFi.',
       b_newcode: 'New code', new_ok: 'Your new code is ready.',
       k_new: 'A new code replaces the old one (e.g. if you showed it to someone). Feeders already linked stay linked.',
-      d_h: 'My feeders', d_none: 'No feeders linked yet. Link them with the code above.',
+      d_h: 'My feeders',
       d_fw: 'software %V', d_seen: 'last contact %D', b_unpair: 'Remove',
       unpair_q: 'Remove %I from your account? Its history in the portal is deleted too. You will have to link it again with the code.',
-      r_h: 'Controlling a feeder',
-      r_sms: '<b>SMS</b> – works today, from your phone. The commands are in the <a href="manual.html#sms">manual</a>.',
-      r_web: '<b>Here, in your portal</b> – the status and settings of your linked feeders. Comes with software 3.1, free of charge. See the <a href="racun.html?demo">demo</a>.',
-      tag_soon: 'Soon',
-      g_h: 'Photos, recognition and alerts', g_p: 'For the new feeder version with a camera and a faster mobile network (Cat-1).',
-      g1: 'Photo gallery', g2: 'Animal recognition (AI)', g3: 'Alerts on your phone',
       p_h: 'Profile', p_s: 'For delivery and support. Only we see it.',
       f_name: 'Name', f_phone: 'Phone', f_place: 'Town or hunting ground',
       s_h: 'E-mail from us', f_lang: 'E-mail language',
@@ -496,15 +452,9 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
       k_soon: 'Hranilica prima kod od programa 3.1, koji je u pripremi. Kad izađe, dobit ćeš ga <a href="posodobitev.html">ažuriranjem</a> preko kućnog WiFi-ja.',
       b_newcode: 'Novi kod', new_ok: 'Novi kod je spreman.',
       k_new: 'Novi kod zamjenjuje stari (npr. ako si ga nekome pokazao). Već povezane hranilice ostaju povezane.',
-      d_h: 'Moje hranilice', d_none: 'Još nemaš povezanih hranilica. Poveži ih kodom gore.',
+      d_h: 'Moje hranilice',
       d_fw: 'program %V', d_seen: 'zadnji kontakt %D', b_unpair: 'Ukloni',
       unpair_q: 'Ukloniti %I iz tvog računa? Hranilicu ćeš morati ponovno povezati kodom.',
-      r_h: 'Upravljanje hranilicom',
-      r_sms: '<b>SMS</b> – radi već sada, s tvog telefona. Naredbe su u <a href="manual.html#sms">uputama</a>.',
-      r_web: '<b>Ovdje, u portalu</b> – stanje i postavke povezanih hranilica. Stiže s programom 3.1, besplatno. Pogledaj <a href="racun.html?demo">prikaz</a>.',
-      tag_soon: 'Uskoro',
-      g_h: 'Slike, prepoznavanje i obavijesti', g_p: 'Za novu verziju hranilice s kamerom i bržom mobilnom mrežom (Cat-1).',
-      g1: 'Galerija slika', g2: 'Prepoznavanje životinja (AI)', g3: 'Obavijesti na telefon',
       p_h: 'Profil', p_s: 'Za dostavu i podršku. Vidimo ga samo mi.',
       f_name: 'Ime i prezime', f_phone: 'Telefon', f_place: 'Mjesto ili lovište',
       s_h: 'E-pošta od nas', f_lang: 'Jezik e-pošte',
@@ -543,15 +493,9 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
       k_soon: 'I distributori accettano il codice dal software 3.1, in preparazione. Quando esce, lo ricevi con l’<a href="posodobitev.html">aggiornamento</a> tramite il WiFi di casa.',
       b_newcode: 'Nuovo codice', new_ok: 'Il nuovo codice è pronto.',
       k_new: 'Un nuovo codice sostituisce quello vecchio (ad es. se l’hai mostrato a qualcuno). I distributori già collegati restano collegati.',
-      d_h: 'I miei distributori', d_none: 'Nessun distributore collegato. Collegali con il codice qui sopra.',
+      d_h: 'I miei distributori',
       d_fw: 'software %V', d_seen: 'ultimo contatto %D', b_unpair: 'Rimuovi',
       unpair_q: 'Rimuovere %I dal tuo account? Dovrai collegarlo di nuovo con il codice.',
-      r_h: 'Controllo del distributore',
-      r_sms: '<b>SMS</b> – funziona già oggi, dal tuo telefono. I comandi sono nelle <a href="manual.html#sms">istruzioni</a>.',
-      r_web: '<b>Qui, nel portale</b> – stato e impostazioni dei distributori collegati. Arriva con il software 3.1, gratis. Guarda la <a href="racun.html?demo">demo</a>.',
-      tag_soon: 'Presto',
-      g_h: 'Foto, riconoscimento e avvisi', g_p: 'Per la nuova versione del distributore con fotocamera e rete mobile più veloce (Cat-1).',
-      g1: 'Galleria foto', g2: 'Riconoscimento degli animali (AI)', g3: 'Avvisi sul telefono',
       p_h: 'Profilo', p_s: 'Per la consegna e l’assistenza. Lo vediamo solo noi.',
       f_name: 'Nome e cognome', f_phone: 'Telefono', f_place: 'Località o riserva di caccia',
       s_h: 'E-mail da noi', f_lang: 'Lingua delle e-mail',
@@ -590,15 +534,9 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
       k_soon: 'Futterautomaten nehmen den Code ab Software 3.1 an, die gerade vorbereitet wird. Sobald sie erscheint, bekommst du sie per <a href="posodobitev.html">Update</a> über dein WLAN zu Hause.',
       b_newcode: 'Neuer Code', new_ok: 'Der neue Code ist bereit.',
       k_new: 'Ein neuer Code ersetzt den alten (z. B. wenn du ihn jemandem gezeigt hast). Bereits verbundene Futterautomaten bleiben verbunden.',
-      d_h: 'Meine Futterautomaten', d_none: 'Noch keine Futterautomaten verbunden. Verbinde sie mit dem Code oben.',
+      d_h: 'Meine Futterautomaten',
       d_fw: 'Software %V', d_seen: 'letzter Kontakt %D', b_unpair: 'Entfernen',
       unpair_q: '%I aus deinem Konto entfernen? Du musst ihn dann erneut mit dem Code verbinden.',
-      r_h: 'Futterautomat steuern',
-      r_sms: '<b>SMS</b> – funktioniert schon heute, vom Handy aus. Die Befehle stehen in der <a href="manual.html#sms">Anleitung</a>.',
-      r_web: '<b>Hier im Portal</b> – Status und Einstellungen deiner verbundenen Futterautomaten. Kommt mit Software 3.1, kostenlos. Sieh dir die <a href="racun.html?demo">Vorschau</a> an.',
-      tag_soon: 'Bald',
-      g_h: 'Fotos, Erkennung und Benachrichtigungen', g_p: 'Für die neue Version des Futterautomaten mit Kamera und schnellerem Mobilfunk (Cat-1).',
-      g1: 'Fotogalerie', g2: 'Tiererkennung (KI)', g3: 'Benachrichtigungen aufs Handy',
       p_h: 'Profil', p_s: 'Für Lieferung und Support. Nur wir sehen es.',
       f_name: 'Vor- und Nachname', f_phone: 'Telefon', f_place: 'Ort oder Revier',
       s_h: 'E-Mails von uns', f_lang: 'Sprache der E-Mails',
@@ -633,7 +571,6 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
 
   /* {status, body}; status 0 = no answer at all */
   function api(method, path, body) {
-    if (DEMO) return HFPortal.demoApi(method, path, body);
     var h = {}, tk = token();
     if (tk) h.Authorization = 'Bearer ' + tk;
     if (body) h['Content-Type'] = 'application/json';
@@ -679,8 +616,7 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
       x.addEventListener('click', function () { unpair(d.id, x); });
       box.appendChild(b); box.appendChild(s); li.appendChild(box); li.appendChild(x); ul.appendChild(li);
     });
-    ul.hidden = !(m.devices && m.devices.length);
-    $('devNone').hidden = !ul.hidden;
+    $('devCard').hidden = !(m.devices && m.devices.length);
     $('sess').textContent = t('a_sess').replace('%N', m.sessions);
   }
   function signedIn(b) {
@@ -850,7 +786,6 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
   }
 
   function signedOut(msg) {
-    if (DEMO) { location.href = 'racun.html'; return; }
     if (me) mode = 'login';           /* signing out: the next visit is a Prijava */
     drop(); me = null;
     var mailOn = !!cfg.email;
@@ -874,7 +809,7 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
       cfg = r.body;
       if (!cfg.on) return show('off');
       if (link) { $('linkGo').hidden = false; $('linkNew').hidden = true; $('linkMsg').textContent = ''; return show('link'); }
-      if (!token() && !DEMO) return signedOut();
+      if (!token()) return signedOut();
       return api('GET', '/api/me').then(function (m) {
         if (m.status === 200) { fill(m.body); show('me'); }
         else if (m.status === 401) signedOut();
@@ -1005,10 +940,9 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
      is not in the history, a bookmark or a shared screenshot. */
   var k = /^#k=([A-Za-z0-9_-]{43})$/.exec(location.hash);
   if (k) { link = k[1]; try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} }
-  HFPortal.init({ api: api, signedOut: function () { signedOut(); }, demo: DEMO });
+  HFPortal.init({ api: api, signedOut: function () { signedOut(); } });
   start();
 })();
 </script>
-<script src="js/chat.js"></script>
 </body>
 </html>

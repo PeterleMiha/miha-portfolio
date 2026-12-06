@@ -30,3 +30,10 @@ enabled = true
 binding = "DB"
 database_name = "huntersfeeder"
 database_id = "90cfc0e9-f6c0-4d4d-877d-c6e959b6e08f"
+
+# Last fallback when Gemini (and Groq) are busy or down: Cloudflare's own free models,
+# no key needed (free daily allowance). If the deploy ever complains about this binding,
+# delete these two lines; everything else keeps working. Optional extra fallback:
+# secret GROQ_API_KEY (free key at console.groq.com).
+[ai]
+binding = "AI"

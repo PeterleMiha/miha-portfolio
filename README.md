@@ -264,7 +264,8 @@ The Worker does the work (the "customer accounts" section of `worker/worker.js`)
 - `sessions`: SHA-256 of each sign-in token. A token lasts 30 days, with at most 10 per person.
 - `login_codes`: SHA-256 of each mailed code and link, the tries and the hourly count.
 - `mail_count`: sign-in mails per day.
-- `device_keys`: SHA-256 of each paired feeder's own key. The key proves the feeder later; a wiped feeder (new key) cannot be taken over until its owner removes it in the portal.
+- `device_keys`: SHA-256 of each paired feeder's own key. The key proves the feeder later; a wiped feeder (new key) cannot be taken over until its owner removes it in the portal. Since 3.1 also `key_enc`: the key itself, encrypted (AES-GCM) with the secret `DEVICE_KEY_WRAP`.
+- Firmware 3.1 sync (`POST /device/sync`, below): `device_access` (who sees a feeder: owner now, members later), `device_state` (last state), `device_samples` (battery, hopper, signal per contact, for the charts), `device_log` (feeds, jams, alarms …), `device_cfg` (settings the portal wants on the feeder), `device_cmds` (commands and their fate), `device_prefs` (portal-only notes). Kept 400 days. A feeder that is removed or moves to another account takes none of it along.
 
 The first `accounts` table (#30, Google only, never used) is replaced automatically when it is empty. The log line is `schema_migrated`.
 
@@ -300,8 +301,13 @@ Limits:
    - A dashboard variable of the same name would be overwritten by the file on the next deploy, so change it in the file.
    - @gmail.com addresses then get Google's button in place of *Nadaljuj*.
 
+**Feeder sync (firmware 3.1, `POST /device/sync`).** A paired feeder calls every 30 minutes (its `cloud.sync_min`) and after a feed or an alarm, over the modem's TLS. It sends its state and events; the answer brings the settings changed in the portal, waiting commands (*Nahrani zdaj* …) and the time. Each request and each answer is signed with the feeder's own key (HMAC-SHA256), so neither a stranger nor a copy of the database can send it a command. The protocol is in the Worker's comment and in HuntersFeeder-V3 `plan/portal-in-3.1-2026-12-06.md` §3.
+- Never kept: names, phone numbers, PIN, WiFi, home position. The position only while the owner turns on *Deli lokacijo* on the feeder; turning it off deletes the stored positions.
+- **One-time setup, before the first 3.1 feeder pairs:** make 64 random hex digits (`python -c "import secrets; print(secrets.token_hex(32))"`), then Cloudflare → Workers & Pages → huntersfeeder → Settings → Variables and Secrets → Add → Type **Secret**, name `DEVICE_KEY_WRAP`, value = those digits → Deploy. Never put the value in a file or a chat, and **never change it**: every 3.1 feeder would have to pair again. Without it `/device/sync` answers 503 `config`, and a feeder paired in the meantime pairs again (same code) once it is set.
+- Limits: 16 KB a call, 30 calls an hour per feeder. Logs: `device_sync`, `device_sync_refused`, `sync_error`.
+
 **Tests:**
-- `node tools/test-accounts.mjs` (Node 22.13+) runs the Worker against a local D1, a mail catcher and a fake Google key: sign-in, limits, test mode, pairing, deletion, and the #30 table migration.
+- `node tools/test-accounts.mjs` (Node 22.13+) runs the Worker against a local D1, a mail catcher and a fake Google key: sign-in, limits, test mode, pairing, feeder sync (signatures both ways, privacy filters, settings, commands, moving and removing a feeder), deletion, and the table migrations.
 - CI runs it before every Worker deploy, and a failure stops the deploy.
 - After the deploy, CI checks that `/auth/config` says `"on":true` and that `/device/pair` answers.
 

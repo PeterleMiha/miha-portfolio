@@ -1,5 +1,5 @@
 /* Local test of the Worker's customer accounts (worker/worker.js: /auth/*, /api/*,
-   /device/pair).
+   /device/pair) and of the firmware 3.1 feeder sync (/device/sync).
 
    Runs the real Worker module against:
      - an in-memory SQLite database that behaves like D1 (node:sqlite, Node 22.13 or newer);
@@ -603,6 +603,213 @@ console.log("delete the account");
   ok(again.status === 200 && again.json.me.name === "" && again.json.me.google === false && again.json.me.pair,
      "signing in later starts a fresh account on the same customer row", again.json.me);
   void now;
+}
+
+/* ---------- firmware 3.1: a paired feeder syncs (POST /device/sync) ---------- */
+const WRAP_HEX = "7c".repeat(32);
+const te = s => new TextEncoder().encode(s);
+const hmacOf = async keyHex => crypto.subtle.importKey("raw", Buffer.from(keyHex, "hex"), { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]);
+/* A feeder as the firmware will be: its own key, a seq that only grows. */
+function feeder(id, keyChar) { return { id, key: fkey(keyChar), seq: 0 }; }
+async function sync(f, body = {}, { t = sec(), sig, id = f.id, raw, seq } = {}) {
+  const b = Object.assign({ v: 1, id: f.id, fw: "3.1.0", seq: seq !== undefined ? seq : ++f.seq }, body);
+  const text = raw !== undefined ? raw : JSON.stringify(b);
+  const k = await hmacOf(f.key);
+  const s = sig || Buffer.from(await crypto.subtle.sign("HMAC", k, te(String(t) + "\n" + text))).toString("hex");
+  const r = await call("POST", "/device/sync", { raw: text, headers: { "X-HF-Id": id, "X-HF-T": String(t), "X-HF-Sig": s } });
+  const got = r.headers.get("X-HF-Sig");
+  r.signed = !!got && await crypto.subtle.verify("HMAC", k, Buffer.from(got, "hex"), te("r\n" + b.seq + "\n" + r.text));
+  return r;
+}
+const pairF = async (f, code) => pair({ v: 1, id: f.id, code, key: f.key, fw: "3.1.0" });
+const stateOf = id => JSON.parse(env.DB.q("SELECT state FROM device_state WHERE device_id = ?", id)[0].state);
+const DEV_TABLES = ["device_access", "device_state", "device_samples", "device_log", "device_cfg", "device_cmds", "device_prefs"];
+
+console.log("a paired feeder syncs");
+{
+  freshIp();
+  env = Object.assign({}, env, { DEVICE_REPORT_KEY: KEY_HEX, DEVICE_KEY_WRAP: undefined });
+  const lov = (await mailLogin("lovec@example.si")).json;
+  const f = feeder("HF-5A1B2C", "1");
+  ok((await pairF(f, lov.me.pair)).status === 204, "(paired while the Worker has no DEVICE_KEY_WRAP)");
+  let r = await sync(f);
+  ok(r.status === 503 && r.text.trim() === "config", "no DEVICE_KEY_WRAP: 503 config", r.text);
+  env = Object.assign({}, env, { DEVICE_KEY_WRAP: "abc" });
+  ok((await sync(f)).status === 503 && (await pairF(f, lov.me.pair)).status === 503, "a DEVICE_KEY_WRAP that is not 64 hex: 503 for sync and pair");
+  env = Object.assign({}, env, { DEVICE_KEY_WRAP: WRAP_HEX });
+  r = await sync(f);
+  ok(r.status === 403 && r.text.trim() === "pair", "paired before the secret existed: 403 pair", r.text);
+  ok((await pairF(f, lov.me.pair)).status === 204, "pairs again (same code, same key)");
+  const kr = env.DB.q("SELECT key_enc FROM device_keys WHERE device_id = ?", f.id)[0];
+  ok(/^1\.[A-Za-z0-9_-]{16}\.[A-Za-z0-9_-]{60,}$/.test(kr.key_enc) && !kr.key_enc.includes(f.key), "key kept encrypted (key_enc), never as is", kr);
+  ok(env.DB.q("SELECT role FROM device_access WHERE device_id = ?", f.id).map(x => x.role).join() === "owner", "the account is its owner (device_access)");
+
+  r = await sync(feeder("HF-000777", "2"));
+  ok(r.status === 403 && r.text.trim() === "pair", "a feeder nobody paired: 403 pair", r.text);
+  r = await sync(f, {}, { sig: "00".repeat(32) });
+  ok(r.status === 401 && r.text.trim() === "signature", "wrong signature: 401", r.text);
+  r = await sync(Object.assign({}, f, { key: fkey("3") }));
+  ok(r.status === 401 && r.text.trim() === "signature", "signed with another key (DEVICE_REPORT_KEY is not enough): 401", r.text);
+  r = await sync(f, {}, { t: sec() - 700 });
+  ok(r.status === 401 && r.text.trim() === "time", "a clock 11 min off: 401 time", r.text);
+  for (const [opt, why] of [[{ id: "HF-5a1b2c" }, "id"], [{ t: "x" }, "time"]]) {
+    r = await sync(f, {}, opt);
+    ok(r.status === 400 && r.text.trim() === why, "header " + JSON.stringify(opt) + ": 400 " + why, r.text);
+  }
+  for (const [body, why] of [[{ v: 2 }, "version"], [{ id: "HF-5A1B2D" }, "id"], [{ fw: "" }, "fw"], [{ state: [] }, "state"],
+                             [{ ev: {} }, "ev"], [{ ack: { rev: "1" } }, "ack"], [{ done: "x" }, "done"]]) {
+    r = await sync(f, body);
+    ok(r.status === 400 && r.text.trim() === why, "body " + JSON.stringify(body) + ": 400 " + why, r.text);
+  }
+  r = await sync(f, {}, { raw: "{not json" });
+  ok(r.status === 400 && r.text.trim() === "json", "not JSON: 400", r.text);
+  r = await sync(f, {}, { raw: "x".repeat(16385) });
+  ok(r.status === 413, "over 16 KB: 413", r.status);
+  ok(env.DB.rows("device_state") === 0, "nothing kept from a refused call");
+
+  /* the first good exchange */
+  const t0 = sec();
+  const state = { "batt.pct": 81, "batt.v": 3.95, "feed.pct": 64, "sig.pct": 70, "sched.mode": "dusk", "sys.name": "Krmilnica dolina",
+                  "owner.name": "Janez", "owner.phone": "+38641000000", "sim.msisdn": "+38641999999", "sim.pin_set": true,
+                  "persons.count": 2, "ap.password_set": true, "gnss.home_dist": 12, "dev.unlocked": false,
+                  "gnss.lat": 46.05, "gnss.lon": 14.5, "cloud.share_pos": false, "Bad Key": 1, "x": 2 };
+  const ev = [{ n: 40, t: t0 - 3600, k: "feed", ms: 3000, fs: 2.4, why: "sched", end: "ok", lat: 46.05 },
+              { n: 41, t: t0 - 60, k: "jam" },
+              { n: 42, t: t0, k: "pos", lat: 46.05, lon: 14.5 }];
+  r = await sync(f, { state, ev });
+  ok(r.status === 200 && r.signed, "200, the answer signed with the feeder's key", r.text);
+  const a = r.json;
+  ok(a.v === 1 && a.seq === f.seq && Math.abs(a.t - sec()) <= 1 && a.ev_ok === 42 && Array.isArray(a.cmd) && a.cmd.length === 0 &&
+     a.cfg === undefined && a.next_s === 1800, "answer: time, seq, ev_ok 42, no cfg, no commands, next in 30 min", a);
+  const st = stateOf(f.id);
+  ok(st["batt.pct"] === 81 && st["sys.name"] === "Krmilnica dolina" && st["sched.mode"] === "dusk", "state kept", st);
+  ok(["owner.name", "owner.phone", "sim.msisdn", "sim.pin_set", "persons.count", "ap.password_set", "gnss.home_dist", "dev.unlocked",
+      "Bad Key", "x"].every(k => !(k in st)), "personal and developer keys dropped", Object.keys(st));
+  ok(!("gnss.lat" in st) && !("gnss.lon" in st), "no position while the feeder does not share it");
+  const log = env.DB.q("SELECT n, t, k, d FROM device_log WHERE device_id = ? ORDER BY n", f.id);
+  ok(log.length === 2 && log[0].k === "feed" && log[0].t === t0 - 3600 && JSON.parse(log[0].d).fs === 2.4 && !("lat" in JSON.parse(log[0].d)) &&
+     log[1].k === "jam", "events kept; the pos event and a stray lat dropped", log);
+  const smp = env.DB.q("SELECT * FROM device_samples WHERE device_id = ?", f.id);
+  ok(smp.length === 1 && smp[0].batt_pct === 81 && smp[0].batt_mv === 3950 && smp[0].feed_pct === 64 && smp[0].sig_pct === 70,
+     "one sample for the charts", smp);
+  const dv = env.DB.q("SELECT fw, last_ev, batt FROM devices WHERE id = ?", f.id)[0];
+  ok(dv.last_ev === "sync" && dv.batt === 81, "the device list sees the contact", dv);
+
+  /* replay and resend */
+  r = await sync(f, { state }, { seq: f.seq });
+  ok(r.status === 409 && r.signed && r.json.seq === f.seq, "the same seq again: 409, signed, with the last seq", r.text);
+  r = await sync(f, { ev: ev.slice(0, 2).concat([{ n: 43, t: 0, k: "refill" }]) });
+  const log2 = env.DB.q("SELECT n, t FROM device_log WHERE device_id = ? ORDER BY n", f.id);
+  ok(r.status === 200 && r.json.ev_ok === 43 && log2.length === 3 && log2[2].t >= t0, "events sent twice kept once; t 0 = time received", log2);
+  ok(stateOf(f.id)["batt.pct"] === 81 && env.DB.rows("device_samples") === 1, "no state in the call: the last one stays, no sample");
+  r = await sync(f, { state }, { t: 0 });
+  ok(r.status === 200, "X-HF-T 0 (no clock yet): taken", r.text);
+
+  /* sharing the position */
+  r = await sync(f, { state: Object.assign({}, state, { "cloud.share_pos": true }), ev: [{ n: 44, k: "pos", lat: 46.06, lon: 14.51 }] });
+  const st2 = stateOf(f.id);
+  ok(r.status === 200 && st2["gnss.lat"] === 46.05 && st2["cloud.share_pos"] === true, "shares the position: kept", st2);
+  ok(env.DB.q("SELECT d FROM device_log WHERE device_id = ? AND k = 'pos'", f.id).length === 1, "and the pos event");
+  r = await sync(f, { state: Object.assign({}, state, { "cloud.sync_min": 60 }) });
+  ok(r.json.next_s === 3600 && !("gnss.lat" in stateOf(f.id)) &&
+     env.DB.q("SELECT COUNT(*) AS n FROM device_log WHERE device_id = ? AND k = 'pos'", f.id)[0].n === 0,
+     "stops sharing: the position and its history go at once; next_s from cloud.sync_min", r.json);
+
+  /* settings from the portal (W2 writes device_cfg; here by hand) */
+  env.DB.exec("INSERT INTO device_cfg (device_id, rev, want, changed) VALUES ('HF-5A1B2C', 1, " +
+              "'{\"sched.run_ms\":[4000,1],\"owner.phone\":[\"+386\",1],\"geo.radius_m\":[5,1],\"sys.name\":[\"Jasa\",1]}', 0)");
+  r = await sync(f);
+  ok(r.status === 200 && r.signed && JSON.stringify(r.json.cfg) === JSON.stringify({ rev: 1, set: { "sched.run_ms": 4000, "sys.name": "Jasa" } }),
+     "cfg rev 1: only keys the cloud may set, with values the feeder takes", r.json.cfg);
+  r = await sync(f);
+  ok(r.json.cfg && r.json.cfg.rev === 1, "sent again until the feeder acknowledges it");
+  r = await sync(f, { ack: { rev: 1, ok: ["sched.run_ms"], bad: { "sys.name": "too long", "owner.phone": "x" } } });
+  const cf = env.DB.q("SELECT acked_rev, ack FROM device_cfg WHERE device_id = ?", f.id)[0];
+  ok(r.json.cfg === undefined && cf.acked_rev === 1 && JSON.stringify(JSON.parse(cf.ack)) === JSON.stringify({ ok: ["sched.run_ms"], bad: { "sys.name": "too long" } }),
+     "acknowledged: no more cfg; what it took and refused kept for the portal", cf);
+  env.DB.exec("UPDATE device_cfg SET rev = 2, want = '{\"sched.run_ms\":[4000,1],\"sys.name\":[\"Jasa\",1],\"cloud.share_pos\":[true,2]}' WHERE device_id = 'HF-5A1B2C'");
+  r = await sync(f, { ack: { rev: 5 } });
+  ok(JSON.stringify(r.json.cfg) === JSON.stringify({ rev: 2, set: { "cloud.share_pos": true } }) &&
+     env.DB.q("SELECT acked_rev FROM device_cfg")[0].acked_rev === 1,
+     "rev 2 sends only what changed since rev 1; an ack for a rev that never was is ignored", r.json.cfg);
+
+  /* commands */
+  const mk = (c, exp) => env.DB.q("INSERT INTO device_cmds (device_id, cmd, args, created, expires) VALUES (?,?,?,?,?) RETURNING id",
+                                  f.id, c, "{\"s\":3}", sec(), exp)[0].id;
+  const c1 = mk("feed.now", sec() + 3600), c2 = mk("gnss.fix", sec() - 1);
+  r = await sync(f);
+  const cmdOf = id => env.DB.q("SELECT status, result FROM device_cmds WHERE id = ?", id)[0];
+  ok(r.json.cmd.length === 1 && r.json.cmd[0].id === c1 && r.json.cmd[0].c === "feed.now" && r.json.cmd[0].a.s === 3 &&
+     cmdOf(c1).status === "sent" && cmdOf(c2).status === "expired", "a waiting command goes out (sent); an old one expires", r.json.cmd);
+  r = await sync(f);
+  ok(r.json.cmd.length === 1 && r.json.cmd[0].id === c1, "sent again until done (the feeder skips an id it ran)");
+  r = await sync(f, { done: [{ id: c1, ok: true, r: "3 s" }, { id: c2, ok: false }, { id: 999, ok: true }] });
+  ok(r.json.cmd.length === 0 && cmdOf(c1).status === "ok" && cmdOf(c1).result === "3 s" && cmdOf(c2).status === "fail",
+     "done: ok / fail kept, not sent again", [cmdOf(c1), cmdOf(c2)]);
+
+  /* someone else's feeder ID with this feeder's key does not get in */
+  const g = feeder("HF-0000C1", "4");
+  ok((await pairF(g, lov.me.pair)).status === 204, "(a second feeder)");
+  r = await sync(Object.assign({}, g, { key: f.key }));
+  ok(r.status === 401, "another feeder's key: 401", r.text);
+  ok((await sync(g)).status === 200, "its own key: 200");
+
+  /* sold on: the history stays behind */
+  const nov = (await mailLogin("novi@example.si")).json;
+  ok((await pairF(f, nov.me.pair)).status === 204, "the feeder moves to another account");
+  const left = DEV_TABLES.map(t => t + "=" + env.DB.q("SELECT COUNT(*) AS n FROM " + t + " WHERE device_id = ?", f.id)[0].n).join(" ");
+  ok(left === "device_access=1 device_state=0 device_samples=0 device_log=0 device_cfg=0 device_cmds=0 device_prefs=0" &&
+     env.DB.q("SELECT account_id FROM device_access WHERE device_id = ?", f.id)[0].account_id ===
+     env.DB.q("SELECT id FROM accounts WHERE email = 'novi@example.si'")[0].id, "the new owner starts from nothing", left);
+  r = await sync(f);
+  ok(r.status === 200 && r.json.ev_ok === -1, "it syncs on (same key), from nothing", r.json);
+  /* the owner removes it: its data goes with it */
+  r = await call("POST", "/api/me/unpair", { token: lov.token, body: { id: f.id } });
+  ok(r.status === 200 && env.DB.q("SELECT COUNT(*) AS n FROM device_state WHERE device_id = ?", f.id)[0].n === 1, "the old owner cannot remove it");
+  r = await call("POST", "/api/me/unpair", { token: nov.token, body: { id: f.id } });
+  ok(r.status === 200 && DEV_TABLES.every(t => env.DB.q("SELECT COUNT(*) AS n FROM " + t + " WHERE device_id = ?", f.id)[0].n === 0),
+     "the owner removes it: everything about it gone");
+  ok((await sync(f)).status === 403, "and it is refused (403 pair) until paired again");
+  /* the account is deleted: its feeders' data goes */
+  r = await call("POST", "/api/me/delete", { token: lov.token, body: { confirm: "lovec@example.si" } });
+  ok(r.status === 200 && DEV_TABLES.every(t => env.DB.q("SELECT COUNT(*) AS n FROM " + t + " WHERE device_id = ?", g.id)[0].n === 0),
+     "deleting the account deletes its feeders' data");
+
+  /* a loop: 30 an hour */
+  const h = feeder("HF-0000C2", "5");
+  const nov2 = (await call("GET", "/api/me", { token: nov.token })).json;
+  ok((await pairF(h, nov2.pair)).status === 204, "(a third feeder)");
+  const codes = [];
+  for (let i = 0; i < 31; i++) codes.push((await sync(h)).status);
+  ok(codes.slice(0, 30).every(c => c === 200) && codes[30] === 429, "31st sync in an hour: 429", codes.slice(-2));
+  r = await sync(h, {}, { raw: "" });
+  ok(r.status === 413, "empty body: 413");
+  r = await call("GET", "/device/sync");
+  ok(r.status === 405 && !r.headers.get("Access-Control-Allow-Origin"), "GET: 405, no CORS");
+  env = Object.assign({}, env, { DEVICE_REPORT_KEY: undefined, DEVICE_KEY_WRAP: undefined });
+}
+
+console.log("an older database gets the new columns and tables");
+{
+  const save = { worker, env };
+  const D = d1();
+  D.exec("CREATE TABLE customers (id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT NOT NULL UNIQUE, name TEXT, phone TEXT, place TEXT, " +
+         "lang TEXT, news INTEGER NOT NULL DEFAULT 0, first_seen INTEGER NOT NULL, last_seen INTEGER NOT NULL, note TEXT)");
+  D.exec("CREATE TABLE accounts (id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT NOT NULL UNIQUE, customer_id INTEGER NOT NULL " +
+         "REFERENCES customers(id), google_sub TEXT UNIQUE, pair_code TEXT UNIQUE, created INTEGER NOT NULL, last_login INTEGER NOT NULL)");
+  D.exec("CREATE TABLE device_keys (device_id TEXT PRIMARY KEY, key_hash TEXT NOT NULL, account_id INTEGER NOT NULL " +
+         "REFERENCES accounts(id), created INTEGER NOT NULL)");
+  D.exec("INSERT INTO customers (email, first_seen, last_seen) VALUES ('stari@example.si', 1, 1)");
+  D.exec("INSERT INTO accounts (email, customer_id, pair_code, created, last_login) VALUES ('stari@example.si', 1, 'ABCDEFGH', 1, 1)");
+  D.exec("INSERT INTO device_keys VALUES ('HF-0000D1', 'h', 1, 1700000000000)");
+  worker = await load();
+  env = { DB: D, DEVICE_KEY_WRAP: WRAP_HEX };
+  const r = await sync(feeder("HF-0000D1", "6"));
+  ok(r.status === 403 && r.text.trim() === "pair", "a feeder paired before 3.1 is asked to pair again", r.text);
+  ok(D.q("SELECT sql FROM sqlite_master WHERE name = 'device_keys'")[0].sql.includes("key_enc"), "device_keys got key_enc");
+  ok(JSON.stringify(D.q("SELECT device_id, account_id, role, since FROM device_access")) ===
+     JSON.stringify([{ device_id: "HF-0000D1", account_id: 1, role: "owner", since: 1700000000000 }]), "device_access filled from device_keys");
+  ({ worker, env } = save);
 }
 
 console.log("the other routes still answer");

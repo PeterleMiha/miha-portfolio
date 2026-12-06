@@ -43,7 +43,7 @@ jobs:
         with:
           node-version: 24
 
-      - name: Account tests (e-mail and Google sign-in, profile, pairing, delete; other routes still answer)
+      - name: Account tests (e-mail and Google sign-in, profile, pairing, feeder sync, delete; other routes still answer)
         run: node tools/test-accounts.mjs
 
       - name: Deploy to Cloudflare
@@ -108,5 +108,17 @@ jobs:
           echo "HTTP $code"; cat pair.txt; echo
           if { [ "$code" != "400" ] && [ "$code" != "401" ]; } || grep -q history pair.txt; then
             echo "::error::/device/pair did not answer as the pairing route (HTTP $code)."
+            exit 1
+          fi
+
+      # Firmware 3.1 syncs at /device/sync over the modem's TLS. A call without the
+      # feeder's ID header is refused with 400 "id" before anything else is looked at.
+      - name: Smoke test (feeders reach /device/sync)
+        run: |
+          url="https://huntersfeeder.miha-peterlea.workers.dev/device/sync"
+          code=$(curl -s -o sync.txt -w '%{http_code}' -X POST "$url" -H 'Content-Type: application/json' -d '{"v":0}')
+          echo "HTTP $code"; cat sync.txt; echo
+          if [ "$code" != "400" ] || ! grep -q '^id' sync.txt; then
+            echo "::error::/device/sync did not answer as the sync route (HTTP $code)."
             exit 1
           fi

@@ -93,6 +93,11 @@ jobs:
             echo "::error::/auth/config is not on (HTTP $code). Check the Worker logs for schema_error, the D1 binding and RESEND_API_KEY."
             exit 1
           fi
+          # Google sign-in: GOOGLE_CLIENT_ID comes from wrangler.toml [vars] (2026-12-06)
+          if ! grep -q '"google":"[0-9]*-[a-z0-9]*\.apps\.googleusercontent\.com"' acc.json; then
+            echo "::error::/auth/config has no Google client ID - check [vars] GOOGLE_CLIENT_ID in worker/wrangler.toml."
+            exit 1
+          fi
 
       # A feeder pairs at /device/pair; a request with a wrong version is refused
       # (400, or 401 when DEVICE_REPORT_KEY is set), like a report.

@@ -9,6 +9,13 @@ compatibility_date = "2025-01-01"
 workers_dev = true
 keep_vars = true
 
+# Sign-in with Google (2026-12-06): the OAuth Web client's ID (Google Cloud ->
+# Google Auth Platform -> Clients -> "HuntersFeeder"). Public by design: every browser
+# that shows the Google button gets it from /auth/config. The client SECRET is not
+# used (the Worker only checks Google's signed ID token) and never goes in this file.
+[vars]
+GOOGLE_CLIENT_ID = "148331139476-g951rr8a9r4v0riijikobkmnibgkgr3s.apps.googleusercontent.com"
+
 # Keep the Worker's log lines (feeder update reports, refused reports, mail errors)
 # for a few days: Cloudflare -> Workers & Pages -> huntersfeeder -> Logs.
 [observability]

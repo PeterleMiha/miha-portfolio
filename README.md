@@ -295,12 +295,10 @@ Limits:
    - Only name and e-mail are asked for, which normally needs no Google review.
    - A logo does need one, so leave it out at first.
 5. Under **Clients**, choose **Create client** → **Web application**, then under **Authorised JavaScript origins** add `https://huntersfeeder.com` and `https://www.huntersfeeder.com`. No redirect URIs are needed.
-6. Copy the **Client ID** (`….apps.googleusercontent.com`). It is public, not a secret.
-7. In Cloudflare, open **Workers & Pages → huntersfeeder → Settings → Variables and Secrets → Add**:
-   - type **Text**;
-   - name `GOOGLE_CLIENT_ID`;
-   - value: the ID → **Deploy**.
-   `keep_vars` in `wrangler.toml` keeps it across deploys. The Google button then appears under the e-mail form.
+6. Copy the **Client ID** (`….apps.googleusercontent.com`). It is public, not a secret. The **Client secret** is not used: keep it out of this repository and out of Cloudflare.
+7. Put the ID in `worker/wrangler.toml` under `[vars]` as `GOOGLE_CLIENT_ID` and push. The deploy sends it with the Worker, and CI checks that `/auth/config` returns it. **Done 2026-12-06** (client "HuntersFeeder").
+   - A dashboard variable of the same name would be overwritten by the file on the next deploy, so change it in the file.
+   - @gmail.com addresses then get Google's button in place of *Nadaljuj*.
 
 **Tests:**
 - `node tools/test-accounts.mjs` (Node 22.13+) runs the Worker against a local D1, a mail catcher and a fake Google key: sign-in, limits, test mode, pairing, deletion, and the #30 table migration.

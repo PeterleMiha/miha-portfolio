@@ -1,0 +1,294 @@
+#!/usr/bin/env node
+/* HuntersFeeder simulator: one feeder that speaks firmware 3.1's cloud protocol
+   (worker/worker.js /device/pair and /device/sync; HuntersFeeder-V3
+   plan/portal-in-3.1-2026-12-06.md §3). With it the cloud and the portal can be tried
+   without hardware, and the firmware (step P4) has a reference that is known to work:
+   tools/test-accounts.mjs drives this same class against the real Worker code.
+
+   What the feeder must do, and this does:
+     - its own 32-byte key, made once and kept (the feeder: NVS; here ~/.hf-sim/<id>.json);
+     - pairs once with the account's code, signed with the report key all feeders share;
+     - seq one up on EVERY attempt, saved before the request leaves;
+     - X-HF-T = 0 until a signed answer gave it the time; 401 "time" -> 0, and again;
+     - applies nothing from an answer whose X-HF-Sig is wrong;
+     - drops its events up to ev_ok, and its event counter n never goes back;
+     - a signed 409 -> goes on from the cloud's last seq + 1;
+     - cfg: every key checked as the feeder's own /api/config would; ack {rev, ok, bad}
+       goes out with the next exchange;
+     - commands: runs each id once (keeps the last one run), reports done next time.
+
+   Use (Node 20 or newer):
+     node tools/hf-sim.mjs pair K7Q2-M9XD      a new simulated feeder joins the account with this code
+     node tools/hf-sim.mjs sync                 one exchange, prints what came back
+     node tools/hf-sim.mjs run [--every 120]    keeps exchanging (Ctrl+C stops)
+     node tools/hf-sim.mjs feed [--s 3]         a feeding as if from the app; goes out with the next exchange
+     node tools/hf-sim.mjs show                 its state (never the key)
+     node tools/hf-sim.mjs forget               deletes the simulated feeder here
+   Options: --id HF-XXXXXX when there is more than one, --url <Worker> (default: the live one).
+
+   Pairing needs the report key the real feeders share (the Worker's DEVICE_REPORT_KEY).
+   In PowerShell, from the firmware folder:
+     $env:HF_REPORT_KEY = python tools/hf_release.py report-key
+   It is read from the environment only, never printed or saved. A simulated feeder
+   shows in the portal like a real one; remove it there when done (Moj račun -> Poveži
+   napravo -> Upravljanje), then "forget" it here.                                      */
+import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+export const LIVE = "https://huntersfeeder.miha-peterlea.workers.dev";
+const hmac = (keyHex, text) => createHmac("sha256", Buffer.from(keyHex, "hex")).update(text, "utf8").digest("hex");
+const sameHex = (a, b) => typeof a === "string" && /^[0-9a-f]{64}$/i.test(a) &&
+  timingSafeEqual(Buffer.from(a.toLowerCase(), "hex"), Buffer.from(b, "hex"));
+
+/* The feeder's own checks for what the cloud may set (the firmware: /api/config). They
+   match the Worker's CLOUD_CFG; a key the feeder does not know is refused, not guessed. */
+const int = (lo, hi, step = 1) => v => Number.isInteger(v) && v >= lo && v <= hi && (v - lo) % step === 0;
+const bool = v => typeof v === "boolean";
+export const FEEDER_CFG = {
+  "sched.enabled": bool,
+  "sched.mode": v => v === "fixed" || v === "dusk",
+  "sched.time_local": v => typeof v === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(v),
+  "sched.dusk_offset_min": int(-360, 360),
+  "sched.run_ms": int(1000, 20000, 1000),
+  "motor.speed_pct": int(0, 100),
+  "sms.alert_level": int(0, 3),
+  "sms.alert_level_others": int(0, 3),
+  "sms.day_cap": int(5, 50, 5),
+  "sys.name": v => typeof v === "string" && v === v.trim() && Buffer.byteLength(v) <= 32 && !/[\u0000-\u001f\u007f]/.test(v),
+  "gnss.enabled": bool,
+  "geo.enabled": bool,
+  "geo.radius_m": int(10, 2000),
+  "pwr.mode": int(0, 2),
+  "cloud.sync_min": int(15, 1440),
+  "cloud.share_pos": bool
+};
+const DEFAULTS = {
+  "sched.enabled": true, "sched.mode": "fixed", "sched.time_local": "17:30", "sched.dusk_offset_min": -30, "sched.run_ms": 3000,
+  "motor.speed_pct": 100, "sms.alert_level": 2, "sms.alert_level_others": 1, "sms.day_cap": 20, "sys.name": "Simulator",
+  "gnss.enabled": true, "geo.enabled": false, "geo.radius_m": 200, "pwr.mode": 1, "cloud.sync_min": 30, "cloud.share_pos": false
+};
+const EVENTS_KEPT = 200;                  // the feeder's ring: the oldest unsent go first when it is full
+
+/* A feeder as it is kept between runs (JSON). */
+export function newFeeder(id) {
+  return {
+    id: id || "HF-" + randomBytes(3).toString("hex").toUpperCase(),
+    key: randomBytes(32).toString("hex"),
+    paired: false, seq: 0, n: -1, ev: [], cfg: Object.assign({}, DEFAULTS), rev: 0, ack: null, lastCmd: 0, done: [],
+    clock: false, skew: 0, batt: 92, feed: 70, pos: [45.64 + Math.random() * 0.05, 14.84 + Math.random() * 0.05], at: 0
+  };
+}
+
+export class SimFeeder {
+  /* s: the kept state (newFeeder); send(path, headers, body) -> {status, text, sig}; save(s) after every change. */
+  constructor(s, send, { save = () => {}, fw = "3.1.0" } = {}) {
+    this.s = s; this.send = send; this.keep = save; this.fw = fw;
+  }
+  save() { this.keep(this.s); }
+  now() { return Math.floor(Date.now() / 1000) + this.s.skew; }
+
+  event(k, d = {}) {
+    const s = this.s;
+    s.ev.push(Object.assign({ n: ++s.n, t: s.clock ? this.now() : 0, k }, d));
+    if (s.ev.length > EVENTS_KEPT) s.ev.splice(0, s.ev.length - EVENTS_KEPT);
+    this.save();
+  }
+  /* fs = seconds at full speed, the unit the portal turns into kg */
+  feed(ms, why) {
+    const s = this.s, fs = Math.round(ms / 1000 * s.cfg["motor.speed_pct"] / 10) / 10;
+    s.feed = Math.max(0, s.feed - fs * 0.8);
+    s.batt = Math.max(5, s.batt - 0.15);
+    this.event("feed", { ms, fs, why, end: s.feed > 0 ? "ok" : "empty" });
+    if (s.feed === 0) this.event("empty");
+  }
+  /* the scheduled feeding, if its time came since the last look (run mode) */
+  tick() {
+    const s = this.s, t = this.now(), at = this.nextFeed(s.at || t);
+    if (s.at && at !== null && at <= t) this.feed(s.cfg["sched.run_ms"], "sched");
+    s.at = t;
+    s.batt = Math.max(5, s.batt - 0.002);
+    this.save();
+  }
+  nextFeed(from) {
+    const c = this.s.cfg;
+    if (!c["sched.enabled"]) return null;
+    let hm = c["sched.time_local"].split(":").map(Number);
+    if (c["sched.mode"] === "dusk") { const m = 16 * 60 + 30 + c["sched.dusk_offset_min"]; hm = [Math.floor(m / 60), m % 60]; }
+    const d = new Date(from * 1000);
+    d.setHours(hm[0], hm[1], 0, 0);
+    let at = Math.floor(d.getTime() / 1000);
+    if (at <= from) at += 86400;
+    return at;
+  }
+  state() {
+    const s = this.s, st = Object.assign({}, s.cfg);
+    st["batt.pct"] = Math.round(s.batt);
+    st["batt.v"] = Math.round((3.3 + s.batt / 100 * 0.9) * 100) / 100;
+    st["feed.pct"] = Math.round(s.feed);
+    st["sig.pct"] = 52 + Math.floor(Math.random() * 12);
+    st["sig.op"] = "A1 SI";
+    st["next.at"] = s.clock ? this.nextFeed(this.now()) : null;
+    if (s.cfg["cloud.share_pos"]) { st["gnss.lat"] = s.pos[0]; st["gnss.lon"] = s.pos[1]; }
+    return st;
+  }
+
+  async pair(code, reportKey) {
+    const s = this.s, body = JSON.stringify({ v: 1, id: s.id, code, key: s.key, fw: this.fw, hw: "simulator" });
+    const headers = { "Content-Type": "application/json" };
+    if (reportKey) { headers["X-HF-Key"] = "1"; headers["X-HF-Sig"] = hmac(reportKey, body); }
+    let r;
+    try { r = await this.send("/device/pair", headers, body); } catch (e) { return { ok: false, why: "net: " + e.message }; }
+    if (r.status === 204) { s.paired = true; this.save(); }
+    return { ok: r.status === 204, status: r.status, why: r.text.trim().slice(0, 40) };
+  }
+
+  /* One exchange. retry: how many times a 409 or a 401 "time" may be put right at once. */
+  async sync(retry = 2) {
+    const s = this.s;
+    s.seq += 1;
+    this.save();                                       // before the request leaves: never the same seq twice
+    const body = { v: 1, id: s.id, fw: this.fw, seq: s.seq, state: this.state() };
+    if (s.ev.length) body.ev = s.ev.slice(0, 100);
+    if (s.ack) body.ack = s.ack;
+    if (s.done.length) body.done = s.done.slice(0, 20);
+    const text = JSON.stringify(body), T = s.clock ? this.now() : 0;
+    let r;
+    try {
+      r = await this.send("/device/sync", { "Content-Type": "application/json", "X-HF-Id": s.id, "X-HF-T": String(T),
+                                            "X-HF-Sig": hmac(s.key, T + "\n" + text) }, text);
+    } catch (e) { return { ok: false, why: "net: " + e.message }; }
+    const signed = sameHex(r.sig, hmac(s.key, "r\n" + s.seq + "\n" + r.text));
+    if (r.status === 409 && signed) {                  // the cloud took a higher seq once (an NVS restore, a copy)
+      s.seq = JSON.parse(r.text).seq;
+      this.save();
+      return retry ? this.sync(retry - 1) : { ok: false, status: 409, why: "seq" };
+    }
+    if (r.status === 401 && r.text.trim() === "time" && s.clock) {
+      s.clock = false;                                 // the clock is off: 0 until the cloud's answer sets it
+      this.save();
+      return retry ? this.sync(retry - 1) : { ok: false, status: 401, why: "time" };
+    }
+    if (r.status !== 200) return { ok: false, status: r.status, why: r.text.trim().slice(0, 40), pairAgain: r.status === 403 };
+    if (!signed) return { ok: false, status: 200, why: "unsigned" };   // applies nothing, sends it all again
+    const a = JSON.parse(r.text);
+
+    s.skew = a.t - Math.floor(Date.now() / 1000);
+    s.clock = true;
+    s.ev = s.ev.filter(e => e.n > a.ev_ok);
+    if (body.ack) s.ack = null;
+    if (body.done) s.done = s.done.slice(body.done.length);
+
+    let cfg = null;
+    if (a.cfg && a.cfg.rev > s.rev) {
+      const ok = [], bad = {};
+      for (const [k, v] of Object.entries(a.cfg.set || {})) {
+        if (!FEEDER_CFG[k]) bad[k] = "unknown";
+        else if (!FEEDER_CFG[k](v)) bad[k] = "range";
+        else { s.cfg[k] = v; ok.push(k); }
+      }
+      s.rev = a.cfg.rev;
+      s.ack = cfg = { rev: a.cfg.rev, ok, bad };
+    }
+    const ran = [];
+    for (const c of a.cmd || []) {
+      if (c.id <= s.lastCmd) continue;                 // ran already; its done may still be on the way
+      s.lastCmd = c.id;
+      const res = c.exp <= this.now() ? { ok: false, r: "expired" } : this.run(c);
+      s.done.push(Object.assign({ id: c.id }, res));
+      ran.push(Object.assign({ c: c.c }, res));
+    }
+    this.save();
+    return { ok: true, status: 200, seq: s.seq, ev_ok: a.ev_ok, cfg, cmd: ran, next_s: a.next_s,
+             again: !!(s.ack || s.done.length) || ran.some(x => x.c === "sync") };
+  }
+
+  run(c) {
+    const s = this.s, a = c.a || {};
+    if (c.c === "feed.now") { this.feed(a.s ? a.s * 1000 : s.cfg["sched.run_ms"], "cloud"); return { ok: true }; }
+    if (c.c === "feed.stop") return { ok: true, r: "idle" };
+    if (c.c === "sync") return { ok: true };
+    if (c.c === "gnss.fix") {
+      if (!s.cfg["gnss.enabled"]) return { ok: false, r: "gnss_off" };
+      s.pos = [s.pos[0] + (Math.random() - 0.5) * 1e-4, s.pos[1] + (Math.random() - 0.5) * 1e-4];
+      if (s.cfg["cloud.share_pos"]) this.event("pos", { lat: s.pos[0], lon: s.pos[1], acc: 8 });
+      return { ok: true };
+    }
+    return { ok: false, r: "unknown" };
+  }
+}
+
+/* ---------- the command line ---------- */
+function cli(argv) {
+  const opt = {}, args = [];
+  for (let i = 0; i < argv.length; i++) {
+    if (argv[i].startsWith("--")) opt[argv[i].slice(2)] = argv[i + 1] !== undefined && !argv[i + 1].startsWith("--") ? argv[++i] : true;
+    else args.push(argv[i]);
+  }
+  return { cmd: args[0], arg: args[1], opt };
+}
+async function main() {
+  const { cmd, arg, opt } = cli(process.argv.slice(2));
+  const dir = path.join(os.homedir(), ".hf-sim"), url = String(opt.url || process.env.HF_URL || LIVE).replace(/\/+$/, "");
+  const fileOf = id => path.join(dir, id + ".json");
+  const send = async (p, headers, body) => {
+    const res = await fetch(url + p, { method: "POST", headers, body });
+    return { status: res.status, text: await res.text(), sig: res.headers.get("X-HF-Sig") };
+  };
+  const save = s => { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(fileOf(s.id), JSON.stringify(s, null, 1)); };
+  const open = () => {
+    let id = opt.id;
+    if (!id) {
+      const all = fs.existsSync(dir) ? fs.readdirSync(dir).filter(f => /^HF-[0-9A-F]{6}\.json$/.test(f)) : [];
+      if (all.length !== 1) throw new Error(all.length ? "several feeders here, give --id: " + all.map(f => f.slice(0, 9)).join(" ")
+                                                       : "no simulated feeder yet: pair one first");
+      id = all[0].slice(0, 9);
+    }
+    if (!fs.existsSync(fileOf(id))) throw new Error("no simulated feeder " + id);
+    return new SimFeeder(JSON.parse(fs.readFileSync(fileOf(id), "utf8")), send, { save });
+  };
+  const print = (label, r) => console.log(label + " " + JSON.stringify(r));
+
+  if (cmd === "pair") {
+    if (!arg) throw new Error("pair <code>: the code from Moj račun -> Poveži napravo");
+    const key = process.env.HF_REPORT_KEY || "";
+    if (key && !/^[0-9a-f]{64}$/i.test(key)) throw new Error("HF_REPORT_KEY is not 64 hex digits");
+    if (opt.id && fs.existsSync(fileOf(opt.id))) throw new Error(opt.id + " exists here already");
+    const f = new SimFeeder(newFeeder(opt.id), send, { save });
+    const r = await f.pair(arg, key.toLowerCase());
+    if (r.ok) { console.log("paired " + f.s.id + " (kept in " + fileOf(f.s.id) + ")"); f.save(); f.event("boot", { why: "power" }); }
+    else print("not paired", r.status === 401 ? Object.assign(r, { hint: "set HF_REPORT_KEY (see the top of this file)" }) : r);
+    return;
+  }
+  if (cmd === "sync") { const f = open(); f.tick(); print("sync", await f.sync()); return; }
+  if (cmd === "run") {
+    const f = open(), every = opt.every ? Math.max(120, Number(opt.every) || 0) : 0;   // the cloud takes 30 an hour
+    for (;;) {
+      f.tick();
+      const r = await f.sync();
+      print(new Date().toLocaleTimeString() + " sync", r);
+      if (r.pairAgain) return;
+      const wait = r.again ? 30 : every || (r.next_s || 1800);
+      await new Promise(ok => setTimeout(ok, wait * 1000));
+    }
+  }
+  if (cmd === "feed") {
+    const f = open(), s = Number(opt.s) || f.s.cfg["sched.run_ms"] / 1000;
+    if (!(s >= 1 && s <= 20)) throw new Error("--s 1..20");
+    f.feed(Math.round(s) * 1000, "app");
+    console.log("fed " + Math.round(s) + " s; goes out with the next sync");
+    return;
+  }
+  if (cmd === "show") { const f = open(), s = Object.assign({}, f.s); delete s.key; console.log(JSON.stringify(s, null, 1)); return; }
+  if (cmd === "forget") {
+    const f = open();
+    fs.unlinkSync(fileOf(f.s.id));
+    console.log("forgot " + f.s.id + " here; remove it in the portal too (Moj račun -> Poveži napravo -> Upravljanje)");
+    return;
+  }
+  console.log("node tools/hf-sim.mjs pair <code> | sync | run [--every s] | feed [--s n] | show | forget   [--id HF-XXXXXX] [--url ...]");
+}
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url))
+  main().catch(e => { console.error("hf-sim: " + e.message); process.exit(1); });

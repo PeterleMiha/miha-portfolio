@@ -12,6 +12,7 @@
 import { DatabaseSync } from "node:sqlite";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import path from "node:path";
+import { SimFeeder, newFeeder } from "./hf-sim.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const workerUrl = pathToFileURL(path.join(here, "..", "worker", "worker.js")).href;
@@ -899,6 +900,59 @@ console.log("the portal reads and steers a feeder");
   r = await call("POST", "/api/me/unpair", { token: oth.token, body: { id: f.id } });
   ok(env.DB.q("SELECT role FROM device_access WHERE device_id = ?", f.id).map(x => x.role).join() === "owner" &&
      env.DB.q("SELECT COUNT(*) AS n FROM device_state WHERE device_id = ?", f.id)[0].n === 1, "a member leaving takes nothing from the owner");
+  env = Object.assign({}, env, { DEVICE_REPORT_KEY: undefined, DEVICE_KEY_WRAP: undefined });
+}
+
+console.log("the simulator does what firmware 3.1 must (tools/hf-sim.mjs)");
+{
+  freshIp();
+  env = Object.assign({}, env, { DEVICE_REPORT_KEY: KEY_HEX, DEVICE_KEY_WRAP: WRAP_HEX });
+  const own = (await mailLogin("simulator@example.si")).json;
+  const send = async (p, headers, raw) => {
+    const r = await call("POST", p, { raw, headers });
+    return { status: r.status, text: r.text, sig: r.headers.get("X-HF-Sig") };
+  };
+  const api = (m, p, body) => call(m, p, { token: own.token, body });
+  const f = new SimFeeder(newFeeder("HF-00051A"), send);
+  const P = "/api/device/HF-00051A";
+  ok(/^[0-9a-f]{64}$/.test(f.s.key) && f.s.seq === 0 && !f.s.clock, "a new feeder: its own key, seq 0, no clock");
+  let r = await new SimFeeder(newFeeder("HF-00051B"), send).pair(own.me.pair);
+  ok(!r.ok && r.status === 401, "pairing without the report key: refused", r);
+  r = await f.pair(own.me.pair, KEY_HEX);
+  ok(r.ok && f.s.paired, "pairs with the account's code", r);
+  f.feed(3000, "app");
+  ok(f.s.ev.length === 1 && f.s.ev[0].t === 0, "(a feeding before it has the time: t = 0)");
+  r = await f.sync();
+  ok(r.ok && r.ev_ok === 0 && f.s.ev.length === 0 && f.s.clock && Math.abs(f.s.skew) < 5 && r.next_s === 1800,
+     "first exchange: the event taken and dropped, the clock from the signed answer", r);
+  ok((await api("POST", P + "/cfg", { set: { "sched.run_ms": 5000, "cloud.share_pos": true } })).status === 200 &&
+     (await api("POST", P + "/cmd", { c: "feed.now", a: { s: 4 } })).status === 200, "(the owner changes two settings and feeds now)");
+  r = await f.sync();
+  ok(r.ok && r.cfg && r.cfg.ok.join() === "sched.run_ms,cloud.share_pos" && f.s.cfg["sched.run_ms"] === 5000 &&
+     r.cmd.length === 1 && r.cmd[0].ok && f.s.ev.length === 1 && f.s.ev[0].why === "cloud" && f.s.ev[0].ms === 4000 && r.again,
+     "the settings applied, the command run once, both to report", r);
+  r = await f.sync();
+  ok(r.ok && !r.cfg && r.cmd.length === 0 && !f.s.ack && f.s.done.length === 0 && !r.again, "reported; nothing comes twice", r);
+  let dt = (await api("GET", P + "?days=7")).json;
+  ok(dt.cfg.pending.length === 0 && dt.cfg.acked_rev === dt.cfg.rev && dt.cfg.ack.ok.length === 2 && dt.cmds[0].status === "ok" &&
+     dt.log.some(e => e.k === "feed" && e.d.why === "cloud" && e.d.ms === 4000) && typeof dt.state["gnss.lat"] === "number",
+     "the portal: settings confirmed, the command done, its feeding, the position now shared", { cfg: dt.cfg, cmds: dt.cmds });
+  const seqNow = f.s.seq;
+  f.s.seq = 1;                                       // an NVS restore brought an old seq back
+  r = await f.sync();
+  ok(r.ok && f.s.seq === seqNow + 1, "an old seq: the signed 409 puts it right and the exchange goes through", { r, seq: f.s.seq });
+  f.s.skew = 3600;                                   // the clock an hour ahead
+  r = await f.sync();
+  ok(r.ok && Math.abs(f.s.skew) < 5 && f.s.clock, "a clock an hour off: 401 time, again with 0, then the cloud's time", r);
+  ok((await api("POST", P + "/cfg", { set: { "motor.speed_pct": 60 } })).status === 200, "(another setting)");
+  const forged = new SimFeeder(f.s, async (...a) => Object.assign(await send(...a), { sig: "00".repeat(32) }));
+  r = await forged.sync();
+  ok(!r.ok && r.why === "unsigned" && f.s.cfg["motor.speed_pct"] === 100, "an answer with a wrong signature: nothing applied", r);
+  r = await f.sync();
+  ok(r.ok && r.cfg && f.s.cfg["motor.speed_pct"] === 60, "the next good answer brings it again", r);
+  ok((await api("POST", "/api/me/unpair", { id: "HF-00051A" })).status === 200, "(the owner removes it in the portal)");
+  r = await f.sync();
+  ok(!r.ok && r.status === 403 && r.pairAgain, "removed: 403, the feeder asks to pair again", r);
   env = Object.assign({}, env, { DEVICE_REPORT_KEY: undefined, DEVICE_KEY_WRAP: undefined });
 }
 

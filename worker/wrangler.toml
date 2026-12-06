@@ -30,3 +30,10 @@ enabled = true
 binding = "DB"
 database_name = "huntersfeeder"
 database_id = "90cfc0e9-f6c0-4d4d-877d-c6e959b6e08f"
+
+# Bambi's fallback models (worker.js askAI): gemini-2.5-flash, then gemini-2.5-flash-lite
+# (same GEMINI_API_KEY, its own quota). Optional: secret GROQ_API_KEY. Cloudflare Workers AI
+# is NOT bound (2026-12-06): the deploy token may lack the permission, which would stop the
+# whole deploy, and the knowledge (~25k tokens) does not fit its 70B model anyway. To try it:
+# [ai]
+# binding = "AI"

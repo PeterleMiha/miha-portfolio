@@ -303,15 +303,18 @@ The menu (burger, top right) has these items. Names in Slovenian, then English:
   sign-in is switched on); with any other address (e.g. @siol.net) you get a 6-digit code
   and a link by e-mail and type the code. "Prijava" with an address that has no account
   offers "Ustvari račun" (Create account). One account per e-mail address. The account is
-  free. Inside: the account's pairing code (8 characters, e.g. K7Q2-M9XD) to
-  link feeders, the list of linked feeders (with "Odstrani" / Remove), profile (name,
-  phone, place), e-mail settings, sign out, download my data, delete account. Feeders
-  accept the code from software 3.1 (being prepared): in the feeder app Meni -> Naprava ->
-  Spletni račun, or by SMS "POVEZI <code>" (English "LINK <code>") from the master phone.
-  Seeing and changing a feeder's settings in the portal also comes with 3.1, free. Photos,
-  animal recognition (AI) and phone alerts are shown greyed out: they are for the next
-  hardware version with a camera and a faster mobile network (Cat-1). Until e-mail
-  sign-in is switched on for everyone, the page says it opens soon.
+  free. Inside, like an app: a menu with the feeders (Pregled, Hranjenja, Nastavitve,
+  Baterija, Lokacija), "Poveži napravo" (Link a device), "Osebni podatki", "Prijava in
+  podatki". Before any feeder sends data, a grey "Moj krmilnik" shows every section with
+  empty charts and only "Poveži napravo" is lit. Linking a feeder (software 3.1, being
+  prepared): in Poveži napravo tap "Ustvari kodo" (Make a code: 8 characters, e.g.
+  K7Q2-M9XD, valid 30 minutes), type it into the feeder app (Meni -> Naprava -> Spletni
+  račun) or send the SMS "POVEZI <code>" (English "LINK <code>") from the master phone.
+  The feeder then shows a six-digit check number; the same number appears in the portal
+  under "Čaka na tvojo potrditev" - tap "Potrdi" (Confirm) only if they match, "Zavrni"
+  (Refuse) for a feeder you do not know. This is so nobody can join someone else's account
+  by guessing codes. The feeder's data appears after its next call (at most 30 min).
+  Profile (name, phone, place), e-mail settings, sign out, download my data, delete account.
 - "Posodobitev programa" / Software update: https://huntersfeeder.com/posodobitev.html
   (menu and footer). A step-by-step guide: shows the latest version (currently read from
   fw/latest.json), asks how to update, and has the "Prenesi posodobitev" download button. How to update the feeder: battery at least

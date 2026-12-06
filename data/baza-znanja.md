@@ -790,10 +790,13 @@ Brez obljubljenih datumov. Vrstni red se lahko spremeni.
   omrežij v vsaki državi; 2G se v nekaterih državah ukinja).
 - **Spletni portal (Moj račun, racun.html):** zavihka Prijava in Registracija, brez gesla:
   z Gmail naslovom se nadaljuje z Googlom, z drugim naslovom (npr. @siol.net) pride koda po
-  e-pošti. En račun na e-poštni naslov, brezplačno. V portalu je koda računa (8 znakov, npr. K7Q2-M9XD), s katero povežeš
-  krmilnike. Krmilnik kodo sprejme s programom **3.1** (v pripravi): v aplikaciji Meni → Naprava →
-  Spletni račun ali s SMS **POVEZI koda** (angl. LINK) z glavnega telefona. S programom 3.1 pride
-  tudi pregled in spreminjanje nastavitev v portalu, brezplačno.
+  e-pošti. En račun na e-poštni naslov, brezplačno. Povezovanje (program **3.1**, v pripravi):
+  v portalu Poveži napravo → **Ustvari kodo** (8 znakov, npr. K7Q2-M9XD, velja 30 minut), nato v
+  aplikaciji Meni → Naprava → Spletni račun ali s SMS **POVEZI koda** (angl. LINK) z glavnega
+  telefona. Krmilnik pokaže šestmestno **kontrolno številko**; ista se pojavi v portalu pod »Čaka na
+  tvojo potrditev« – **Potrdi** samo, če se ujemata (zaščita, da se nihče ne more z ugibanjem kod
+  povezati na tuj račun). Podatki pridejo ob naslednjem javljanju (največ 30 min). Dokler krmilnik
+  ne pošlje podatkov, so razdelki v portalu sivi, osvetljen je samo Poveži napravo.
 - **Kamera, galerija slik, prepoznavanje živali (AI) in obvestila na telefon:** za naslednjo
   različico strojne opreme s hitrejšim mobilnim omrežjem (Cat-1). V portalu so že vidni, a sivi.
 

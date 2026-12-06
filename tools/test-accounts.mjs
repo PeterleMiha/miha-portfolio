@@ -236,7 +236,7 @@ let tok;
   const me = r.json.me;
   ok(me.email === "janez.novak@gmail.com" && me.name === "Janez N." && me.phone === "041 123 456" && me.news === true && me.lang === "sl",
      "joined the contact-form customer, details kept", me);
-  ok(/^[0-9A-HJKMNP-TV-Z]{8}$/.test(me.pair), "a pairing code: 8 characters, no I L O U", me.pair);
+  ok(me.pair === "" && me.pair_exp === null, "no pairing code until the owner asks for one", me.pair);
   ok(me.sessions === 1 && me.devices.length === 0 && me.google === false, "one session, no feeders, no Google", me);
   ok(r.json.expires - Date.now() > 29 * 86400000, "session lasts 30 days");
   const ses = env.DB.q("SELECT token_hash FROM sessions");
@@ -256,8 +256,10 @@ console.log("a new person signs up");
   ok(r.status === 200 && r.json.me.name === "" && r.json.me.lang === "de" && r.json.me.news === false,
      "new customer, page language, no news by default", r.json.me);
   ok(/^Dein Anmeldecode/.test(lastMail().subject), "the mail was in German", lastMail().subject);
-  const pairs = env.DB.q("SELECT pair_code FROM accounts").map(x => x.pair_code);
-  ok(pairs.length === 2 && pairs[0] !== pairs[1], "each account its own pairing code", pairs);
+  const p1 = (await call("POST", "/api/me/pair", { token: tok })).json, p2 = (await call("POST", "/api/me/pair", { token: r.json.token })).json;
+  ok(/^[0-9A-HJKMNP-TV-Z]{8}$/.test(p1.pair) && p1.pair_exp - Date.now() > 29 * 60000 && p1.pair_exp - Date.now() <= 30 * 60000,
+     "a pairing code when asked: 8 characters (no I L O U), valid 30 minutes", p1);
+  ok(/^[0-9A-HJKMNP-TV-Z]{8}$/.test(p2.pair) && p1.pair !== p2.pair, "each account its own pairing code", [p1.pair, p2.pair]);
 }
 
 console.log("Prijava and Registracija");
@@ -414,8 +416,8 @@ console.log("Google joins the e-mail account");
      "same account, now with Google, two sessions", r.json.me);
   ok(env.DB.q("SELECT COUNT(*) AS n FROM accounts WHERE email = 'janez.novak@gmail.com'")[0].n === 1, "no second account");
   const g = await login(await mint({ sub: "3003", email: "petra@example.si", name: "  Petra\u0007 Kos " }), "it");
-  ok(g.status === 200 && g.json.me.name === "Petra Kos" && g.json.me.lang === "it" && /^[0-9A-HJKMNP-TV-Z]{8}$/.test(g.json.me.pair),
-     "a new person by Google: name from Google, page language, a pairing code", g.json.me);
+  ok(g.status === 200 && g.json.me.name === "Petra Kos" && g.json.me.lang === "it" && g.json.me.pair === "",
+     "a new person by Google: name from Google, page language, no pairing code until asked", g.json.me);
   const back = await mailLogin("petra@example.si");
   ok(back.status === 200 && back.json.me.google === true && back.json.me.name === "Petra Kos", "and later by e-mail: the same account", back.json.me);
 }
@@ -459,11 +461,21 @@ async function pair(body, { sign = true, sig } = {}) {
   const r = await call("POST", "/device/pair", { raw, headers });
   return r;
 }
+/* a pairing code asked for in Poveži napravo (it lives 30 minutes), the owner's
+   confirmation, and the check number both sides show before it */
+const codeOf = async token => (await call("POST", "/api/me/pair", { token })).json.pair;
+const confirmOf = (token, id) => call("POST", "/api/me/confirm", { token, body: { id } });
+async function checkOf(keyHex, id) {
+  const k = await crypto.subtle.importKey("raw", Buffer.from(keyHex, "hex"), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const m = Buffer.from(await crypto.subtle.sign("HMAC", k, new TextEncoder().encode("HF-PAIR\n" + id)));
+  return String(m.readUInt32BE(0) % 1000000).padStart(6, "0");
+}
 {
   freshIp();
   env = Object.assign({}, env, { DEVICE_REPORT_KEY: KEY_HEX });
   let me = (await call("GET", "/api/me", { token: tok })).json;
-  const code = me.pair;
+  ok(me.pair === "", "(no live code yet)");
+  const code = await codeOf(tok);
   const dev = { v: 1, id: "HF-2C19E4", code, key: fkey("a"), fw: "3.1.0", hw: "HF-V3", mac: "24:6F:28:2C:19:E4" };
   let r = await pair(dev, { sign: false });
   ok(r.status === 401 && r.text.trim() === "key", "unsigned: 401", r.text);
@@ -481,8 +493,14 @@ async function pair(body, { sign = true, sig } = {}) {
   ok(r.status === 204 && !r.headers.get("Access-Control-Allow-Origin"), "paired: 204, no CORS", r.text);
   ok(!JSON.stringify(env.DB.q("SELECT * FROM device_keys")).includes(fkey("a")), "only the key's SHA-256 stored");
   me = (await call("GET", "/api/me", { token: tok })).json;
-  ok(me.devices.length === 1 && me.devices[0].id === "HF-2C19E4" && me.devices[0].fw === "3.1.0" && me.devices[0].paired > 0,
-     "the portal lists it", me.devices);
+  const chk = await checkOf(fkey("a"), "HF-2C19E4");
+  ok(me.devices.length === 1 && me.devices[0].id === "HF-2C19E4" && me.devices[0].fw === "3.1.0" && me.devices[0].paired > 0 &&
+     me.devices[0].pending === true && me.devices[0].check === chk && /^\d{6}$/.test(chk),
+     "the portal lists it as waiting, with the feeder's check number", me.devices);
+  ok((await call("GET", "/api/devices", { token: tok })).json.devices.length === 0 &&
+     (await call("GET", "/api/device/HF-2C19E4", { token: tok })).status === 404 &&
+     env.DB.q("SELECT * FROM device_access WHERE device_id = 'HF-2C19E4'").length === 0,
+     "waiting: the account cannot see or steer it yet");
   r = await pair(dev);
   ok(r.status === 204 && env.DB.rows("device_keys") === 1, "pairing again with the same code: 204, nothing new");
   r = await pair(Object.assign({}, dev, { key: fkey("b") }));
@@ -491,19 +509,37 @@ async function pair(body, { sign = true, sig } = {}) {
   r = await pair(Object.assign({}, dev, { id: "HF-00000A", key: fkey("c"), code: typed }));
   ok(r.status === 204, "code as a person types it (" + typed + "): pairs", r.text);
 
+  /* the owner confirms; nobody else can */
+  const petra = (await mailLogin("petra@example.si")).json;
+  r = await confirmOf(petra.token, "HF-2C19E4");
+  ok(r.status === 404 && r.json.error === "device", "another account cannot confirm it", r.json);
+  r = await confirmOf(tok, "nope");
+  ok(r.status === 400 && r.json.error === "id", "confirm: a bad ID refused", r.json);
+  r = await confirmOf(tok, "HF-2C19E4");
+  ok(r.status === 200 && r.json.devices.find(x => x.id === "HF-2C19E4").pending === false &&
+     r.json.devices.find(x => x.id === "HF-2C19E4").check === null, "confirmed: no longer waiting", r.json.devices);
+  ok((await call("GET", "/api/devices", { token: tok })).json.devices.map(x => x.id + ":" + x.role).join() === "HF-2C19E4:owner",
+     "confirmed: the account sees it as its owner");
+  r = await pair(dev);
+  ok(r.status === 204 && env.DB.q("SELECT pending FROM device_keys WHERE device_id = 'HF-2C19E4'")[0].pending === 0,
+     "paired again later to the same account: stays confirmed");
+
   r = await call("POST", "/api/me/pair", { token: tok });
   ok(r.status === 200 && /^[0-9A-HJKMNP-TV-Z]{8}$/.test(r.json.pair) && r.json.pair !== code && r.json.devices.length === 2,
      "Nova koda: a new code, the feeders stay", r.json);
   r = await pair(Object.assign({}, dev, { id: "HF-00000B", key: fkey("d") }));
   ok(r.status === 404, "the old code no longer pairs", r.text);
 
-  /* sold on: Petra types her code into Janez's feeder */
-  const petra = (await mailLogin("petra@example.si")).json;
-  r = await pair(Object.assign({}, dev, { code: petra.me.pair }));
+  /* sold on: Petra types her code into Janez's feeder; she must confirm it too */
+  const pcode = await codeOf(petra.token);
+  r = await pair(Object.assign({}, dev, { code: pcode }));
   ok(r.status === 204, "the feeder (with its key) moves to Petra's account");
-  ok((await call("GET", "/api/me", { token: tok })).json.devices.every(x => x.id !== "HF-2C19E4"), "gone from Janez's list");
+  ok((await call("GET", "/api/me", { token: tok })).json.devices.every(x => x.id !== "HF-2C19E4") &&
+     (await call("GET", "/api/devices", { token: tok })).json.devices.length === 0, "gone from Janez's list and portal");
   let pme = (await call("GET", "/api/me", { token: petra.token })).json;
-  ok(pme.devices.length === 1 && pme.devices[0].id === "HF-2C19E4", "in Petra's list", pme.devices);
+  ok(pme.devices.length === 1 && pme.devices[0].id === "HF-2C19E4" && pme.devices[0].pending === true, "in Petra's list, waiting", pme.devices);
+  ok((await confirmOf(petra.token, "HF-2C19E4")).status === 200 &&
+     (await call("GET", "/api/devices", { token: petra.token })).json.devices.length === 1, "Petra confirms it: in her portal");
 
   r = await call("POST", "/api/me/unpair", { token: tok, body: { id: "HF-2C19E4" } });
   ok(r.status === 200 && (await call("GET", "/api/me", { token: petra.token })).json.devices.length === 1,
@@ -513,15 +549,24 @@ async function pair(body, { sign = true, sig } = {}) {
   r = await call("POST", "/api/me/unpair", { token: petra.token, body: { id: "HF-2C19E4" } });
   ok(r.status === 200 && r.json.devices.length === 0 && env.DB.q("SELECT * FROM device_keys WHERE device_id = 'HF-2C19E4'").length === 0,
      "Petra removes it: off her list, its key forgotten", r.json);
-  r = await pair(Object.assign({}, dev, { code: petra.me.pair, key: fkey("e") }));
+  r = await pair(Object.assign({}, dev, { code: pcode, key: fkey("e") }));
   ok(r.status === 204, "after removal a wiped feeder (new key) pairs again", r.text);
+  r = await call("POST", "/api/me/unpair", { token: petra.token, body: { id: "HF-2C19E4" } });
+  ok(r.status === 200 && env.DB.q("SELECT * FROM device_keys WHERE device_id = 'HF-2C19E4'").length === 0,
+     "a waiting feeder the owner does not know: Zavrni (unpair) forgets it");
 
   const codes = [];
   for (let i = 0; i < 11; i++) codes.push((await pair(Object.assign({}, dev, { id: "HF-0000FF", code: "ZZZZZZZZ" }))).status);
   ok(codes[9] === 404 && codes[10] === 429, "11 pairings of one feeder in an hour: 429", codes.slice(-2));
   env = Object.assign({}, env, { DEVICE_REPORT_KEY: undefined });
-  r = await pair(Object.assign({}, dev, { id: "HF-0000EE", code: petra.me.pair, key: fkey("f") }), { sign: false });
+  r = await pair(Object.assign({}, dev, { id: "HF-0000EE", code: pcode, key: fkey("f") }), { sign: false });
   ok(r.status === 204, "without DEVICE_REPORT_KEY the Worker takes it unsigned (as reports)", r.text);
+
+  /* the code lives 30 minutes */
+  shift += 31 * 60000;
+  ok((await call("GET", "/api/me", { token: petra.token })).json.pair === "", "after 30 minutes the portal shows no code");
+  r = await pair(Object.assign({}, dev, { id: "HF-0000ED", code: pcode, key: fkey("8") }), { sign: false });
+  ok(r.status === 404 && r.text.trim() === "code", "an expired code does not pair: 404 code", r.text);
   r = await call("GET", "/device/pair");
   ok(r.status === 405, "GET: 405");
 }
@@ -582,7 +627,7 @@ console.log("delete the account");
   freshIp();
   const now = Date.now();
   const jan = env.DB.q("SELECT customer_id FROM accounts WHERE email = 'janez.novak@gmail.com'")[0].customer_id;
-  const code = (await call("GET", "/api/me", { token: tok })).json.pair;
+  const code = await codeOf(tok);
   env = Object.assign({}, env, { DEVICE_REPORT_KEY: undefined });
   ok((await pair({ v: 1, id: "HF-ABCDEF", code, key: fkey("9"), fw: "3.1.0" }, { sign: false })).status === 204, "(a feeder paired first)");
   let r = await call("POST", "/api/me/delete", { token: tok, body: { confirm: "someone@else.si" } });
@@ -598,10 +643,10 @@ console.log("delete the account");
      env.DB.q("SELECT * FROM device_keys WHERE device_id = 'HF-ABCDEF'").length === 0, "its feeder let go, key forgotten");
   ok(env.DB.q("SELECT COUNT(*) AS n FROM login_codes WHERE email = 'janez.novak@gmail.com'")[0].n === 0, "its sign-in codes gone");
   ok(env.DB.q("SELECT COUNT(*) AS n FROM tickets")[0].n === 1, "the inquiry stays (and the page says so)");
-  ok(env.DB.q("SELECT d.id FROM devices d JOIN customers c ON c.id = d.customer_id WHERE c.email = 'petra@example.si'").length === 2,
-     "the other customer's feeders untouched");
+  ok(env.DB.q("SELECT d.id FROM devices d JOIN customers c ON c.id = d.customer_id WHERE c.email = 'petra@example.si'").length === 1,
+     "the other customer's feeder (HF-0000EE) untouched");
   const again = await mailLogin("janez.novak@gmail.com");
-  ok(again.status === 200 && again.json.me.name === "" && again.json.me.google === false && again.json.me.pair,
+  ok(again.status === 200 && again.json.me.name === "" && again.json.me.google === false && again.json.me.pair === "",
      "signing in later starts a fresh account on the same customer row", again.json.me);
   void now;
 }
@@ -623,6 +668,8 @@ async function sync(f, body = {}, { t = sec(), sig, id = f.id, raw, seq } = {}) 
   return r;
 }
 const pairF = async (f, code) => pair({ v: 1, id: f.id, code, key: f.key, fw: "3.1.0" });
+/* pairs with a fresh code from the account and, when that worked, its owner confirms it */
+const pairOk = async (f, token) => { const r = await pairF(f, await codeOf(token)); if (r.status === 204) await confirmOf(token, f.id); return r; };
 const stateOf = id => JSON.parse(env.DB.q("SELECT state FROM device_state WHERE device_id = ?", id)[0].state);
 const DEV_TABLES = ["device_access", "device_state", "device_samples", "device_log", "device_cfg", "device_cmds", "device_prefs"];
 
@@ -632,15 +679,15 @@ console.log("a paired feeder syncs");
   env = Object.assign({}, env, { DEVICE_REPORT_KEY: KEY_HEX, DEVICE_KEY_WRAP: undefined });
   const lov = (await mailLogin("lovec@example.si")).json;
   const f = feeder("HF-5A1B2C", "1");
-  ok((await pairF(f, lov.me.pair)).status === 204, "(paired while the Worker has no DEVICE_KEY_WRAP)");
+  ok((await pairOk(f, lov.token)).status === 204, "(paired while the Worker has no DEVICE_KEY_WRAP)");
   let r = await sync(f);
   ok(r.status === 503 && r.text.trim() === "config", "no DEVICE_KEY_WRAP: 503 config", r.text);
   env = Object.assign({}, env, { DEVICE_KEY_WRAP: "abc" });
-  ok((await sync(f)).status === 503 && (await pairF(f, lov.me.pair)).status === 503, "a DEVICE_KEY_WRAP that is not 64 hex: 503 for sync and pair");
+  ok((await sync(f)).status === 503 && (await pairOk(f, lov.token)).status === 503, "a DEVICE_KEY_WRAP that is not 64 hex: 503 for sync and pair");
   env = Object.assign({}, env, { DEVICE_KEY_WRAP: WRAP_HEX });
   r = await sync(f);
   ok(r.status === 403 && r.text.trim() === "pair", "paired before the secret existed: 403 pair", r.text);
-  ok((await pairF(f, lov.me.pair)).status === 204, "pairs again (same code, same key)");
+  ok((await pairOk(f, lov.token)).status === 204, "pairs again (same code, same key)");
   const kr = env.DB.q("SELECT key_enc FROM device_keys WHERE device_id = ?", f.id)[0];
   ok(/^1\.[A-Za-z0-9_-]{16}\.[A-Za-z0-9_-]{60,}$/.test(kr.key_enc) && !kr.key_enc.includes(f.key), "key kept encrypted (key_enc), never as is", kr);
   ok(env.DB.q("SELECT role FROM device_access WHERE device_id = ?", f.id).map(x => x.role).join() === "owner", "the account is its owner (device_access)");
@@ -748,16 +795,22 @@ console.log("a paired feeder syncs");
   ok(r.json.cmd.length === 0 && cmdOf(c1).status === "ok" && cmdOf(c1).result === "3 s" && cmdOf(c2).status === "fail",
      "done: ok / fail kept, not sent again", [cmdOf(c1), cmdOf(c2)]);
 
+  /* paired, but its owner has not confirmed it yet */
+  const w = feeder("HF-0000C0", "6");
+  ok((await pairF(w, await codeOf(lov.token))).status === 204 && (r = await sync(w)).status === 403 && r.text.trim() === "confirm",
+     "paired but not confirmed: 403 confirm", r && r.text);
+  ok((await confirmOf(lov.token, w.id)).status === 200 && (await sync(w)).status === 200, "confirmed: it syncs");
+
   /* someone else's feeder ID with this feeder's key does not get in */
   const g = feeder("HF-0000C1", "4");
-  ok((await pairF(g, lov.me.pair)).status === 204, "(a second feeder)");
+  ok((await pairOk(g, lov.token)).status === 204, "(a second feeder)");
   r = await sync(Object.assign({}, g, { key: f.key }));
   ok(r.status === 401, "another feeder's key: 401", r.text);
   ok((await sync(g)).status === 200, "its own key: 200");
 
   /* sold on: the history stays behind */
   const nov = (await mailLogin("novi@example.si")).json;
-  ok((await pairF(f, nov.me.pair)).status === 204, "the feeder moves to another account");
+  ok((await pairOk(f, nov.token)).status === 204, "the feeder moves to another account");
   const left = DEV_TABLES.map(t => t + "=" + env.DB.q("SELECT COUNT(*) AS n FROM " + t + " WHERE device_id = ?", f.id)[0].n).join(" ");
   ok(left === "device_access=1 device_state=0 device_samples=0 device_log=0 device_cfg=0 device_cmds=0 device_prefs=0" &&
      env.DB.q("SELECT account_id FROM device_access WHERE device_id = ?", f.id)[0].account_id ===
@@ -778,8 +831,7 @@ console.log("a paired feeder syncs");
 
   /* a loop: 30 an hour */
   const h = feeder("HF-0000C2", "5");
-  const nov2 = (await call("GET", "/api/me", { token: nov.token })).json;
-  ok((await pairF(h, nov2.pair)).status === 204, "(a third feeder)");
+  ok((await pairOk(h, nov.token)).status === 204, "(a third feeder)");
   const codes = [];
   for (let i = 0; i < 31; i++) codes.push((await sync(h)).status);
   ok(codes.slice(0, 30).every(c => c === 200) && codes[30] === 429, "31st sync in an hour: 429", codes.slice(-2));
@@ -797,7 +849,7 @@ console.log("the portal reads and steers a feeder");
   const own = (await mailLogin("lastnik@example.si")).json;
   const oth = (await mailLogin("sosed@example.si")).json;
   const f = feeder("HF-0000E1", "7");
-  ok((await pairF(f, own.me.pair)).status === 204, "(paired)");
+  ok((await pairOk(f, own.token)).status === 204, "(paired)");
   const api = (m, p, body, who = own) => call(m, p, { token: who.token, body });
   const P = "/api/device/" + f.id;
   ok((await call("GET", "/api/devices")).status === 401, "signed out: 401");
@@ -916,10 +968,14 @@ console.log("the simulator does what firmware 3.1 must (tools/hf-sim.mjs)");
   const f = new SimFeeder(newFeeder("HF-00051A"), send);
   const P = "/api/device/HF-00051A";
   ok(/^[0-9a-f]{64}$/.test(f.s.key) && f.s.seq === 0 && !f.s.clock, "a new feeder: its own key, seq 0, no clock");
-  let r = await new SimFeeder(newFeeder("HF-00051B"), send).pair(own.me.pair);
+  let r = await new SimFeeder(newFeeder("HF-00051B"), send).pair(await codeOf(own.token));
   ok(!r.ok && r.status === 401, "pairing without the report key: refused", r);
-  r = await f.pair(own.me.pair, KEY_HEX);
+  r = await f.pair(await codeOf(own.token), KEY_HEX);
   ok(r.ok && f.s.paired, "pairs with the account's code", r);
+  const pend = (await call("GET", "/api/me", { token: own.token })).json.devices.find(x => x.id === "HF-00051A");
+  ok(pend && pend.pending && pend.check === r.check, "the simulator's check number is the portal's", [r.check, pend]);
+  ok((await f.sync()).confirm === true, "before the owner confirms: sync says confirm");
+  ok((await confirmOf(own.token, "HF-00051A")).status === 200, "(the owner confirms it)");
   f.feed(3000, "app");
   ok(f.s.ev.length === 1 && f.s.ev[0].t === 0, "(a feeding before it has the time: t = 0)");
   r = await f.sync();

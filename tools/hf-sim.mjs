@@ -7,7 +7,10 @@
 
    What the feeder must do, and this does:
      - its own 32-byte key, made once and kept (the feeder: NVS; here ~/.hf-sim/<id>.json);
-     - pairs once with the account's code, signed with the report key all feeders share;
+     - pairs once with the account's code (valid 30 min), signed with the report key all
+       feeders share, then shows its check number = first 4 bytes (big-endian) of
+       HMAC-SHA256(key, "HF-PAIR\n" + id) mod 1000000, six digits; the owner confirms
+       the feeder in the portal when the numbers match. Until then sync answers 403 confirm;
      - seq one up on EVERY attempt, saved before the request leaves;
      - X-HF-T = 0 until a signed answer gave it the time; 401 "time" -> 0, and again;
      - applies nothing from an answer whose X-HF-Sig is wrong;
@@ -30,8 +33,9 @@
    In PowerShell, from the firmware folder:
      $env:HF_REPORT_KEY = python tools/hf_release.py report-key
    It is read from the environment only, never printed or saved. A simulated feeder
-   shows in the portal like a real one; remove it there when done (Moj račun -> Poveži
-   napravo -> Upravljanje), then "forget" it here.                                      */
+   waits in Moj račun -> Poveži napravo until you confirm it (compare the check number
+   printed here), then shows like a real one; remove it there when done (Moji krmilniki
+   -> Odstrani), then "forget" it here.                                                  */
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
@@ -142,7 +146,13 @@ export class SimFeeder {
     let r;
     try { r = await this.send("/device/pair", headers, body); } catch (e) { return { ok: false, why: "net: " + e.message }; }
     if (r.status === 204) { s.paired = true; this.save(); }
-    return { ok: r.status === 204, status: r.status, why: r.text.trim().slice(0, 40) };
+    return { ok: r.status === 204, status: r.status, why: r.text.trim().slice(0, 40), check: this.check() };
+  }
+
+  /* The six digits the portal shows before its owner confirms this feeder. */
+  check() {
+    const m = createHmac("sha256", Buffer.from(this.s.key, "hex")).update("HF-PAIR\n" + this.s.id).digest();
+    return String(m.readUInt32BE(0) % 1000000).padStart(6, "0");
   }
 
   /* One exchange. retry: how many times a 409 or a 401 "time" may be put right at once. */
@@ -171,7 +181,10 @@ export class SimFeeder {
       this.save();
       return retry ? this.sync(retry - 1) : { ok: false, status: 401, why: "time" };
     }
-    if (r.status !== 200) return { ok: false, status: r.status, why: r.text.trim().slice(0, 40), pairAgain: r.status === 403 };
+    if (r.status !== 200) {
+      const why = r.text.trim().slice(0, 40);
+      return { ok: false, status: r.status, why, pairAgain: r.status === 403 && why === "pair", confirm: r.status === 403 && why === "confirm" };
+    }
     if (!signed) return { ok: false, status: 200, why: "unsigned" };   // applies nothing, sends it all again
     const a = JSON.parse(r.text);
 
@@ -258,7 +271,11 @@ async function main() {
     if (opt.id && fs.existsSync(fileOf(opt.id))) throw new Error(opt.id + " exists here already");
     const f = new SimFeeder(newFeeder(opt.id), send, { save });
     const r = await f.pair(arg, key.toLowerCase());
-    if (r.ok) { console.log("paired " + f.s.id + " (kept in " + fileOf(f.s.id) + ")"); f.save(); f.event("boot", { why: "power" }); }
+    if (r.ok) {
+      console.log("paired " + f.s.id + " (kept in " + fileOf(f.s.id) + ")");
+      console.log("check number " + r.check.slice(0, 3) + " " + r.check.slice(3) + ": confirm it in Moj račun -> Poveži napravo");
+      f.save(); f.event("boot", { why: "power" });
+    }
     else print("not paired", r.status === 401 ? Object.assign(r, { hint: "set HF_REPORT_KEY (see the top of this file)" }) : r);
     return;
   }

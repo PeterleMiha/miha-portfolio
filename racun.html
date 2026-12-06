@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/topbar.css">
-<link rel="stylesheet" href="css/portal.css?v=20261206b">
+<link rel="stylesheet" href="css/portal.css?v=20261206c">
 <style>
 /* ============================================================================
    Moj račun - a customer's portal. Signed out it is one short card (owner: "sign-up
@@ -117,6 +117,10 @@ input.code{font:700 30px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
 .sms{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--ink);background:#0E1510;border:1px solid var(--line);
   border-radius:8px;padding:2px 8px;white-space:nowrap}
 .devs li .btn{margin-left:auto}
+.devs .chk{font:800 26px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.08em;color:var(--gold2)}
+.devs .acts2{display:flex;gap:8px;margin-left:auto;flex-wrap:wrap}
+.card.lit{border-color:rgba(233,195,123,.55);box-shadow:0 0 0 1px rgba(233,195,123,.18),0 8px 30px rgba(233,195,123,.08)}
+#codeLeft{margin-left:4px}
 .devs .dt{display:flex;flex-direction:column;gap:2px}
 /* the signed-out card */
 .auth{max-width:400px;margin:8px auto 0}
@@ -243,19 +247,34 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
       <div class="pbody" id="pbody">
        <div data-sec="dev" id="devPane"></div>
        <div data-sec="pair" hidden>
-    <div class="card" id="pairCard">
+    <div class="card lit" id="pendCard" hidden>
+      <h2 data-i18n="c_h">Čaka na tvojo potrditev</h2>
+      <p class="small" data-i18n="c_p">Primerjaj številko s tisto na krmilniku.</p>
+      <ul class="devs" id="pend"></ul>
+      <p class="msg err" id="pendMsg" role="alert"></p>
+    </div>
+
+    <div class="card lit" id="pairCard">
       <h2 data-i18n="k_h">Poveži krmilnik</h2>
-      <p class="small" data-i18n="k_p">To je koda tvojega računa.</p>
-      <div class="pcode"><code id="pairCode"></code><button class="btn ghost sm" type="button" id="copy" data-i18n="b_copy">Kopiraj</button></div>
-      <ol class="steps">
-        <li data-i18n="k_app">V aplikaciji krmilnika: Meni → Naprava → Spletni račun.</li>
-        <li><span data-i18n="k_sms">Ali s SMS-om z glavnega telefona:</span> <span class="sms" id="pairSms"></span></li>
-      </ol>
+      <div id="codeNone">
+        <p class="small" data-i18n="k_none">Koda za povezavo velja 30 minut.</p>
+        <div class="nav"><button class="btn" type="button" id="mkCode" data-i18n="b_mkcode">Ustvari kodo</button></div>
+      </div>
+      <div id="codeLive" hidden>
+        <p class="small" data-i18n="k_p">Vpiši to kodo v krmilnik.</p>
+        <div class="pcode"><code id="pairCode"></code><button class="btn ghost sm" type="button" id="copy" data-i18n="b_copy">Kopiraj</button><span class="small" id="codeLeft"></span></div>
+        <ol class="steps">
+          <li data-i18n="k_app">V aplikaciji krmilnika: Meni → Naprava → Spletni račun.</li>
+          <li><span data-i18n="k_sms">Ali s SMS-om z glavnega telefona:</span> <span class="sms" id="pairSms"></span></li>
+          <li data-i18n="k_chk">Krmilnik pokaže kontrolno številko.</li>
+        </ol>
+        <div class="nav"><button class="btn ghost sm" type="button" id="newCode" data-i18n="b_newcode">Nova koda</button></div>
+        <p class="small" data-i18n="k_new">Nova koda nadomesti staro.</p>
+      </div>
       <div class="box" data-i18n="k_soon">Krmilnik kodo sprejme s programom 3.1.</div>
-      <div class="nav"><button class="btn ghost sm" type="button" id="newCode" data-i18n="b_newcode">Nova koda</button></div>
-      <p class="small" data-i18n="k_new">Nova koda nadomesti staro.</p>
       <p class="msg" id="pairMsg" role="status"></p>
     </div>
+
 
     <div class="card" id="devCard" hidden>
       <h2 data-i18n="d_h">Moji krmilniki</h2>
@@ -332,7 +351,7 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
   © <span id="year"></span> HuntersFeeder · <a href="index.html" data-i18n="ft_home">Domov</a> · <a href="manual.html" data-i18n="ft_man">Navodila</a> · <a href="posodobitev.html" data-i18n="ft_upd">Posodobitev programa</a>
 </footer>
 
-<script src="js/portal.js?v=20261206b"></script>
+<script src="js/portal.js?v=20261206c"></script>
 <script>
 (function () {
   'use strict';
@@ -363,13 +382,17 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
       err_h: 'Strežnik se ne odziva', err_p: 'Preveri internetno povezavo in poskusi znova čez minuto.', b_retry: 'Poskusi znova',
       since: 'Račun od %D',
       k_h: 'Poveži krmilnik',
-      k_p: 'To je koda tvojega računa. Vpiši jo v krmilnik in krmilnik se pridruži tvojemu računu. Ista koda velja za vse tvoje krmilnike.',
+      k_p: 'Vpiši to kodo v krmilnik in krmilnik se pridruži tvojemu računu. Koda velja 30 minut; v tem času z njo povežeš tudi več krmilnikov.',
       b_copy: 'Kopiraj', copied: 'Kopirano.',
       k_app: 'V aplikaciji krmilnika: <span class="path">Meni → Naprava → Spletni račun</span> → vpiši kodo.',
       k_sms: 'Ali s SMS-om z glavnega telefona:', sms_kw: 'POVEZI',
       k_soon: 'Krmilnik kodo sprejme s programom 3.1, ki je v pripravi. Ko izide, ga dobiš s <a href="posodobitev.html">posodobitvijo</a> prek domačega WiFi.',
       b_newcode: 'Nova koda', new_ok: 'Nova koda je pripravljena.',
-      k_new: 'Nova koda nadomesti staro (npr. če si jo komu pokazal). Že povezani krmilniki ostanejo povezani.',
+      k_new: 'Nova koda nadomesti staro. Že povezani krmilniki ostanejo povezani.',
+      k_none: 'Koda za povezavo velja 30 minut, zato jo ustvari, ko boš pri krmilniku.', b_mkcode: 'Ustvari kodo', k_left: 'velja še %M min',
+      k_chk: 'Krmilnik pokaže <b>kontrolno številko</b>. Ista številka se pojavi tukaj v portalu – potrdi krmilnik samo, če se ujemata.',
+      c_h: 'Čaka na tvojo potrditev', c_p: 'Primerjaj številko s tisto na krmilniku (aplikacija: <span class="path">Meni → Naprava → Spletni račun</span> ali SMS odgovor). Če se ujemata, potrdi. Krmilnika, ki ga ne poznaš, zavrni.',
+      c_num: 'Kontrolna številka', b_confirm: 'Potrdi', b_reject: 'Zavrni', reject_q: 'Zavrnem %I? Ne bo povezan s tvojim računom.',
       d_h: 'Moji krmilniki',
       d_fw: 'program %V', d_seen: 'zadnji stik %D', b_unpair: 'Odstrani',
       unpair_q: 'Odstranim %I iz tvojega računa? Izbrišemo tudi njegovo zgodovino v portalu. Krmilnik bo treba znova povezati s kodo.',
@@ -404,13 +427,17 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
       err_h: 'The server does not answer', err_p: 'Check your internet connection and try again in a minute.', b_retry: 'Try again',
       since: 'Account since %D',
       k_h: 'Link a feeder',
-      k_p: 'This is your account’s code. Type it into a feeder and the feeder joins your account. The same code works for all your feeders.',
+      k_p: 'Type this code into a feeder and the feeder joins your account. The code is valid for 30 minutes; you can link several feeders with it in that time.',
       b_copy: 'Copy', copied: 'Copied.',
       k_app: 'In the feeder app: ' + APP_EN + ' → type the code.',
       k_sms: 'Or by SMS from the master phone:', sms_kw: 'LINK',
       k_soon: 'Feeders take the code from software 3.1, which is being prepared. When it is out, you get it with the <a href="posodobitev.html">update</a> over your home WiFi.',
       b_newcode: 'New code', new_ok: 'Your new code is ready.',
-      k_new: 'A new code replaces the old one (e.g. if you showed it to someone). Feeders already linked stay linked.',
+      k_new: 'A new code replaces the old one. Feeders already linked stay linked.',
+      k_none: 'A pairing code is valid for 30 minutes, so make it when you are at the feeder.', b_mkcode: 'Make a code', k_left: 'valid for %M more min',
+      k_chk: 'The feeder shows a <b>check number</b>. The same number appears here in the portal – confirm the feeder only if they match.',
+      c_h: 'Waiting for your confirmation', c_p: 'Compare the number with the one on the feeder (app: ' + APP_EN + ', or its SMS answer). If they match, confirm. Refuse a feeder you do not know.',
+      c_num: 'Check number', b_confirm: 'Confirm', b_reject: 'Refuse', reject_q: 'Refuse %I? It will not be linked to your account.',
       d_h: 'My feeders',
       d_fw: 'software %V', d_seen: 'last contact %D', b_unpair: 'Remove',
       unpair_q: 'Remove %I from your account? Its history in the portal is deleted too. You will have to link it again with the code.',
@@ -445,13 +472,17 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
       err_h: 'Poslužitelj ne odgovara', err_p: 'Provjeri internetsku vezu i pokušaj ponovno za minutu.', b_retry: 'Pokušaj ponovno',
       since: 'Račun od %D',
       k_h: 'Poveži hranilicu',
-      k_p: 'Ovo je kod tvog računa. Upiši ga u hranilicu i hranilica se pridružuje tvom računu. Isti kod vrijedi za sve tvoje hranilice.',
+      k_p: 'Upiši ovaj kod u hranilicu i hranilica se pridružuje tvom računu. Kod vrijedi 30 minuta; u tom vremenu njime možeš povezati i više hranilica.',
       b_copy: 'Kopiraj', copied: 'Kopirano.',
       k_app: 'U aplikaciji hranilice: ' + APP_EN + ' → upiši kod.',
       k_sms: 'Ili SMS-om s glavnog telefona:', sms_kw: 'LINK',
       k_soon: 'Hranilica prima kod od programa 3.1, koji je u pripremi. Kad izađe, dobit ćeš ga <a href="posodobitev.html">ažuriranjem</a> preko kućnog WiFi-ja.',
       b_newcode: 'Novi kod', new_ok: 'Novi kod je spreman.',
-      k_new: 'Novi kod zamjenjuje stari (npr. ako si ga nekome pokazao). Već povezane hranilice ostaju povezane.',
+      k_new: 'Novi kod zamjenjuje stari. Već povezane hranilice ostaju povezane.',
+      k_none: 'Kod za povezivanje vrijedi 30 minuta, zato ga napravi kad budeš kod hranilice.', b_mkcode: 'Napravi kod', k_left: 'vrijedi još %M min',
+      k_chk: 'Hranilica pokaže <b>kontrolni broj</b>. Isti broj pojavi se ovdje u portalu – potvrdi hranilicu samo ako se podudaraju.',
+      c_h: 'Čeka tvoju potvrdu', c_p: 'Usporedi broj s onim na hranilici (aplikacija: ' + APP_EN + ' ili SMS odgovor). Ako se podudaraju, potvrdi. Hranilicu koju ne poznaješ odbij.',
+      c_num: 'Kontrolni broj', b_confirm: 'Potvrdi', b_reject: 'Odbij', reject_q: 'Odbiti %I? Neće biti povezana s tvojim računom.',
       d_h: 'Moje hranilice',
       d_fw: 'program %V', d_seen: 'zadnji kontakt %D', b_unpair: 'Ukloni',
       unpair_q: 'Ukloniti %I iz tvog računa? Hranilicu ćeš morati ponovno povezati kodom.',
@@ -486,13 +517,17 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
       err_h: 'Il server non risponde', err_p: 'Controlla la connessione a internet e riprova tra un minuto.', b_retry: 'Riprova',
       since: 'Account dal %D',
       k_h: 'Collega un distributore',
-      k_p: 'Questo è il codice del tuo account. Inseriscilo in un distributore e il distributore si unisce al tuo account. Lo stesso codice vale per tutti i tuoi distributori.',
+      k_p: 'Inserisci questo codice nel distributore e il distributore si unisce al tuo account. Il codice vale 30 minuti; in questo tempo puoi collegare anche più distributori.',
       b_copy: 'Copia', copied: 'Copiato.',
       k_app: 'Nell’app del distributore: ' + APP_EN + ' → inserisci il codice.',
       k_sms: 'Oppure via SMS dal telefono principale:', sms_kw: 'LINK',
       k_soon: 'I distributori accettano il codice dal software 3.1, in preparazione. Quando esce, lo ricevi con l’<a href="posodobitev.html">aggiornamento</a> tramite il WiFi di casa.',
       b_newcode: 'Nuovo codice', new_ok: 'Il nuovo codice è pronto.',
-      k_new: 'Un nuovo codice sostituisce quello vecchio (ad es. se l’hai mostrato a qualcuno). I distributori già collegati restano collegati.',
+      k_new: 'Un nuovo codice sostituisce quello vecchio. I distributori già collegati restano collegati.',
+      k_none: 'Il codice di collegamento vale 30 minuti: crealo quando sei vicino al distributore.', b_mkcode: 'Crea un codice', k_left: 'valido ancora %M min',
+      k_chk: 'Il distributore mostra un <b>numero di controllo</b>. Lo stesso numero appare qui nel portale – conferma il distributore solo se coincidono.',
+      c_h: 'In attesa della tua conferma', c_p: 'Confronta il numero con quello sul distributore (app: ' + APP_EN + ', o la risposta SMS). Se coincidono, conferma. Rifiuta un distributore che non conosci.',
+      c_num: 'Numero di controllo', b_confirm: 'Conferma', b_reject: 'Rifiuta', reject_q: 'Rifiutare %I? Non sarà collegato al tuo account.',
       d_h: 'I miei distributori',
       d_fw: 'software %V', d_seen: 'ultimo contatto %D', b_unpair: 'Rimuovi',
       unpair_q: 'Rimuovere %I dal tuo account? Dovrai collegarlo di nuovo con il codice.',
@@ -527,13 +562,17 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
       err_h: 'Der Server antwortet nicht', err_p: 'Prüfe deine Internetverbindung und versuche es in einer Minute erneut.', b_retry: 'Erneut versuchen',
       since: 'Konto seit %D',
       k_h: 'Futterautomat verbinden',
-      k_p: 'Das ist der Code deines Kontos. Gib ihn in einen Futterautomaten ein, und er wird deinem Konto zugeordnet. Derselbe Code gilt für alle deine Futterautomaten.',
+      k_p: 'Gib diesen Code in den Futterautomaten ein, und er wird deinem Konto zugeordnet. Der Code gilt 30 Minuten; in dieser Zeit kannst du auch mehrere Futterautomaten verbinden.',
       b_copy: 'Kopieren', copied: 'Kopiert.',
       k_app: 'In der App des Futterautomaten: ' + APP_EN + ' → Code eingeben.',
       k_sms: 'Oder per SMS vom Haupttelefon:', sms_kw: 'LINK',
       k_soon: 'Futterautomaten nehmen den Code ab Software 3.1 an, die gerade vorbereitet wird. Sobald sie erscheint, bekommst du sie per <a href="posodobitev.html">Update</a> über dein WLAN zu Hause.',
       b_newcode: 'Neuer Code', new_ok: 'Der neue Code ist bereit.',
-      k_new: 'Ein neuer Code ersetzt den alten (z. B. wenn du ihn jemandem gezeigt hast). Bereits verbundene Futterautomaten bleiben verbunden.',
+      k_new: 'Ein neuer Code ersetzt den alten. Bereits verbundene Futterautomaten bleiben verbunden.',
+      k_none: 'Ein Verbindungscode gilt 30 Minuten – erstelle ihn also, wenn du beim Futterautomaten bist.', b_mkcode: 'Code erstellen', k_left: 'gilt noch %M Min.',
+      k_chk: 'Der Futterautomat zeigt eine <b>Prüfnummer</b>. Dieselbe Nummer erscheint hier im Portal – bestätige den Futterautomaten nur, wenn beide gleich sind.',
+      c_h: 'Wartet auf deine Bestätigung', c_p: 'Vergleiche die Nummer mit der am Futterautomaten (App: ' + APP_EN + ' oder SMS-Antwort). Wenn sie gleich sind, bestätige. Einen Futterautomaten, den du nicht kennst, lehnst du ab.',
+      c_num: 'Prüfnummer', b_confirm: 'Bestätigen', b_reject: 'Ablehnen', reject_q: '%I ablehnen? Er wird nicht mit deinem Konto verbunden.',
       d_h: 'Meine Futterautomaten',
       d_fw: 'Software %V', d_seen: 'letzter Kontakt %D', b_unpair: 'Entfernen',
       unpair_q: '%I aus deinem Konto entfernen? Du musst ihn dann erneut mit dem Code verbinden.',
@@ -585,6 +624,7 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
     document.querySelectorAll('[data-v]').forEach(function (s) { s.hidden = s.getAttribute('data-v') !== v; });
     document.body.classList.toggle('app-on', v === 'me');
     if (v === 'me') HFPortal.enter(); else HFPortal.leave();
+    watchPairing();
   }
   function fmtDate(ms) {
     try { return new Date(ms).toLocaleDateString(LOCALE[lang], { day: 'numeric', month: 'long', year: 'numeric' }); }
@@ -603,9 +643,32 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
     }
     $('pairCode').textContent = shownCode(m.pair);
     $('pairSms').textContent = t('sms_kw') + ' ' + shownCode(m.pair);
+    codeTick();
+    /* feeders waiting for the owner: ID, the check number, Potrdi / Zavrni */
+    var pl = $('pend'), waiting = (m.devices || []).filter(function (d) { return d.pending; });
+    pl.textContent = '';
+    waiting.forEach(function (d) {
+      var li = document.createElement('li'), box = document.createElement('div'), b = document.createElement('b'),
+          lab = document.createElement('span'), num = document.createElement('span'), acts = document.createElement('div'),
+          ok = document.createElement('button'), no = document.createElement('button');
+      box.className = 'dt';
+      b.textContent = d.id;
+      lab.textContent = t('c_num');
+      num.className = 'chk';
+      num.textContent = d.check ? d.check.slice(0, 3) + ' ' + d.check.slice(3) : '';
+      acts.className = 'acts2';
+      ok.type = 'button'; ok.className = 'btn sm'; ok.textContent = t('b_confirm');
+      no.type = 'button'; no.className = 'btn danger sm'; no.textContent = t('b_reject');
+      ok.addEventListener('click', function () { confirmDev(d.id, ok); });
+      no.addEventListener('click', function () { unpair(d.id, no, t('reject_q')); });
+      box.appendChild(b); box.appendChild(lab); box.appendChild(num);
+      acts.appendChild(ok); acts.appendChild(no);
+      li.appendChild(box); li.appendChild(acts); pl.appendChild(li);
+    });
+    $('pendCard').hidden = !waiting.length;
     var ul = $('devs');
     ul.textContent = '';
-    (m.devices || []).forEach(function (d) {
+    (m.devices || []).filter(function (d) { return !d.pending; }).forEach(function (d) {
       var li = document.createElement('li'), box = document.createElement('div'), b = document.createElement('b'),
           s = document.createElement('span'), x = document.createElement('button');
       box.className = 'dt';
@@ -616,7 +679,8 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
       x.addEventListener('click', function () { unpair(d.id, x); });
       box.appendChild(b); box.appendChild(s); li.appendChild(box); li.appendChild(x); ul.appendChild(li);
     });
-    $('devCard').hidden = !(m.devices && m.devices.length);
+    $('devCard').hidden = !ul.childNodes.length;
+    watchPairing();
     $('sess').textContent = t('a_sess').replace('%N', m.sessions);
   }
   function signedIn(b) {
@@ -833,18 +897,51 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(c).then(done, byHand);
     else byHand();
   });
-  $('newCode').addEventListener('click', function () {
-    var btn = this, msg = $('pairMsg');
+  function askCode(btn, said) {
+    var msg = $('pairMsg');
     btn.disabled = true; msg.textContent = '';
     api('POST', '/api/me/pair').then(function (r) {
       btn.disabled = false;
-      if (r.status === 200) { fill(r.body, true); msg.textContent = t('new_ok'); msg.className = 'msg ok'; return; }
+      if (r.status === 200) { fill(r.body, true); if (said) { msg.textContent = t('new_ok'); msg.className = 'msg ok'; } return; }
       if (r.status === 401) return signedOut();
       msg.textContent = t('save_err'); msg.className = 'msg err';
     });
-  });
-  function unpair(id, btn) {
-    if (!window.confirm(t('unpair_q').replace('%I', id))) return;
+  }
+  $('newCode').addEventListener('click', function () { askCode(this, true); });
+  $('mkCode').addEventListener('click', function () { askCode(this, false); });
+  /* The code lives 30 minutes: the card shows how long, and asks for a new one after. */
+  function codeTick() {
+    var left = me && me.pair && me.pair_exp ? me.pair_exp - Date.now() : 0;
+    $('codeLive').hidden = left <= 0;
+    $('codeNone').hidden = left > 0;
+    $('codeLeft').textContent = left > 0 ? t('k_left').replace('%M', Math.max(1, Math.ceil(left / 60000))) : '';
+  }
+  /* While a code is live or a feeder waits, look for news every 15 s: the feeder that
+     just paired appears with its check number without a reload. */
+  var pairWatch = null;
+  function watchPairing() {
+    var want = view === 'me' && !!me && ((me.pair && me.pair_exp > Date.now()) || (me.devices || []).some(function (d) { return d.pending; }));
+    if (want && !pairWatch) pairWatch = setInterval(function () {
+      if (document.hidden || view !== 'me') return;
+      codeTick();
+      api('GET', '/api/me').then(function (r) {
+        if (r.status === 200) fill(r.body, true);
+        else if (r.status === 401) signedOut();
+      });
+    }, 15000);
+    if (!want && pairWatch) { clearInterval(pairWatch); pairWatch = null; }
+  }
+  function confirmDev(id, btn) {
+    btn.disabled = true; $('pendMsg').textContent = '';
+    api('POST', '/api/me/confirm', { id: id }).then(function (r) {
+      btn.disabled = false;
+      if (r.status === 200) { fill(r.body, true); HFPortal.refresh(); return; }
+      if (r.status === 401) return signedOut();
+      $('pendMsg').textContent = t('save_err');
+    });
+  }
+  function unpair(id, btn, q) {
+    if (!window.confirm((q || t('unpair_q')).replace('%I', id))) return;
     btn.disabled = true; $('devMsg').textContent = '';
     api('POST', '/api/me/unpair', { id: id }).then(function (r) {
       btn.disabled = false;

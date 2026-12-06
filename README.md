@@ -241,6 +241,46 @@ Cloudflare → D1 → huntersfeeder → Console, e.g.
 Bambi's answers can end with tags such as `[[go:manual]]`; js/chat.js turns them
 into buttons that open the burger menu, highlight the item and follow it.
 
+### Customer accounts: "Moj račun" with Google sign-in (`racun.html`)
+
+`racun.html` gives a customer the following:
+- **Profile:** name, phone, and town or hunting ground.
+- **Settings:** the language of e-mails, and whether to get mail about new versions and news.
+- **Their feeders:** the `devices` rows whose `customer_id` points to them.
+- **Account actions:** sign out (here or everywhere), download their data, and delete the account.
+
+Sign-in is **"Sign in with Google"** only. The Worker checks Google's token itself (the "customer accounts" section of `worker/worker.js`). Accounts are stored in D1 in two tables:
+- `accounts` links the Google identity to a `customers` row. Someone who already wrote through the contact form gets their own row back.
+- `sessions` holds only a SHA-256 of each sign-in token. A token lasts 30 days, with at most 10 per person.
+
+**Off until you switch it on.** Without a Google client ID the page says "Prijava še ni vklopljena", and the menu has no "Moj račun" item. To switch it on:
+
+1. Go to [console.cloud.google.com](https://console.cloud.google.com) and create a project named `HuntersFeeder`.
+2. Open **Google Auth Platform**.
+3. Under **Branding**, fill in:
+   - app name `HuntersFeeder`;
+   - your e-mail as the support e-mail;
+   - authorised domain `huntersfeeder.com`.
+4. Under **Audience**, choose **External**, then **Publish app** (state: *In production*).
+   - Only name and e-mail are asked for, which normally needs no Google review.
+   - A logo does need one, so leave it out at first.
+5. Under **Clients**, choose **Create client** → **Web application**, then under **Authorised JavaScript origins** add `https://huntersfeeder.com` and `https://www.huntersfeeder.com`. No redirect URIs are needed.
+6. Copy the **Client ID** (`….apps.googleusercontent.com`). It is public, not a secret.
+7. In Cloudflare, open **Workers & Pages → huntersfeeder → Settings → Variables and Secrets → Add**:
+   - type **Text**;
+   - name `GOOGLE_CLIENT_ID`;
+   - value: the ID → **Deploy**.
+   `keep_vars` in `wrangler.toml` keeps it across deploys.
+8. In `js/topbar.js` set `var ACCOUNTS = true;` so that "Moj račun" appears in the menu.
+
+**Check:** `https://huntersfeeder.miha-peterlea.workers.dev/auth/config` must say `"on":true`.
+
+**Tests:** `node tools/test-accounts.mjs` (Node 22.13+) runs the Worker against a local D1 and a fake Google key. CI runs it before every Worker deploy, and a failure stops the deploy.
+
+**Look at the accounts:** in the D1 Console, run `SELECT a.id, a.email, c.name, c.phone, c.place, c.news, a.created FROM accounts a JOIN customers c ON c.id = a.customer_id`.
+
+**Link a feeder to a customer** by hand, until the feeders can be added with a QR code: `UPDATE devices SET customer_id = <customers.id> WHERE id = 'HF-xxxxxx'`.
+
 ## Domain huntersfeeder.com
 
 Registered at Cloudflare; the site is still served by GitHub Pages.

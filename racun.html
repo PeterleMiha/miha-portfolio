@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="sl">
+<head>
+<meta charset="UTF-8">
+<script>if (location.protocol === "http:") location.replace("https:" + location.href.slice(5));</script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HuntersFeeder – Moj račun</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0C110D">
+<link rel="icon" href="Slike/logo/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="Slike/logo/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="Slike/logo/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/topbar.css">
+<link rel="stylesheet" href="css/chat.css">
+<style>
+/* ============================================================================
+   Moj račun - a customer's account: Google sign-in, profile, settings, feeders.
+
+   The Worker (worker/worker.js, "customer accounts") does the work:
+     GET  /auth/config  -> on/off and Google's client ID (none = "not open yet")
+     POST /auth/google  -> Google's ID token in, our sign-in token out
+     GET/POST /api/me, POST /api/me/delete, POST /auth/logout
+   The sign-in token sits in localStorage ("hf_session") and goes out as
+   "Authorization: Bearer"; it is never put in the page.
+   Everything a customer typed is shown with textContent, never innerHTML.
+   ========================================================================= */
+:root{
+  --bg:#0C110D; --bg2:#10160F; --panel:#151D17; --panel2:#1B251C; --line:rgba(255,255,255,.09);
+  --ink:#EFEDE4; --ink2:#CDD3C6; --ink3:#A3AC9F; --gold:#E9C37B; --gold2:#F5D89E;
+  --ok:#7FC48A; --warn:#E9A25B; --bad:#E57B6B; --tb:76px;
+}
+@media (max-width:640px){ :root{ --tb:66px } }
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:20px/1.55 'Instrument Sans',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+@media (max-width:520px){ body{font-size:19px} }
+a{color:var(--gold)} a:hover{color:var(--gold2)}
+:focus-visible{outline:3px solid var(--gold2);outline-offset:3px;border-radius:8px}
+h1,h2{font-family:'Bricolage Grotesque','Instrument Sans',system-ui,sans-serif;letter-spacing:-.015em;line-height:1.15;margin:0}
+h1{font-size:clamp(32px,6.6vw,44px);font-weight:800;margin-bottom:12px}
+h2{font-size:24px;font-weight:700;margin-bottom:6px}
+#langSelect{display:none}
+[hidden]{display:none!important}
+
+.acct{max-width:640px;margin:0 auto;padding:26px 20px 40px;min-height:calc(100vh - var(--tb) - 120px)}
+.lead{color:var(--ink2);margin:0 0 14px}
+.small{font-size:16.5px;color:var(--ink3)}
+.who{color:var(--ink2);margin:0 0 22px;font-size:18px;word-break:break-word}
+.who b{color:var(--ink)}
+
+.card{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px;margin:0 0 16px}
+.card > .small{margin:0 0 12px}
+label{display:block;font-weight:600;font-size:17px;color:var(--ink2);margin:14px 0 6px}
+input[type=text],input[type=tel],input[type=email],select{
+  width:100%;font:inherit;font-size:19px;color:var(--ink);background:#0E1510;border:1px solid rgba(233,195,123,.3);
+  border-radius:12px;padding:12px 14px;min-height:54px}
+input:focus,select:focus{outline:none;border-color:var(--gold);box-shadow:0 0 0 3px rgba(233,195,123,.18)}
+input.bad{border-color:var(--bad)}
+.ferr{color:var(--bad);font-size:16px;margin:6px 0 0}
+.check{display:flex;gap:12px;align-items:flex-start;margin:16px 0 0;font-weight:500;color:var(--ink2);cursor:pointer}
+.check input{flex:0 0 auto;width:24px;height:24px;margin:3px 0 0;accent-color:var(--gold)}
+
+.nav{display:flex;gap:12px;align-items:center;margin-top:20px;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;font:inherit;font-weight:700;font-size:20px;cursor:pointer;text-decoration:none;
+  border-radius:16px;padding:14px 24px;min-height:58px;border:0;background:var(--gold);color:#171204}
+.btn:hover{background:var(--gold2);color:#171204}
+.btn[disabled]{opacity:.6;cursor:wait}
+.btn.ghost{background:transparent;color:var(--ink2);border:1px solid var(--line);font-weight:600;font-size:18px}
+.btn.ghost:hover{color:var(--ink);border-color:rgba(233,195,123,.45);background:transparent}
+.btn.danger{background:transparent;color:var(--bad);border:1px solid rgba(229,123,107,.5);font-weight:600;font-size:18px}
+.btn.danger:hover{background:rgba(229,123,107,.1);color:#F2A194}
+.btn.danger.go{background:var(--bad);color:#1A0805}
+.msg{font-size:17px;margin:12px 0 0;min-height:1.4em}
+.msg.ok{color:var(--ok)} .msg.err{color:var(--bad)}
+
+.gbox{margin:26px 0 18px;min-height:44px}
+.box{border-radius:14px;padding:14px 16px;margin:16px 0 0;font-size:17px;line-height:1.5;background:var(--panel);border:1px solid var(--line);color:var(--ink2)}
+.warn{background:rgba(233,162,91,.10);border-color:rgba(233,162,91,.5);color:#F2D9BC}
+
+.devs{list-style:none;margin:8px 0 0;padding:0}
+.devs li{display:flex;flex-wrap:wrap;gap:2px 16px;align-items:baseline;padding:12px 0;border-top:1px solid var(--line)}
+.devs li:first-child{border-top:0}
+.devs b{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:19px;color:var(--ink)}
+.devs span{font-size:16.5px;color:var(--ink3)}
+.path{font-weight:700;color:var(--ink)}
+
+.spin{display:inline-block;width:22px;height:22px;border-radius:50%;border:3px solid rgba(233,195,123,.25);border-top-color:var(--gold);
+  animation:sp 1s linear infinite;vertical-align:-4px;margin-right:10px}
+@keyframes sp{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){ .spin{animation:none} }
+footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3);font-size:15px;border-top:1px solid var(--line);background:var(--bg2)}
+</style>
+</head>
+<body>
+<script src="js/topbar.js" data-page="account" data-select="#langSelect"></script>
+<select id="langSelect" aria-label="Jezik">
+  <option value="sl">Slovenščina</option><option value="en">English</option><option value="hr">Hrvatski</option>
+  <option value="it">Italiano</option><option value="de">Deutsch</option>
+</select>
+
+<main class="acct" id="main">
+  <!-- loading -->
+  <section data-v="load">
+    <p class="lead"><span class="spin" aria-hidden="true"></span><span data-i18n="load">Nalagam …</span></p>
+  </section>
+
+  <!-- sign-in is not switched on yet (no Google client ID in the Worker) -->
+  <section data-v="off" hidden>
+    <h1 data-i18n="off_h">Prijava še ni vklopljena</h1>
+    <p class="lead" data-i18n="off_p">Računi za kupce pridejo kmalu. Do takrat nam piši prek obrazca na prvi strani.</p>
+    <div class="nav"><a class="btn" href="index.html#kontakt" data-i18n="b_form">Na obrazec</a></div>
+  </section>
+
+  <!-- the Worker did not answer -->
+  <section data-v="err" hidden>
+    <h1 data-i18n="err_h">Strežnik se ne odziva</h1>
+    <p class="lead" data-i18n="err_p">Preveri internetno povezavo in poskusi znova čez minuto.</p>
+    <div class="nav"><button class="btn" id="retry" data-i18n="b_retry">Poskusi znova</button></div>
+  </section>
+
+  <!-- signed out -->
+  <section data-v="in" hidden>
+    <h1 data-i18n="t_title">Moj račun</h1>
+    <p class="lead" data-i18n="in_lead">Prijavi se z Google računom – gesla ne potrebuješ.</p>
+    <p class="lead" data-i18n="in_what">V računu imaš svoje podatke za dostavo in podporo, nastavitve obvestil in svoje krmilnike.</p>
+    <div class="gbox" id="gbtn"></div>
+    <p class="msg err" id="inMsg" role="alert"></p>
+    <div class="box" data-i18n="in_priv">Od Googla dobimo samo tvoje ime in e-poštni naslov. Ne objavljamo ju in ju ne delimo z nikomer. Račun lahko kadar koli izbrišeš.</div>
+  </section>
+
+  <!-- signed in -->
+  <section data-v="me" hidden>
+    <h1 data-i18n="t_title">Moj račun</h1>
+    <p class="who"><b id="meName"></b> <span id="meEmail"></span><br><span class="small" id="meSince"></span></p>
+
+    <form id="form" novalidate>
+      <div class="card">
+        <h2 data-i18n="p_h">Profil</h2>
+        <p class="small" data-i18n="p_s">Za dostavo in podporo. Vidimo ga samo mi.</p>
+        <label for="fName" data-i18n="f_name">Ime in priimek</label>
+        <input type="text" id="fName" name="name" maxlength="80" autocomplete="name">
+        <p class="ferr" id="eName" hidden></p>
+        <label for="fPhone" data-i18n="f_phone">Telefon</label>
+        <input type="tel" id="fPhone" name="phone" maxlength="30" autocomplete="tel" inputmode="tel">
+        <p class="ferr" id="ePhone" hidden></p>
+        <label for="fPlace" data-i18n="f_place">Kraj ali lovišče</label>
+        <input type="text" id="fPlace" name="place" maxlength="80" autocomplete="address-level2">
+        <p class="ferr" id="ePlace" hidden></p>
+      </div>
+
+      <div class="card">
+        <h2 data-i18n="s_h">Nastavitve</h2>
+        <label for="fLang" data-i18n="f_lang">Jezik e-pošte</label>
+        <select id="fLang" name="lang">
+          <option value="sl">Slovenščina</option><option value="en">English</option><option value="hr">Hrvatski</option>
+          <option value="it">Italiano</option><option value="de">Deutsch</option>
+        </select>
+        <label class="check"><input type="checkbox" id="fNews" name="news"><span data-i18n="f_news">Pošljite mi e-pošto, ko izide nova različica programa ali novost za HuntersFeeder.</span></label>
+        <div class="nav"><button class="btn" type="submit" id="save" data-i18n="b_save">Shrani</button></div>
+        <p class="msg" id="saveMsg" role="status"></p>
+      </div>
+    </form>
+
+    <div class="card">
+      <h2 data-i18n="d_h">Moji krmilniki</h2>
+      <ul class="devs" id="devs"></ul>
+      <p class="small" id="devNone" data-i18n="d_none">Še nimaš povezanih krmilnikov.</p>
+    </div>
+
+    <div class="card">
+      <h2 data-i18n="a_h">Prijava in podatki</h2>
+      <p class="small" id="sess"></p>
+      <div class="nav">
+        <button class="btn ghost" id="out" data-i18n="b_out">Odjava</button>
+        <button class="btn ghost" id="outAll" data-i18n="b_outall">Odjava na vseh napravah</button>
+        <button class="btn ghost" id="export" data-i18n="b_export">Prenesi moje podatke</button>
+        <button class="btn danger" id="del" data-i18n="b_del">Izbriši račun</button>
+      </div>
+      <div id="delBox" hidden>
+        <div class="box warn" data-i18n="del_p">Izbrišemo račun, ime, telefon, kraj in nastavitve ter odklopimo tvoje krmilnike.</div>
+        <label for="delConf" data-i18n="del_q">Za potrditev vpiši svoj e-poštni naslov:</label>
+        <input type="email" id="delConf" autocomplete="off" spellcheck="false">
+        <div class="nav">
+          <button class="btn ghost" id="delNo" data-i18n="b_cancel">Prekliči</button>
+          <button class="btn danger go" id="delGo" data-i18n="b_delgo">Izbriši za vedno</button>
+        </div>
+        <p class="msg err" id="delMsg" role="alert"></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- account deleted -->
+  <section data-v="gone" hidden>
+    <h1 data-i18n="gone_h">Račun je izbrisan</h1>
+    <p class="lead" data-i18n="gone_p">Hvala za zaupanje. Nov račun lahko kadar koli odpreš z isto prijavo.</p>
+    <div class="nav"><a class="btn" href="index.html" data-i18n="ft_home">Domov</a></div>
+  </section>
+</main>
+
+<footer>
+  © <span id="year"></span> HuntersFeeder · <a href="index.html" data-i18n="ft_home">Domov</a> · <a href="manual.html" data-i18n="ft_man">Navodila</a> · <a href="posodobitev.html" data-i18n="ft_upd">Posodobitev programa</a>
+</footer>
+
+<script>
+(function () {
+  'use strict';
+  var API = 'https://huntersfeeder.miha-peterlea.workers.dev';
+  var KEY = 'hf_session';
+  var LANGS = ['sl', 'en', 'hr', 'it', 'de'];
+  var LOCALE = { sl: 'sl-SI', en: 'en-GB', hr: 'hr-HR', it: 'it-IT', de: 'de-DE' };
+
+  /* The app exists in Slovenian and English only, so the other languages name the
+     ENGLISH app's menu (as posodobitev.html does): the hunter must find what we name. */
+  var APP_EN = '<span class="path">Menu → Device → System data → device ID</span>';
+  var TR = {
+    sl: {
+      t_title: 'Moj račun', load: 'Nalagam …',
+      in_lead: 'Prijavi se z Google računom – gesla ne potrebuješ.',
+      in_what: 'V računu imaš svoje podatke za dostavo in podporo, nastavitve obvestil in svoje krmilnike.',
+      in_priv: 'Od Googla dobimo samo tvoje ime in e-poštni naslov. Ne objavljamo ju in ju ne delimo z nikomer. Račun lahko kadar koli izbrišeš.',
+      gsi_fail: 'Gumb za prijavo z Googlom se ni naložil. Če imaš blokado oglasov, jo za to stran izklopi ali poskusi v drugem brskalniku.',
+      in_err: 'Prijava ni uspela. Poskusi znova.', busy: 'Preveč poskusov. Poskusi čez nekaj minut.',
+      off_h: 'Prijava še ni vklopljena', off_p: 'Računi za kupce pridejo kmalu. Do takrat nam piši prek obrazca na prvi strani.', b_form: 'Na obrazec',
+      err_h: 'Strežnik se ne odziva', err_p: 'Preveri internetno povezavo in poskusi znova čez minuto.', b_retry: 'Poskusi znova',
+      since: 'Račun od %D',
+      p_h: 'Profil', p_s: 'Za dostavo in podporo. Vidimo ga samo mi.',
+      f_name: 'Ime in priimek', f_phone: 'Telefon', f_place: 'Kraj ali lovišče',
+      s_h: 'Nastavitve', f_lang: 'Jezik e-pošte',
+      f_news: 'Pošljite mi e-pošto, ko izide nova različica programa ali novost za HuntersFeeder.',
+      b_save: 'Shrani', saved: 'Shranjeno.', save_err: 'Ni shranjeno. Poskusi znova.',
+      e_phone: 'Vpiši telefonsko številko, npr. 041 123 456 ali +386 41 123 456.', e_long: 'Največ 80 znakov.',
+      d_h: 'Moji krmilniki',
+      d_none: 'Še nimaš povezanih krmilnikov. Kmalu bo mogoče krmilnik dodati s kodo z nalepke. Do takrat nam ID krmilnika pošlji prek <a href="index.html#kontakt">obrazca</a>. V aplikaciji krmilnika ga najdeš pod <span class="path">Meni → Naprava → Sistemski podatki → ID naprave</span> (npr. HF-2C19E4).',
+      d_fw: 'program %V', d_seen: 'zadnji stik %D',
+      a_h: 'Prijava in podatki', a_sess: 'Naprave s prijavo: %N',
+      b_out: 'Odjava', b_outall: 'Odjava na vseh napravah', b_export: 'Prenesi moje podatke', b_del: 'Izbriši račun',
+      del_p: 'Izbrišemo račun, ime, telefon, kraj in nastavitve ter odklopimo tvoje krmilnike. Povpraševanja z obrazca ostanejo kot dopisovanje z nami; če želiš izbris tudi teh, nam piši.',
+      del_q: 'Za potrditev vpiši svoj e-poštni naslov:', b_delgo: 'Izbriši za vedno', b_cancel: 'Prekliči',
+      del_bad: 'E-poštni naslov se ne ujema.',
+      gone_h: 'Račun je izbrisan', gone_p: 'Hvala za zaupanje. Nov račun lahko kadar koli odpreš z isto prijavo.',
+      ft_home: 'Domov', ft_man: 'Navodila', ft_upd: 'Posodobitev programa'
+    },
+    en: {
+      t_title: 'My account', load: 'Loading …',
+      in_lead: 'Sign in with your Google account – no password needed.',
+      in_what: 'Your account holds your details for delivery and support, your notification settings and your feeders.',
+      in_priv: 'From Google we only receive your name and e-mail address. We do not publish them or share them with anyone. You can delete your account at any time.',
+      gsi_fail: 'The Google sign-in button did not load. If you use an ad blocker, turn it off for this page, or try another browser.',
+      in_err: 'Sign-in failed. Please try again.', busy: 'Too many attempts. Try again in a few minutes.',
+      off_h: 'Sign-in is not open yet', off_p: 'Customer accounts are coming soon. Until then, write to us through the form on the home page.', b_form: 'To the form',
+      err_h: 'The server does not answer', err_p: 'Check your internet connection and try again in a minute.', b_retry: 'Try again',
+      since: 'Account since %D',
+      p_h: 'Profile', p_s: 'For delivery and support. Only we see it.',
+      f_name: 'Name', f_phone: 'Phone', f_place: 'Town or hunting ground',
+      s_h: 'Settings', f_lang: 'E-mail language',
+      f_news: 'E-mail me when a new software version or something new for HuntersFeeder comes out.',
+      b_save: 'Save', saved: 'Saved.', save_err: 'Not saved. Please try again.',
+      e_phone: 'Enter a phone number, e.g. +386 41 123 456.', e_long: 'At most 80 characters.',
+      d_h: 'My feeders',
+      d_none: 'No feeders are linked to your account yet. Soon you will be able to add one with the code on its label. Until then, send us the feeder’s ID through the <a href="index.html#kontakt">form</a>. The feeder app shows it under ' + APP_EN + ' (e.g. HF-2C19E4).',
+      d_fw: 'software %V', d_seen: 'last contact %D',
+      a_h: 'Sign-in and data', a_sess: 'Devices signed in: %N',
+      b_out: 'Sign out', b_outall: 'Sign out on all devices', b_export: 'Download my data', b_del: 'Delete account',
+      del_p: 'We delete the account, your name, phone, place and settings, and unlink your feeders. Inquiries sent through the form stay as our correspondence; write to us if you want those deleted too.',
+      del_q: 'To confirm, type your e-mail address:', b_delgo: 'Delete for good', b_cancel: 'Cancel',
+      del_bad: 'The e-mail address does not match.',
+      gone_h: 'Your account is deleted', gone_p: 'Thank you for your trust. You can open a new account with the same sign-in at any time.',
+      ft_home: 'Home', ft_man: 'Manual', ft_upd: 'Software update'
+    },
+    hr: {
+      t_title: 'Moj račun', load: 'Učitavam …',
+      in_lead: 'Prijavi se Google računom – lozinka nije potrebna.',
+      in_what: 'U računu su tvoji podaci za dostavu i podršku, postavke obavijesti i tvoje hranilice.',
+      in_priv: 'Od Googlea dobivamo samo tvoje ime i adresu e-pošte. Ne objavljujemo ih i ne dijelimo ni s kim. Račun možeš izbrisati u bilo kojem trenutku.',
+      gsi_fail: 'Gumb za prijavu Googleom nije se učitao. Ako koristiš blokator oglasa, isključi ga za ovu stranicu ili pokušaj u drugom pregledniku.',
+      in_err: 'Prijava nije uspjela. Pokušaj ponovno.', busy: 'Previše pokušaja. Pokušaj za nekoliko minuta.',
+      off_h: 'Prijava još nije uključena', off_p: 'Računi za kupce uskoro stižu. Do tada nam piši putem obrasca na početnoj stranici.', b_form: 'Na obrazac',
+      err_h: 'Poslužitelj ne odgovara', err_p: 'Provjeri internetsku vezu i pokušaj ponovno za minutu.', b_retry: 'Pokušaj ponovno',
+      since: 'Račun od %D',
+      p_h: 'Profil', p_s: 'Za dostavu i podršku. Vidimo ga samo mi.',
+      f_name: 'Ime i prezime', f_phone: 'Telefon', f_place: 'Mjesto ili lovište',
+      s_h: 'Postavke', f_lang: 'Jezik e-pošte',
+      f_news: 'Pošaljite mi e-poštu kad izađe nova verzija programa ili novost za HuntersFeeder.',
+      b_save: 'Spremi', saved: 'Spremljeno.', save_err: 'Nije spremljeno. Pokušaj ponovno.',
+      e_phone: 'Upiši broj telefona, npr. +385 91 123 4567.', e_long: 'Najviše 80 znakova.',
+      d_h: 'Moje hranilice',
+      d_none: 'Još nemaš povezanih hranilica. Uskoro će se hranilica moći dodati kodom s naljepnice. Do tada nam ID hranilice pošalji putem <a href="index.html#kontakt">obrasca</a>. Aplikacija hranilice prikazuje ga pod ' + APP_EN + ' (npr. HF-2C19E4).',
+      d_fw: 'program %V', d_seen: 'zadnji kontakt %D',
+      a_h: 'Prijava i podaci', a_sess: 'Uređaji s prijavom: %N',
+      b_out: 'Odjava', b_outall: 'Odjava na svim uređajima', b_export: 'Preuzmi moje podatke', b_del: 'Izbriši račun',
+      del_p: 'Brišemo račun, ime, telefon, mjesto i postavke te odspajamo tvoje hranilice. Upiti poslani putem obrasca ostaju kao naša prepiska; ako želiš da i njih izbrišemo, piši nam.',
+      del_q: 'Za potvrdu upiši svoju adresu e-pošte:', b_delgo: 'Izbriši zauvijek', b_cancel: 'Odustani',
+      del_bad: 'Adresa e-pošte se ne podudara.',
+      gone_h: 'Račun je izbrisan', gone_p: 'Hvala na povjerenju. Novi račun možeš otvoriti istom prijavom u bilo kojem trenutku.',
+      ft_home: 'Početna', ft_man: 'Upute', ft_upd: 'Ažuriranje programa'
+    },
+    it: {
+      t_title: 'Il mio account', load: 'Caricamento …',
+      in_lead: 'Accedi con il tuo account Google – non serve una password.',
+      in_what: 'Nel tuo account trovi i dati per la consegna e l’assistenza, le impostazioni delle notifiche e i tuoi distributori.',
+      in_priv: 'Da Google riceviamo solo il tuo nome e il tuo indirizzo e-mail. Non li pubblichiamo e non li condividiamo con nessuno. Puoi eliminare l’account in qualsiasi momento.',
+      gsi_fail: 'Il pulsante di accesso con Google non si è caricato. Se usi un blocco pubblicità, disattivalo per questa pagina oppure prova un altro browser.',
+      in_err: 'Accesso non riuscito. Riprova.', busy: 'Troppi tentativi. Riprova tra qualche minuto.',
+      off_h: 'L’accesso non è ancora attivo', off_p: 'Gli account per i clienti arriveranno presto. Fino ad allora scrivici tramite il modulo nella pagina iniziale.', b_form: 'Al modulo',
+      err_h: 'Il server non risponde', err_p: 'Controlla la connessione a internet e riprova tra un minuto.', b_retry: 'Riprova',
+      since: 'Account dal %D',
+      p_h: 'Profilo', p_s: 'Per la consegna e l’assistenza. Lo vediamo solo noi.',
+      f_name: 'Nome e cognome', f_phone: 'Telefono', f_place: 'Località o riserva di caccia',
+      s_h: 'Impostazioni', f_lang: 'Lingua delle e-mail',
+      f_news: 'Inviatemi un’e-mail quando esce una nuova versione del software o una novità per HuntersFeeder.',
+      b_save: 'Salva', saved: 'Salvato.', save_err: 'Non salvato. Riprova.',
+      e_phone: 'Inserisci un numero di telefono, ad es. +39 333 123 4567.', e_long: 'Al massimo 80 caratteri.',
+      d_h: 'I miei distributori',
+      d_none: 'Non hai ancora distributori collegati. Presto sarà possibile aggiungerne uno con il codice sull’etichetta. Fino ad allora inviaci l’ID del distributore tramite il <a href="index.html#kontakt">modulo</a>. L’app del distributore lo mostra in ' + APP_EN + ' (ad es. HF-2C19E4).',
+      d_fw: 'software %V', d_seen: 'ultimo contatto %D',
+      a_h: 'Accesso e dati', a_sess: 'Dispositivi con accesso: %N',
+      b_out: 'Esci', b_outall: 'Esci da tutti i dispositivi', b_export: 'Scarica i miei dati', b_del: 'Elimina account',
+      del_p: 'Eliminiamo l’account, nome, telefono, località e impostazioni, e scolleghiamo i tuoi distributori. Le richieste inviate tramite il modulo restano come nostra corrispondenza; se vuoi eliminare anche quelle, scrivici.',
+      del_q: 'Per confermare, scrivi il tuo indirizzo e-mail:', b_delgo: 'Elimina definitivamente', b_cancel: 'Annulla',
+      del_bad: 'L’indirizzo e-mail non corrisponde.',
+      gone_h: 'L’account è stato eliminato', gone_p: 'Grazie per la fiducia. Puoi aprire un nuovo account con lo stesso accesso in qualsiasi momento.',
+      ft_home: 'Home', ft_man: 'Istruzioni', ft_upd: 'Aggiornamento software'
+    },
+    de: {
+      t_title: 'Mein Konto', load: 'Wird geladen …',
+      in_lead: 'Melde dich mit deinem Google-Konto an – kein Passwort nötig.',
+      in_what: 'In deinem Konto stehen deine Daten für Lieferung und Support, deine Benachrichtigungen und deine Futterautomaten.',
+      in_priv: 'Von Google erhalten wir nur deinen Namen und deine E-Mail-Adresse. Wir veröffentlichen sie nicht und geben sie an niemanden weiter. Du kannst dein Konto jederzeit löschen.',
+      gsi_fail: 'Die Google-Anmeldung wurde nicht geladen. Wenn du einen Werbeblocker nutzt, schalte ihn für diese Seite aus oder versuche es mit einem anderen Browser.',
+      in_err: 'Anmeldung fehlgeschlagen. Bitte versuche es erneut.', busy: 'Zu viele Versuche. Versuche es in ein paar Minuten erneut.',
+      off_h: 'Die Anmeldung ist noch nicht aktiv', off_p: 'Kundenkonten kommen bald. Bis dahin schreib uns über das Formular auf der Startseite.', b_form: 'Zum Formular',
+      err_h: 'Der Server antwortet nicht', err_p: 'Prüfe deine Internetverbindung und versuche es in einer Minute erneut.', b_retry: 'Erneut versuchen',
+      since: 'Konto seit %D',
+      p_h: 'Profil', p_s: 'Für Lieferung und Support. Nur wir sehen es.',
+      f_name: 'Vor- und Nachname', f_phone: 'Telefon', f_place: 'Ort oder Revier',
+      s_h: 'Einstellungen', f_lang: 'Sprache der E-Mails',
+      f_news: 'Schreibt mir eine E-Mail, wenn eine neue Software-Version oder etwas Neues für HuntersFeeder erscheint.',
+      b_save: 'Speichern', saved: 'Gespeichert.', save_err: 'Nicht gespeichert. Bitte versuche es erneut.',
+      e_phone: 'Gib eine Telefonnummer ein, z. B. +49 151 1234567.', e_long: 'Höchstens 80 Zeichen.',
+      d_h: 'Meine Futterautomaten',
+      d_none: 'Mit deinem Konto ist noch kein Futterautomat verbunden. Bald kannst du ihn mit dem Code auf dem Etikett hinzufügen. Bis dahin schick uns die ID des Futterautomaten über das <a href="index.html#kontakt">Formular</a>. Die App des Futterautomaten zeigt sie unter ' + APP_EN + ' (z. B. HF-2C19E4).',
+      d_fw: 'Software %V', d_seen: 'letzter Kontakt %D',
+      a_h: 'Anmeldung und Daten', a_sess: 'Angemeldete Geräte: %N',
+      b_out: 'Abmelden', b_outall: 'Auf allen Geräten abmelden', b_export: 'Meine Daten herunterladen', b_del: 'Konto löschen',
+      del_p: 'Wir löschen das Konto, Name, Telefon, Ort und Einstellungen und trennen deine Futterautomaten. Anfragen über das Formular bleiben als unser Schriftverkehr; schreib uns, wenn du auch diese gelöscht haben möchtest.',
+      del_q: 'Zur Bestätigung gib deine E-Mail-Adresse ein:', b_delgo: 'Endgültig löschen', b_cancel: 'Abbrechen',
+      del_bad: 'Die E-Mail-Adresse stimmt nicht überein.',
+      gone_h: 'Dein Konto ist gelöscht', gone_p: 'Danke für dein Vertrauen. Mit derselben Anmeldung kannst du jederzeit ein neues Konto eröffnen.',
+      ft_home: 'Startseite', ft_man: 'Anleitung', ft_upd: 'Software-Update'
+    }
+  };
+
+  function $(id) { return document.getElementById(id); }
+  var lang = 'sl', cfg = null, me = null, view = 'load', gsiState = 'none', gsiWaiters = [];
+  function t(k) { return (TR[lang] && TR[lang][k] != null) ? TR[lang][k] : TR.sl[k]; }
+
+  /* ---------- the sign-in token ---------- */
+  function token() {
+    try { var s = JSON.parse(localStorage.getItem(KEY) || 'null'); return s && s.t && s.exp > Date.now() ? s.t : null; }
+    catch (e) { return null; }
+  }
+  function keep(t, exp) { try { localStorage.setItem(KEY, JSON.stringify({ t: t, exp: exp })); } catch (e) {} }
+  function drop() { try { localStorage.removeItem(KEY); } catch (e) {} }
+
+  /* {status, body}; status 0 = no answer at all */
+  function api(method, path, body) {
+    var h = {}, tk = token();
+    if (tk) h.Authorization = 'Bearer ' + tk;
+    if (body) h['Content-Type'] = 'application/json';
+    return fetch(API + path, { method: method, headers: h, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { status: r.status, body: j || {} }; }); },
+            function () { return { status: 0, body: {} }; });
+  }
+
+  /* ---------- views ---------- */
+  function show(v) {
+    view = v;
+    document.querySelectorAll('[data-v]').forEach(function (s) { s.hidden = s.getAttribute('data-v') !== v; });
+  }
+  function fmtDate(ms) {
+    try { return new Date(ms).toLocaleDateString(LOCALE[lang], { day: 'numeric', month: 'long', year: 'numeric' }); }
+    catch (e) { return new Date(ms).toISOString().slice(0, 10); }
+  }
+
+  function fill(m, keepFields) {
+    me = m;
+    $('meName').textContent = m.name || '';
+    $('meEmail').textContent = m.name ? '· ' + m.email : m.email;
+    $('meSince').textContent = t('since').replace('%D', fmtDate(m.since));
+    if (!keepFields) {
+      $('fName').value = m.name; $('fPhone').value = m.phone; $('fPlace').value = m.place;
+      $('fLang').value = m.lang; $('fNews').checked = !!m.news;
+    }
+    var ul = $('devs');
+    ul.textContent = '';
+    (m.devices || []).forEach(function (d) {
+      var li = document.createElement('li'), b = document.createElement('b'), s = document.createElement('span');
+      b.textContent = d.id;
+      s.textContent = [d.fw ? t('d_fw').replace('%V', d.fw) : '', d.seen ? t('d_seen').replace('%D', fmtDate(d.seen)) : '']
+        .filter(Boolean).join(' · ');
+      li.appendChild(b); li.appendChild(s); ul.appendChild(li);
+    });
+    ul.hidden = !(m.devices && m.devices.length);
+    $('devNone').hidden = !ul.hidden;
+    $('sess').textContent = t('a_sess').replace('%N', m.sessions);
+  }
+
+  /* ---------- Google's button (Google Identity Services) ---------- */
+  function loadGsi(cb) {
+    if (gsiState === 'ok') return cb(true);
+    if (gsiState === 'fail') return cb(false);
+    gsiWaiters.push(cb);
+    if (gsiState === 'loading') return;
+    gsiState = 'loading';
+    var s = document.createElement('script');
+    s.src = 'https://accounts.google.com/gsi/client'; s.async = true;
+    s.onload = function () {
+      gsiState = window.google && google.accounts && google.accounts.id ? 'ok' : 'fail';
+      if (gsiState === 'ok') google.accounts.id.initialize({ client_id: cfg.google, callback: onCredential,
+        ux_mode: 'popup', auto_select: false, cancel_on_tap_outside: true, context: 'signin' });
+      gsiWaiters.splice(0).forEach(function (f) { f(gsiState === 'ok'); });
+    };
+    s.onerror = function () { gsiState = 'fail'; gsiWaiters.splice(0).forEach(function (f) { f(false); }); };
+    document.head.appendChild(s);
+  }
+  function drawButton() {
+    var box = $('gbtn');
+    box.textContent = '';
+    loadGsi(function (ok) {
+      if (!ok) { $('inMsg').textContent = t('gsi_fail'); return; }
+      google.accounts.id.renderButton(box, { type: 'standard', theme: 'filled_black', size: 'large', shape: 'pill',
+        text: 'signin_with', logo_alignment: 'left', locale: lang, width: Math.min(320, box.clientWidth || 320) });
+    });
+  }
+  function signedOut(msg) {
+    drop(); me = null;
+    $('inMsg').textContent = msg || '';
+    show('in');
+    drawButton();
+  }
+  function onCredential(resp) {
+    $('inMsg').textContent = '';
+    api('POST', '/auth/google', { credential: resp && resp.credential, lang: lang }).then(function (r) {
+      if (r.status === 200 && r.body.token) { keep(r.body.token, r.body.expires); fill(r.body.me); show('me'); return; }
+      $('inMsg').textContent = r.status === 429 ? t('busy') : r.status === 0 ? t('err_p') : t('in_err');
+    });
+  }
+
+  /* ---------- start ---------- */
+  function start() {
+    show('load');
+    api('GET', '/auth/config').then(function (r) {
+      if (r.status !== 200) return show('err');
+      cfg = r.body;
+      if (!cfg.on) return show('off');
+      if (!token()) return signedOut();
+      return api('GET', '/api/me').then(function (m) {
+        if (m.status === 200) { fill(m.body); show('me'); }
+        else if (m.status === 401) signedOut();
+        else show('err');
+      });
+    });
+  }
+  $('retry').addEventListener('click', start);
+
+  /* ---------- profile and settings ---------- */
+  var FIELDS = { name: ['fName', 'eName', 'e_long'], phone: ['fPhone', 'ePhone', 'e_phone'], place: ['fPlace', 'ePlace', 'e_long'] };
+  function clearErrors() {
+    Object.keys(FIELDS).forEach(function (k) { $(FIELDS[k][0]).classList.remove('bad'); $(FIELDS[k][1]).hidden = true; });
+  }
+  $('form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    clearErrors();
+    var msg = $('saveMsg'), btn = $('save');
+    msg.textContent = ''; msg.className = 'msg'; btn.disabled = true;
+    api('POST', '/api/me', { name: $('fName').value, phone: $('fPhone').value, place: $('fPlace').value,
+                             lang: $('fLang').value, news: $('fNews').checked }).then(function (r) {
+      btn.disabled = false;
+      if (r.status === 200) { fill(r.body); msg.textContent = t('saved'); msg.className = 'msg ok'; return; }
+      if (r.status === 401) return signedOut();
+      var f = FIELDS[r.body.error];
+      if (r.status === 400 && f) {
+        $(f[0]).classList.add('bad'); $(f[1]).textContent = t(f[2]); $(f[1]).hidden = false; $(f[0]).focus();
+        return;
+      }
+      msg.textContent = r.status === 429 ? t('busy') : t('save_err'); msg.className = 'msg err';
+    });
+  });
+
+  /* ---------- sign out, data, delete ---------- */
+  function out(all) {
+    api('POST', '/auth/logout', { all: all }).then(function () {
+      if (gsiState === 'ok') google.accounts.id.disableAutoSelect();
+      signedOut();
+    });
+  }
+  $('out').addEventListener('click', function () { out(false); });
+  $('outAll').addEventListener('click', function () { out(true); });
+  $('export').addEventListener('click', function () {
+    api('GET', '/api/me').then(function (r) {
+      if (r.status === 401) return signedOut();
+      if (r.status !== 200) return;
+      var blob = new Blob([JSON.stringify(r.body, null, 2)], { type: 'application/json' });
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = 'huntersfeeder-moji-podatki.json';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
+    });
+  });
+  $('del').addEventListener('click', function () {
+    $('delBox').hidden = false; $('delMsg').textContent = ''; $('delConf').value = ''; $('delConf').focus();
+  });
+  $('delNo').addEventListener('click', function () { $('delBox').hidden = true; });
+  $('delGo').addEventListener('click', function () {
+    var btn = $('delGo');
+    btn.disabled = true;
+    api('POST', '/api/me/delete', { confirm: $('delConf').value }).then(function (r) {
+      btn.disabled = false;
+      if (r.status === 200) { drop(); me = null; if (gsiState === 'ok') google.accounts.id.disableAutoSelect(); show('gone'); return; }
+      if (r.status === 401) return signedOut();
+      $('delMsg').textContent = r.body.error === 'confirm' ? t('del_bad') : t('save_err');
+    });
+  });
+
+  /* ---------- language ---------- */
+  function applyLang(l) {
+    lang = LANGS.indexOf(l) >= 0 ? l : 'sl';
+    document.querySelectorAll('[data-i18n]').forEach(function (el) { el.innerHTML = t(el.getAttribute('data-i18n')); });
+    document.documentElement.lang = lang;
+    document.title = 'HuntersFeeder – ' + t('t_title');
+    $('langSelect').value = lang;
+    if (me) fill(me, true);
+    if (view === 'in' && gsiState === 'ok') drawButton();
+    clearErrors();
+  }
+  var l0 = new URLSearchParams(location.search).get('lang');
+  if (LANGS.indexOf(l0) < 0) { try { l0 = localStorage.getItem('hf_lang'); } catch (e) {} }
+  applyLang(l0 || 'sl');
+  $('langSelect').addEventListener('change', function () { try { localStorage.setItem('hf_lang', this.value); } catch (e) {} applyLang(this.value); });
+  $('year').textContent = new Date().getFullYear();
+  start();
+})();
+</script>
+<script src="js/chat.js"></script>
+</body>
+</html>

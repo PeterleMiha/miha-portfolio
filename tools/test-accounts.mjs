@@ -789,6 +789,119 @@ console.log("a paired feeder syncs");
   env = Object.assign({}, env, { DEVICE_REPORT_KEY: undefined, DEVICE_KEY_WRAP: undefined });
 }
 
+console.log("the portal reads and steers a feeder");
+{
+  freshIp();
+  env = Object.assign({}, env, { DEVICE_REPORT_KEY: KEY_HEX, DEVICE_KEY_WRAP: WRAP_HEX });
+  const own = (await mailLogin("lastnik@example.si")).json;
+  const oth = (await mailLogin("sosed@example.si")).json;
+  const f = feeder("HF-0000E1", "7");
+  ok((await pairF(f, own.me.pair)).status === 204, "(paired)");
+  const api = (m, p, body, who = own) => call(m, p, { token: who.token, body });
+  const P = "/api/device/" + f.id;
+  ok((await call("GET", "/api/devices")).status === 401, "signed out: 401");
+  let r = await api("GET", "/api/devices");
+  ok(r.status === 200 && r.json.devices.length === 1 && r.json.devices[0].id === f.id && r.json.devices[0].role === "owner" &&
+     r.json.devices[0].seen === null && r.json.devices[0].name === "", "the list: paired, no contact yet", r.json);
+  const base = { "batt.pct": 90, "batt.v": 4.1, "feed.pct": 80, "sig.pct": 60, "sys.name": "Krmilnica jasa",
+                 "cloud.share_pos": true, "gnss.lat": 46.1, "gnss.lon": 14.6 };
+  for (let i = 0; i < 6; i++) {                      // six contacts, an hour apart
+    r = await sync(f, { state: Object.assign({}, base, { "batt.pct": 90 - i }), ev: [{ n: i, t: sec(), k: "feed", ms: 3000, fs: 3 }] });
+    shift += 3600000;
+  }
+  ok(r.status === 200, "(six contacts)", r.text);
+  r = await api("GET", "/api/devices");
+  const it = r.json.devices[0];
+  ok(it.name === "Krmilnica jasa" && it.batt === 85 && it.feed === 80 && it.sig === 60 && JSON.stringify(it.pos) === "[46.1,14.6]" &&
+     it.seen > 0 && it.fw === "3.1.0" && it.cmds === 0 && it.cfg_pending === false, "the list: name, battery, hopper, signal, shared position", it);
+  ok((await api("GET", "/api/devices", undefined, oth)).json.devices.length === 0, "another account's list: empty");
+  r = await api("GET", P, undefined, oth);
+  ok(r.status === 404 && r.json.error === "device", "another account opens it: 404, as for no feeder", r.json);
+  ok((await api("GET", "/api/device/HF-FFFFFF")).status === 404, "a feeder that does not exist: 404");
+  r = await api("GET", P + "?days=7");
+  const dt = r.json;
+  ok(r.status === 200 && dt.role === "owner" && dt.state["sys.name"] === "Krmilnica jasa" && dt.syncs === 6 && dt.days === 7,
+     "detail: state, contacts", { role: dt.role, syncs: dt.syncs });
+  ok(dt.log.length === 6 && dt.log[0].n === 0 && dt.log[5].n === 5 && dt.log[5].d.fs === 3, "detail: events, oldest first", dt.log);
+  ok(dt.samples.length === 6 && dt.samples[0][1] === 90 && dt.samples[5][1] === 85 && dt.samples[0][2] === 4100 && dt.samples[0][3] === 80,
+     "detail: one sample per contact [t, %, mV, hopper, signal]", dt.samples);
+  ok(dt.writable.includes("sched.run_ms") && !dt.writable.includes("owner.phone") && dt.commands.join() === "feed.now,feed.stop,gnss.fix,sync",
+     "detail: what may be set and sent");
+  r = await api("GET", P + "?days=30");
+  ok(r.json.samples.length >= 3 && r.json.samples.length < 6 && r.json.days === 30, "30 days: samples averaged per 2 h", r.json.samples);
+  ok((await api("GET", P + "?days=0")).json.days === 1 && (await api("GET", P + "?days=x")).json.days === 30 &&
+     (await api("GET", P + "?days=9999")).json.days === 400, "days kept within 1-400");
+
+  /* settings */
+  r = await api("POST", P + "/cfg", { set: { "owner.phone": "+38641000000" } });
+  ok(r.status === 400 && r.json.error === "value" && r.json.key === "owner.phone", "a key the cloud may not set: 400", r.json);
+  r = await api("POST", P + "/cfg", { set: { "sched.run_ms": 4000, "geo.radius_m": 5 } });
+  ok(r.status === 400 && r.json.key === "geo.radius_m" && env.DB.rows("device_cfg") === 0, "one bad value: nothing saved", r.json);
+  for (const body of [{}, { set: {} }, { set: [] }]) ok((await api("POST", P + "/cfg", body)).status === 400, "cfg " + JSON.stringify(body) + ": 400");
+  r = await api("POST", P + "/cfg", { set: { "sched.run_ms": 4000, "sys.name": "Jasa" } });
+  ok(r.status === 200 && r.json.cfg.rev === 1 && r.json.cfg.pending.join() === "sched.run_ms,sys.name" && r.json.cfg.want["sys.name"] === "Jasa",
+     "saved: rev 1, both pending", r.json.cfg);
+  ok((await api("POST", P + "/cfg", { set: { "sys.name": "X" } }, oth)).status === 404, "another account cannot set it");
+  ok((await api("GET", "/api/devices")).json.devices[0].cfg_pending === true, "the list shows it pending");
+  r = await sync(f);
+  ok(JSON.stringify(r.json.cfg) === JSON.stringify({ rev: 1, set: { "sched.run_ms": 4000, "sys.name": "Jasa" } }), "the feeder gets it", r.json.cfg);
+  r = await sync(f, { ack: { rev: 1, ok: ["sched.run_ms", "sys.name"] } });
+  let cfg = (await api("GET", P)).json.cfg;
+  ok(cfg.acked_rev === 1 && cfg.pending.length === 0 && cfg.ack.ok.length === 2, "acknowledged: nothing pending", cfg);
+  r = await api("POST", P + "/cfg", { set: { "sys.name": "Jasa 2" } });
+  ok(r.json.cfg.rev === 2 && r.json.cfg.pending.join() === "sys.name" && r.json.cfg.want["sched.run_ms"] === 4000, "a second change: only it pending", r.json.cfg);
+  ok(JSON.stringify((await sync(f)).json.cfg) === JSON.stringify({ rev: 2, set: { "sys.name": "Jasa 2" } }), "and only it goes to the feeder");
+
+  /* commands */
+  r = await api("POST", P + "/cmd", { c: "reboot" });
+  ok(r.status === 400 && r.json.error === "cmd", "an unknown command: 400", r.json);
+  r = await api("POST", P + "/cmd", { c: "feed.now", a: { s: 30 } });
+  ok(r.status === 400 && r.json.error === "args", "feed.now 30 s: 400 (1-20 s)", r.json);
+  ok((await api("POST", P + "/cmd", { c: "sync", a: { x: 1 } })).json.error === "args", "arguments a command does not take: 400");
+  r = await api("POST", P + "/cmd", { c: "feed.now", a: { s: 3 } });
+  const cid = r.json.cmds[0].id;
+  ok(r.status === 200 && r.json.cmds[0].c === "feed.now" && r.json.cmds[0].status === "wait" && r.json.cmds[0].expires - r.json.cmds[0].created === 3600,
+     "Nahrani zdaj: waiting, an hour to live", r.json.cmds[0]);
+  r = await sync(f);
+  ok(r.json.cmd.length === 1 && r.json.cmd[0].id === cid && r.json.cmd[0].a.s === 3, "the feeder gets it");
+  ok((await api("GET", P)).json.cmds[0].status === "sent", "the portal sees it sent");
+  await sync(f, { done: [{ id: cid, ok: true }] });
+  ok((await api("GET", P)).json.cmds[0].status === "ok", "and done");
+  const codes = [];
+  for (let i = 0; i < 6; i++) codes.push((await api("POST", P + "/cmd", { c: "feed.stop" })).status);
+  ok(codes.slice(0, 5).every(c => c === 200) && codes[5] === 429, "at most 5 waiting: the 6th 429 queue", codes);
+  const last = (await api("GET", P)).json.cmds[0].id;
+  r = await api("POST", P + "/cancel", { id: last });
+  ok(r.status === 200 && r.json.cmds[0].status === "cancelled", "cancel a waiting one", r.json.cmds[0]);
+  ok((await api("POST", P + "/cancel", { id: last })).status === 409 && (await api("POST", P + "/cancel", { id: cid })).status === 409,
+     "cancel one cancelled or done: 409");
+  ok((await sync(f)).json.cmd.length === 4, "the feeder gets the 4 still waiting");
+
+  /* portal-only notes */
+  r = await api("POST", P + "/prefs", { g_per_10s: 120 });
+  ok(r.status === 200 && r.json.prefs.g_per_10s === 120, "grams in 10 s saved", r.json);
+  ok((await api("GET", "/api/devices")).json.devices[0].prefs.g_per_10s === 120, "the list carries it");
+  for (const body of [{ g_per_10s: -1 }, { g_per_10s: "120" }, { x: 1 }, {}])
+    ok((await api("POST", P + "/prefs", body)).status === 400, "prefs " + JSON.stringify(body) + ": 400");
+  r = await api("POST", P + "/prefs", { g_per_10s: null });
+  ok(r.status === 200 && !("g_per_10s" in r.json.prefs), "null removes it");
+
+  /* a member (sharing, later): reads, does not steer */
+  const othId = env.DB.q("SELECT id FROM accounts WHERE email = 'sosed@example.si'")[0].id;
+  env.DB.exec("INSERT INTO device_access (device_id, account_id, role, since) VALUES ('" + f.id + "', " + othId + ", 'member', 1)");
+  r = await api("GET", P, undefined, oth);
+  ok(r.status === 200 && r.json.role === "member" && r.json.log.length === 6, "a member reads it", r.json.role);
+  r = await api("POST", P + "/cfg", { set: { "sys.name": "Moja" } }, oth);
+  ok(r.status === 403 && r.json.error === "role", "a member's setting: 403 role", r.json);
+  ok((await api("POST", P + "/cmd", { c: "feed.now" }, oth)).status === 403, "a member's command: 403");
+  r = await api("POST", P + "/prefs", { g_per_10s: 95 }, oth);
+  ok(r.status === 200 && (await api("GET", "/api/devices")).json.devices[0].prefs.g_per_10s === undefined, "a member's notes are his own");
+  r = await call("POST", "/api/me/unpair", { token: oth.token, body: { id: f.id } });
+  ok(env.DB.q("SELECT role FROM device_access WHERE device_id = ?", f.id).map(x => x.role).join() === "owner" &&
+     env.DB.q("SELECT COUNT(*) AS n FROM device_state WHERE device_id = ?", f.id)[0].n === 1, "a member leaving takes nothing from the owner");
+  env = Object.assign({}, env, { DEVICE_REPORT_KEY: undefined, DEVICE_KEY_WRAP: undefined });
+}
+
 console.log("an older database gets the new columns and tables");
 {
   const save = { worker, env };

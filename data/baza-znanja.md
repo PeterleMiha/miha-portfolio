@@ -788,8 +788,9 @@ Brez obljubljenih datumov. Vrstni red se lahko spremeni.
 - **Certifikacija CE (RED)** pred redno prodajo; varnostne zahteve vključujejo tudi privzeta gesla.
 - **Širitev izven Slovenije** po uspešni slovenski preizkusni izdaji (potrebna je preverba
   omrežij v vsaki državi; 2G se v nekaterih državah ukinja).
-- **Spletni portal (Moj račun, racun.html):** prijava in registracija z e-pošto (koda po e-pošti,
-  brez gesla), brezplačno. V portalu je koda računa (8 znakov, npr. K7Q2-M9XD), s katero povežeš
+- **Spletni portal (Moj račun, racun.html):** zavihka Prijava in Registracija, brez gesla:
+  z Gmail naslovom se nadaljuje z Googlom, z drugim naslovom (npr. @siol.net) pride koda po
+  e-pošti. En račun na e-poštni naslov, brezplačno. V portalu je koda računa (8 znakov, npr. K7Q2-M9XD), s katero povežeš
   krmilnike. Krmilnik kodo sprejme s programom **3.1** (v pripravi): v aplikaciji Meni → Naprava →
   Spletni račun ali s SMS **POVEZI koda** (angl. LINK) z glavnega telefona. S programom 3.1 pride
   tudi pregled in spreminjanje nastavitev v portalu, brezplačno.

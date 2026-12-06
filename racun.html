@@ -17,13 +17,18 @@
 <link rel="stylesheet" href="css/chat.css">
 <style>
 /* ============================================================================
-   Moj račun - a customer's portal: sign-up and sign-in by e-mail (a mailed code
-   or link, no password), Google optional, the pairing code for the feeders,
-   the linked feeders, profile, settings.
+   Moj račun - a customer's portal. Signed out it is one short card (owner: "sign-up
+   and login only, simple, responsive, and at the end it takes us to the account"):
+   Prijava | Registracija, Google's button when the Worker has a client ID, and an
+   e-mail field. An @gmail.com address gets Google's button instead of a mailed
+   code (no mail spent); other addresses (@siol.net …) get a 6-digit code and a
+   link. "Prijava" mails only an address that has an account; "Registracija" opens
+   one when the code comes back. Signed in: the pairing code for the feeders, the
+   linked feeders, profile, settings.
 
    The Worker (worker/worker.js, "customer accounts") does the work:
      GET  /auth/config      -> on/off, e-mail "on"/"test"/false, Google's client ID
-     POST /auth/email       -> mails a code and a link
+     POST /auth/email       -> mails a code and a link ({mode:"login"}: 404 "none" without an account)
      POST /auth/email/code  -> the code (or the link #k=...) in, our sign-in token out
      POST /auth/google      -> Google's ID token in, our sign-in token out
      GET/POST /api/me, POST /api/me/pair, /api/me/unpair, /api/me/delete, /auth/logout
@@ -83,7 +88,7 @@ input.bad{border-color:var(--bad)}
 .msg.ok{color:var(--ok)} .msg.err{color:var(--bad)}
 .msg:empty{min-height:0;margin:0}
 
-.gbox{margin:26px 0 18px;min-height:44px}
+.gbox{display:flex;justify-content:center;min-height:44px}
 .box{border-radius:14px;padding:14px 16px;margin:16px 0 0;font-size:17px;line-height:1.5;background:var(--panel);border:1px solid var(--line);color:var(--ink2)}
 .warn{background:rgba(233,162,91,.10);border-color:rgba(233,162,91,.5);color:#F2D9BC}
 
@@ -99,7 +104,7 @@ input.bad{border-color:var(--bad)}
 @keyframes sp{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){ .spin{animation:none} }
 input.code{font:700 30px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.28em;text-align:center;max-width:280px;padding-left:20px}
-.or{display:flex;align-items:center;gap:12px;color:var(--ink3);font-size:16px;margin:26px 0 0}
+.or{display:flex;align-items:center;gap:12px;color:var(--ink3);font-size:16px;margin:20px 0 4px}
 .or::before,.or::after{content:"";flex:1;border-top:1px solid var(--line)}
 .pcode{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:14px 0 4px}
 .pcode code{font:800 clamp(28px,8vw,36px)/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.1em;color:var(--gold2);
@@ -122,6 +127,24 @@ input.code{font:700 30px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
 .tiles{list-style:none;padding:0;margin:14px 0 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
 .tiles li{border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;align-items:center;gap:10px;font-size:16.5px;color:var(--ink3)}
 .tiles svg{width:24px;height:24px;flex:0 0 auto;opacity:.8}
+/* the signed-out card */
+.auth{max-width:400px;margin:8px auto 0}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;margin:0 0 24px;background:#0E1510;border:1px solid var(--line);border-radius:16px}
+.tabs button{font:inherit;font-weight:700;font-size:18px;color:var(--ink3);background:transparent;border:0;border-radius:12px;min-height:50px;cursor:pointer}
+.tabs button:hover{color:var(--ink)}
+.tabs button[aria-selected=true]{background:var(--panel2);color:var(--ink);box-shadow:inset 0 0 0 1px rgba(233,195,123,.35)}
+.auth label{margin-top:0}
+.btn.wide{width:100%;margin-top:16px}
+.lnk{font:inherit;font-size:17px;color:var(--gold);background:none;border:0;padding:8px 2px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.lnk:hover{color:var(--gold2)}
+.lnk[disabled]{color:var(--ink3);text-decoration:none;cursor:default}
+.links{display:flex;gap:4px 22px;flex-wrap:wrap;justify-content:center;margin:12px 0 0}
+#gMail .gbox{margin-top:16px}
+.auth input.code{max-width:none}
+.auth .msg,.auth .small{text-align:center}
+.auth h1{font-size:clamp(28px,6vw,36px)}
+.noacct{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;justify-content:space-between}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3);font-size:15px;border-top:1px solid var(--line);background:var(--bg2)}
 </style>
 </head>
@@ -152,45 +175,58 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
     <div class="nav"><button class="btn" id="retry" data-i18n="b_retry">Poskusi znova</button></div>
   </section>
 
-  <!-- signed out: e-mail first (sign-up is the same step), Google below if configured -->
+  <!-- signed out: Prijava | Registracija; Google on top when the Worker has a client ID,
+       and in place of "Nadaljuj" when the address is @gmail.com -->
   <section data-v="in" hidden>
-    <h1 data-i18n="in_h">Prijava</h1>
-    <p class="lead" data-i18n="in_lead">Vpiši svoj e-poštni naslov in poslali ti bomo kodo za prijavo.</p>
-    <p class="lead" data-i18n="in_what">V svojem portalu povežeš krmilnike s kodo.</p>
-    <div class="box warn" id="testNote" data-i18n="test_note" hidden></div>
-    <form id="mailForm" novalidate>
-      <label for="fMail" data-i18n="f_mail">E-poštni naslov</label>
-      <input type="email" id="fMail" maxlength="200" autocomplete="email" inputmode="email" spellcheck="false" autocapitalize="off">
-      <p class="ferr" id="eMail" hidden></p>
-      <div class="nav"><button class="btn" type="submit" id="mailGo" data-i18n="b_send">Pošlji kodo</button></div>
-    </form>
-    <form id="codeForm" novalidate hidden>
-      <p class="lead"><span data-i18n="sent_to">Kodo smo poslali na</span> <b id="sentTo"></b></p>
-      <label for="fCode" data-i18n="f_code">Koda iz e-pošte (6 številk)</label>
-      <input type="text" class="code" id="fCode" maxlength="7" autocomplete="one-time-code" inputmode="numeric" spellcheck="false">
-      <p class="ferr" id="eCode" hidden></p>
-      <div class="nav">
-        <button class="btn" type="submit" id="codeGo" data-i18n="b_in">Prijava</button>
-        <button class="btn ghost" type="button" id="again"></button>
-        <button class="btn ghost" type="button" id="other" data-i18n="b_other">Drug e-naslov</button>
+    <div class="auth">
+      <h1 class="sr" data-i18n="t_title">Moj račun</h1>
+      <div class="tabs" role="tablist" id="tabs">
+        <button type="button" role="tab" id="tabIn" aria-selected="true" data-i18n="tab_in">Prijava</button>
+        <button type="button" role="tab" id="tabUp" aria-selected="false" data-i18n="tab_up">Registracija</button>
       </div>
-      <p class="small" data-i18n="code_help">Ni e-pošte? Poglej med vsiljeno pošto.</p>
-    </form>
-    <p class="msg err" id="inMsg" role="alert"></p>
-    <div id="gWrap" hidden>
-      <p class="or"><span data-i18n="or">ali</span></p>
-      <div class="gbox" id="gbtn"></div>
+      <div id="gTop" hidden>
+        <div class="gbox" id="gbtn"></div>
+        <p class="or" id="gOr"><span data-i18n="or">ali</span></p>
+      </div>
+      <form id="mailForm" novalidate>
+        <label for="fMail" data-i18n="f_mail">E-pošta</label>
+        <input type="email" id="fMail" maxlength="200" autocomplete="email" inputmode="email" spellcheck="false" autocapitalize="off">
+        <p class="ferr" id="eMail" hidden></p>
+        <button class="btn wide" type="submit" id="mailGo" data-i18n="b_next">Nadaljuj</button>
+        <div id="gMail" hidden>
+          <div class="gbox" id="gbtn2"></div>
+          <p class="links"><button class="lnk" type="button" id="mailAnyway" data-i18n="b_code_anyway">Raje pošlji kodo na e-pošto</button></p>
+        </div>
+      </form>
+      <div class="box noacct" id="noAcct" hidden>
+        <span data-i18n="none">Za ta naslov še ni računa.</span>
+        <button class="btn sm" type="button" id="mkAcct" data-i18n="b_create">Ustvari račun</button>
+      </div>
+      <form id="codeForm" novalidate hidden>
+        <h1 data-i18n="code_h">Preveri e-pošto</h1>
+        <p class="lead"><span data-i18n="sent_to">Kodo smo poslali na</span> <b id="sentTo"></b></p>
+        <label for="fCode" class="sr" data-i18n="f_code">Koda iz e-pošte</label>
+        <input type="text" class="code" id="fCode" maxlength="7" autocomplete="one-time-code" inputmode="numeric" spellcheck="false" placeholder="••••••">
+        <p class="ferr" id="eCode" hidden></p>
+        <button class="btn wide" type="submit" id="codeGo" data-i18n="b_in">Potrdi</button>
+        <p class="links">
+          <button class="lnk" type="button" id="again"></button>
+          <button class="lnk" type="button" id="other" data-i18n="b_other">Drug naslov</button>
+        </p>
+        <p class="small" data-i18n="code_help">Ni e-pošte? Poglej v vsiljeno pošto.</p>
+      </form>
+      <p class="msg err" id="inMsg" role="alert"></p>
     </div>
-    <div class="box" data-i18n="in_priv">Hranimo samo tvoj e-poštni naslov in kar vpišeš sam.</div>
   </section>
 
-  <!-- the link from the mail (#k=...): one tap to use it -->
+  <!-- the link from the mail (#k=...): one tap to use it (a mail scanner opening the link must not use it up) -->
   <section data-v="link" hidden>
-    <h1 data-i18n="in_h">Prijava</h1>
-    <p class="lead" data-i18n="link_p">Prijava s povezavo iz e-pošte.</p>
-    <div class="nav"><button class="btn" id="linkGo" data-i18n="b_link">Prijavi me</button></div>
-    <p class="msg err" id="linkMsg" role="alert"></p>
-    <div class="nav" id="linkNew" hidden><button class="btn ghost" id="linkMail" data-i18n="b_send">Pošlji kodo</button></div>
+    <div class="auth">
+      <h1 data-i18n="link_h">Potrdi prijavo</h1>
+      <button class="btn wide" id="linkGo" data-i18n="b_link">Prijavi me</button>
+      <p class="msg err" id="linkMsg" role="alert"></p>
+      <p class="links" id="linkNew" hidden><button class="lnk" type="button" id="linkMail" data-i18n="b_back">Nazaj na prijavo</button></p>
+    </div>
   </section>
 
   <!-- signed in -->
@@ -313,20 +349,15 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
   var APP_EN = '<span class="path">Menu → Device → Online account</span>';
   var TR = {
     sl: {
-      t_title: 'Moj račun', load: 'Nalagam …', in_h: 'Prijava',
-      in_lead: 'Vpiši svoj e-poštni naslov in poslali ti bomo kodo za prijavo. Gesla ne potrebuješ. Če računa še nimaš, se odpre ob prvi prijavi.',
-      in_what: 'V svojem portalu povežeš krmilnike s kodo, urediš podatke za dostavo in podporo ter izbereš, katera sporočila želiš.',
-      in_priv: 'Hranimo samo tvoj e-poštni naslov (pri prijavi z Googlom še ime) in kar vpišeš sam. Ne objavljamo jih in jih ne delimo z nikomer. Račun lahko kadar koli izbrišeš.',
-      test_note: 'Prijava z e-pošto se odpira v teh dneh. Do takrat nam piši prek <a href="index.html#kontakt">obrazca</a>.',
-      test_err: 'Prijava z e-pošto se odpira v teh dneh. Do takrat nam piši prek obrazca na prvi strani.',
-      f_mail: 'E-poštni naslov', b_send: 'Pošlji kodo', e_mail: 'Vpiši e-poštni naslov, npr. ime@gmail.com.',
-      sent_to: 'Kodo smo poslali na', f_code: 'Koda iz e-pošte (6 številk)', b_in: 'Prijava',
-      b_again: 'Pošlji znova', b_again_s: 'Pošlji znova (%S s)', b_other: 'Drug e-naslov',
-      code_help: 'Ni e-pošte? Poglej med vsiljeno pošto (spam). Koda velja 15 minut. Lahko tudi odpreš povezavo v e-pošti.',
+      tab_in: 'Prijava', tab_up: 'Registracija', f_mail: 'E-pošta', b_next: 'Nadaljuj', b_code_anyway: 'Raje pošlji kodo na e-pošto', none: 'Za ta naslov še ni računa.',
+      b_create: 'Ustvari račun', code_h: 'Preveri e-pošto', sent_to: 'Kodo smo poslali na', f_code: 'Koda iz e-pošte', b_in: 'Potrdi', b_other: 'Drug naslov',
+      code_help: 'Ni e-pošte? Poglej v vsiljeno pošto.', link_h: 'Potrdi prijavo', b_back: 'Nazaj na prijavo', test_err: 'Prijava z e-pošto se odpre v kratkem.', e_mail: 'Vpiši e-poštni naslov.',
+      t_title: 'Moj račun', load: 'Nalagam …',
+      b_again: 'Pošlji znova', b_again_s: 'Pošlji znova (%S s)',
       e_code6: 'Vpiši 6 številk iz e-pošte.', e_code: 'Koda ni prava. Poskusov še: %N.',
       e_expired: 'Koda je potekla ali je bila že uporabljena. Pošlji novo.',
       e_mailfail: 'E-pošte zdaj ne moremo poslati. Poskusi znova čez nekaj minut.', or: 'ali',
-      link_p: 'Prijava s povezavo iz e-pošte.', b_link: 'Prijavi me',
+      b_link: 'Prijavi me',
       link_bad: 'Povezava je potekla ali je bila že uporabljena. Zahtevaj novo kodo.',
       gsi_fail: 'Gumb za prijavo z Googlom se ni naložil. Če imaš blokado oglasov, jo za to stran izklopi ali poskusi v drugem brskalniku.',
       in_err: 'Prijava ni uspela. Poskusi znova.', busy: 'Preveč poskusov. Poskusi čez nekaj minut.',
@@ -365,20 +396,15 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
       ft_home: 'Domov', ft_man: 'Navodila', ft_upd: 'Posodobitev programa'
     },
     en: {
-      t_title: 'My account', load: 'Loading …', in_h: 'Sign in',
-      in_lead: 'Type your e-mail address and we will send you a sign-in code. No password needed. If you do not have an account yet, it opens with your first sign-in.',
-      in_what: 'In your portal you link your feeders with a code, keep your details for delivery and support, and choose which messages you want.',
-      in_priv: 'We keep only your e-mail address (with Google sign-in also your name) and what you type yourself. We do not publish it or share it with anyone. You can delete your account at any time.',
-      test_note: 'Sign-in by e-mail opens in the next few days. Until then, write to us through the <a href="index.html#kontakt">form</a>.',
-      test_err: 'Sign-in by e-mail opens in the next few days. Until then, write to us through the form on the home page.',
-      f_mail: 'E-mail address', b_send: 'Send the code', e_mail: 'Enter an e-mail address, e.g. name@gmail.com.',
-      sent_to: 'We sent the code to', f_code: 'Code from the e-mail (6 digits)', b_in: 'Sign in',
-      b_again: 'Send again', b_again_s: 'Send again (%S s)', b_other: 'Another address',
-      code_help: 'No e-mail? Look in the spam folder. The code works for 15 minutes. You can also open the link in the e-mail.',
+      tab_in: 'Sign in', tab_up: 'Sign up', f_mail: 'E-mail', b_next: 'Continue', b_code_anyway: 'Send me a code instead', none: 'There is no account for this address yet.',
+      b_create: 'Create account', code_h: 'Check your e-mail', sent_to: 'We sent a code to', f_code: 'Code from the e-mail', b_in: 'Confirm', b_other: 'Another address',
+      code_help: 'No e-mail? Check your spam folder.', link_h: 'Confirm sign-in', b_back: 'Back to sign-in', test_err: 'Sign-in by e-mail opens soon.', e_mail: 'Enter an e-mail address.',
+      t_title: 'My account', load: 'Loading …',
+      b_again: 'Send again', b_again_s: 'Send again (%S s)',
       e_code6: 'Type the 6 digits from the e-mail.', e_code: 'That code is not right. Tries left: %N.',
       e_expired: 'The code has expired or was already used. Send a new one.',
       e_mailfail: 'We cannot send the e-mail right now. Try again in a few minutes.', or: 'or',
-      link_p: 'Sign in with the link from your e-mail.', b_link: 'Sign me in',
+      b_link: 'Sign me in',
       link_bad: 'This link has expired or was already used. Ask for a new code.',
       gsi_fail: 'The Google sign-in button did not load. If you use an ad blocker, turn it off for this page, or try another browser.',
       in_err: 'Sign-in failed. Please try again.', busy: 'Too many attempts. Try again in a few minutes.',
@@ -417,20 +443,15 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
       ft_home: 'Home', ft_man: 'Manual', ft_upd: 'Software update'
     },
     hr: {
-      t_title: 'Moj račun', load: 'Učitavam …', in_h: 'Prijava',
-      in_lead: 'Upiši svoju adresu e-pošte i poslat ćemo ti kod za prijavu. Lozinka nije potrebna. Ako još nemaš račun, otvorit će se pri prvoj prijavi.',
-      in_what: 'U svom portalu povezuješ hranilice kodom, uređuješ podatke za dostavu i podršku te biraš koje poruke želiš.',
-      in_priv: 'Čuvamo samo tvoju adresu e-pošte (kod prijave Googleom i ime) i ono što sam upišeš. Ne objavljujemo ih i ne dijelimo ni s kim. Račun možeš izbrisati u bilo kojem trenutku.',
-      test_note: 'Prijava e-poštom otvara se ovih dana. Do tada nam piši putem <a href="index.html#kontakt">obrasca</a>.',
-      test_err: 'Prijava e-poštom otvara se ovih dana. Do tada nam piši putem obrasca na početnoj stranici.',
-      f_mail: 'Adresa e-pošte', b_send: 'Pošalji kod', e_mail: 'Upiši adresu e-pošte, npr. ime@gmail.com.',
-      sent_to: 'Kod smo poslali na', f_code: 'Kod iz e-pošte (6 znamenki)', b_in: 'Prijava',
-      b_again: 'Pošalji ponovno', b_again_s: 'Pošalji ponovno (%S s)', b_other: 'Druga adresa',
-      code_help: 'Nema e-pošte? Pogledaj u neželjenu poštu (spam). Kod vrijedi 15 minuta. Možeš i otvoriti poveznicu u e-pošti.',
+      tab_in: 'Prijava', tab_up: 'Registracija', f_mail: 'E-pošta', b_next: 'Nastavi', b_code_anyway: 'Radije pošalji kod e-poštom', none: 'Za ovu adresu još nema računa.',
+      b_create: 'Otvori račun', code_h: 'Provjeri e-poštu', sent_to: 'Kod smo poslali na', f_code: 'Kod iz e-pošte', b_in: 'Potvrdi', b_other: 'Druga adresa',
+      code_help: 'Nema e-pošte? Pogledaj u neželjenu poštu.', link_h: 'Potvrdi prijavu', b_back: 'Natrag na prijavu', test_err: 'Prijava e-poštom otvara se uskoro.', e_mail: 'Upiši adresu e-pošte.',
+      t_title: 'Moj račun', load: 'Učitavam …',
+      b_again: 'Pošalji ponovno', b_again_s: 'Pošalji ponovno (%S s)',
       e_code6: 'Upiši 6 znamenki iz e-pošte.', e_code: 'Kod nije točan. Preostalo pokušaja: %N.',
       e_expired: 'Kod je istekao ili je već iskorišten. Pošalji novi.',
       e_mailfail: 'E-poštu trenutno ne možemo poslati. Pokušaj ponovno za nekoliko minuta.', or: 'ili',
-      link_p: 'Prijava poveznicom iz e-pošte.', b_link: 'Prijavi me',
+      b_link: 'Prijavi me',
       link_bad: 'Poveznica je istekla ili je već iskorištena. Zatraži novi kod.',
       gsi_fail: 'Gumb za prijavu Googleom nije se učitao. Ako koristiš blokator oglasa, isključi ga za ovu stranicu ili pokušaj u drugom pregledniku.',
       in_err: 'Prijava nije uspjela. Pokušaj ponovno.', busy: 'Previše pokušaja. Pokušaj za nekoliko minuta.',
@@ -469,20 +490,15 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
       ft_home: 'Početna', ft_man: 'Upute', ft_upd: 'Ažuriranje programa'
     },
     it: {
-      t_title: 'Il mio account', load: 'Caricamento …', in_h: 'Accedi',
-      in_lead: 'Inserisci il tuo indirizzo e-mail e ti invieremo un codice di accesso. Non serve una password. Se non hai ancora un account, si apre al primo accesso.',
-      in_what: 'Nel tuo portale colleghi i distributori con un codice, gestisci i dati per la consegna e l’assistenza e scegli quali messaggi ricevere.',
-      in_priv: 'Conserviamo solo il tuo indirizzo e-mail (con l’accesso Google anche il nome) e ciò che inserisci tu. Non li pubblichiamo e non li condividiamo con nessuno. Puoi eliminare l’account in qualsiasi momento.',
-      test_note: 'L’accesso via e-mail apre nei prossimi giorni. Fino ad allora scrivici tramite il <a href="index.html#kontakt">modulo</a>.',
-      test_err: 'L’accesso via e-mail apre nei prossimi giorni. Fino ad allora scrivici tramite il modulo nella pagina iniziale.',
-      f_mail: 'Indirizzo e-mail', b_send: 'Invia il codice', e_mail: 'Inserisci un indirizzo e-mail, ad es. nome@gmail.com.',
-      sent_to: 'Abbiamo inviato il codice a', f_code: 'Codice dall’e-mail (6 cifre)', b_in: 'Accedi',
-      b_again: 'Invia di nuovo', b_again_s: 'Invia di nuovo (%S s)', b_other: 'Altro indirizzo',
-      code_help: 'Nessuna e-mail? Guarda nella cartella spam. Il codice vale 15 minuti. Puoi anche aprire il link nell’e-mail.',
+      tab_in: 'Accedi', tab_up: 'Registrati', f_mail: 'E-mail', b_next: 'Continua', b_code_anyway: 'Inviami invece un codice', none: 'Per questo indirizzo non c’è ancora un account.',
+      b_create: 'Crea account', code_h: 'Controlla l’e-mail', sent_to: 'Abbiamo inviato un codice a', f_code: 'Codice dall’e-mail', b_in: 'Conferma', b_other: 'Altro indirizzo',
+      code_help: 'Nessuna e-mail? Guarda nella cartella spam.', link_h: 'Conferma l’accesso', b_back: 'Torna all’accesso', test_err: 'L’accesso via e-mail apre a breve.', e_mail: 'Inserisci un indirizzo e-mail.',
+      t_title: 'Il mio account', load: 'Caricamento …',
+      b_again: 'Invia di nuovo', b_again_s: 'Invia di nuovo (%S s)',
       e_code6: 'Inserisci le 6 cifre dell’e-mail.', e_code: 'Il codice non è corretto. Tentativi rimasti: %N.',
       e_expired: 'Il codice è scaduto o è già stato usato. Invianne uno nuovo.',
       e_mailfail: 'Al momento non possiamo inviare l’e-mail. Riprova tra qualche minuto.', or: 'oppure',
-      link_p: 'Accesso con il link dell’e-mail.', b_link: 'Accedi',
+      b_link: 'Accedi',
       link_bad: 'Il link è scaduto o è già stato usato. Chiedi un nuovo codice.',
       gsi_fail: 'Il pulsante di accesso con Google non si è caricato. Se usi un blocco pubblicità, disattivalo per questa pagina oppure prova un altro browser.',
       in_err: 'Accesso non riuscito. Riprova.', busy: 'Troppi tentativi. Riprova tra qualche minuto.',
@@ -521,20 +537,15 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
       ft_home: 'Home', ft_man: 'Istruzioni', ft_upd: 'Aggiornamento software'
     },
     de: {
-      t_title: 'Mein Konto', load: 'Wird geladen …', in_h: 'Anmelden',
-      in_lead: 'Gib deine E-Mail-Adresse ein, und wir schicken dir einen Anmeldecode. Kein Passwort nötig. Wenn du noch kein Konto hast, wird es bei der ersten Anmeldung eröffnet.',
-      in_what: 'In deinem Portal verbindest du deine Futterautomaten mit einem Code, pflegst deine Daten für Lieferung und Support und wählst, welche Nachrichten du bekommst.',
-      in_priv: 'Wir speichern nur deine E-Mail-Adresse (bei der Google-Anmeldung auch deinen Namen) und was du selbst eingibst. Wir veröffentlichen nichts davon und geben es an niemanden weiter. Du kannst dein Konto jederzeit löschen.',
-      test_note: 'Die Anmeldung per E-Mail startet in den nächsten Tagen. Bis dahin schreib uns über das <a href="index.html#kontakt">Formular</a>.',
-      test_err: 'Die Anmeldung per E-Mail startet in den nächsten Tagen. Bis dahin schreib uns über das Formular auf der Startseite.',
-      f_mail: 'E-Mail-Adresse', b_send: 'Code senden', e_mail: 'Gib eine E-Mail-Adresse ein, z. B. name@gmail.com.',
-      sent_to: 'Wir haben den Code geschickt an', f_code: 'Code aus der E-Mail (6 Ziffern)', b_in: 'Anmelden',
-      b_again: 'Erneut senden', b_again_s: 'Erneut senden (%S s)', b_other: 'Andere Adresse',
-      code_help: 'Keine E-Mail? Schau im Spam-Ordner nach. Der Code gilt 15 Minuten. Du kannst auch den Link in der E-Mail öffnen.',
+      tab_in: 'Anmelden', tab_up: 'Registrieren', f_mail: 'E-Mail', b_next: 'Weiter', b_code_anyway: 'Lieber einen Code per E-Mail', none: 'Für diese Adresse gibt es noch kein Konto.',
+      b_create: 'Konto erstellen', code_h: 'Prüfe deine E-Mails', sent_to: 'Wir haben einen Code geschickt an', f_code: 'Code aus der E-Mail', b_in: 'Bestätigen', b_other: 'Andere Adresse',
+      code_help: 'Keine E-Mail? Schau im Spam-Ordner nach.', link_h: 'Anmeldung bestätigen', b_back: 'Zurück zur Anmeldung', test_err: 'Die Anmeldung per E-Mail startet in Kürze.', e_mail: 'Gib eine E-Mail-Adresse ein.',
+      t_title: 'Mein Konto', load: 'Wird geladen …',
+      b_again: 'Erneut senden', b_again_s: 'Erneut senden (%S s)',
       e_code6: 'Gib die 6 Ziffern aus der E-Mail ein.', e_code: 'Der Code stimmt nicht. Verbleibende Versuche: %N.',
       e_expired: 'Der Code ist abgelaufen oder wurde schon benutzt. Fordere einen neuen an.',
       e_mailfail: 'Wir können die E-Mail gerade nicht senden. Versuche es in ein paar Minuten erneut.', or: 'oder',
-      link_p: 'Anmeldung mit dem Link aus deiner E-Mail.', b_link: 'Anmelden',
+      b_link: 'Anmelden',
       link_bad: 'Der Link ist abgelaufen oder wurde schon benutzt. Fordere einen neuen Code an.',
       gsi_fail: 'Die Google-Anmeldung wurde nicht geladen. Wenn du einen Werbeblocker nutzt, schalte ihn für diese Seite aus oder versuche es mit einem anderen Browser.',
       in_err: 'Anmeldung fehlgeschlagen. Bitte versuche es erneut.', busy: 'Zu viele Versuche. Versuche es in ein paar Minuten erneut.',
@@ -577,6 +588,8 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
   function $(id) { return document.getElementById(id); }
   var lang = 'sl', cfg = null, me = null, view = 'load', gsiState = 'none', gsiWaiters = [];
   var mailTo = '', againAt = 0, againTimer = null, link = null;
+  /* 'login' = Prijava (mails only an address with an account), 'signup' = Registracija */
+  var mode = new URLSearchParams(location.search).get('m') === 'signup' ? 'signup' : 'login';
   function t(k) { return (TR[lang] && TR[lang][k] != null) ? TR[lang][k] : TR.sl[k]; }
 
   /* ---------- the sign-in token (js/topbar.js reads the same key) ---------- */
@@ -644,12 +657,35 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
     try { window.scrollTo(0, 0); } catch (e) {}
   }
 
-  /* ---------- e-mail sign-in ---------- */
+  /* ---------- signed out: Prijava | Registracija ---------- */
   function fieldErr(input, box, text) {
     $(input).classList.toggle('bad', !!text);
     $(box).textContent = text || ''; $(box).hidden = !text;
     if (text) $(input).focus();
   }
+  function clearMsgs() { $('inMsg').textContent = ''; $('noAcct').hidden = true; fieldErr('fMail', 'eMail', ''); }
+  function setMode(m) {
+    mode = m;
+    $('tabIn').setAttribute('aria-selected', String(m === 'login'));
+    $('tabUp').setAttribute('aria-selected', String(m === 'signup'));
+    clearMsgs();
+    if (gsiState === 'ok') drawButtons();
+  }
+  $('tabIn').addEventListener('click', function () { setMode('login'); });
+  $('tabUp').addEventListener('click', function () { setMode('signup'); });
+
+  /* An @gmail.com address signs in with Google, not with a mailed code: one tap for
+     the customer and no mail from our daily quota. "Raje pošlji kodo" stays for a
+     browser where Google's window does not open (an app's built-in browser). */
+  function isGmail(v) { return /@(gmail|googlemail)\.com$/i.test(String(v).trim()); }
+  function gmailView() {
+    var g = !!cfg && !!cfg.google && gsiState === 'ok' && isGmail($('fMail').value);
+    $('mailGo').hidden = g;
+    $('gMail').hidden = !g;
+    $('gTop').hidden = !(cfg && cfg.google) || g;
+  }
+  $('fMail').addEventListener('input', function () { clearMsgs(); gmailView(); });
+
   function againTick() {
     var left = Math.ceil((againAt - Date.now()) / 1000), b = $('again');
     b.disabled = left > 0;
@@ -659,7 +695,8 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
   function codeStep(email, wait) {
     mailTo = email;
     $('sentTo').textContent = email;
-    $('mailForm').hidden = true; $('codeForm').hidden = false;
+    $('tabs').hidden = true; $('gTop').hidden = true; $('mailForm').hidden = true; $('noAcct').hidden = true;
+    $('codeForm').hidden = false;
     $('fCode').value = ''; fieldErr('fCode', 'eCode', '');
     againAt = Date.now() + (wait || 60) * 1000;
     if (!againTimer) againTimer = setInterval(againTick, 1000);
@@ -667,30 +704,41 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
     $('fCode').focus();
   }
   function mailStep() {
-    $('codeForm').hidden = true; $('mailForm').hidden = false;
+    $('codeForm').hidden = true; $('tabs').hidden = false;
+    $('mailForm').hidden = !cfg.email;
     if (againTimer) { clearInterval(againTimer); againTimer = null; }
-    $('fMail').focus();
+    gmailView();
+    if (cfg.email) $('fMail').focus();
   }
-  function sendMail(email) {
-    $('inMsg').textContent = '';
-    var btn = $('mailGo');
-    btn.disabled = true;
-    return api('POST', '/auth/email', { email: email, lang: lang }).then(function (r) {
-      btn.disabled = false;
+  function sendMail(email, m) {
+    clearMsgs();
+    var btns = [$('mailGo'), $('mailAnyway'), $('mkAcct')];
+    btns.forEach(function (x) { x.disabled = true; });
+    return api('POST', '/auth/email', { email: email, lang: lang, mode: m }).then(function (r) {
+      btns.forEach(function (x) { x.disabled = false; });
       if (r.status === 200) { try { localStorage.setItem('hf_login_email', email); } catch (e) {} codeStep(email, r.body.wait); return; }
+      if (r.status === 404 && r.body.error === 'none') { $('noAcct').hidden = false; return; }
       if (r.status === 400 && r.body.error === 'email') return fieldErr('fMail', 'eMail', t('e_mail'));
       $('inMsg').textContent = r.status === 403 ? t('test_err') : r.status === 429 ? t('busy') :
         r.status === 502 ? t('e_mailfail') : r.status === 0 ? t('err_p') : t('in_err');
     });
   }
+  function typedMail() {
+    var v = $('fMail').value.trim();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(v)) { fieldErr('fMail', 'eMail', t('e_mail')); return ''; }
+    return v;
+  }
   $('mailForm').addEventListener('submit', function (e) {
     e.preventDefault();
-    fieldErr('fMail', 'eMail', '');
-    var v = $('fMail').value.trim();
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(v)) return fieldErr('fMail', 'eMail', t('e_mail'));
-    sendMail(v);
+    clearMsgs();
+    if (!$('gMail').hidden) return;          /* Gmail: the Google button is the way on */
+    var v = typedMail();
+    if (v) sendMail(v, mode);
   });
-  $('again').addEventListener('click', function () { if (mailTo) sendMail(mailTo); });
+  $('mailAnyway').addEventListener('click', function () { var v = typedMail(); if (v) sendMail(v, mode); });
+  /* Prijava found no account: open one with the same address, without retyping it */
+  $('mkAcct').addEventListener('click', function () { var v = typedMail(); if (v) { setMode('signup'); sendMail(v, 'signup'); } });
+  $('again').addEventListener('click', function () { if (mailTo) sendMail(mailTo, 'signup'); });
   $('other').addEventListener('click', function () { $('inMsg').textContent = ''; mailStep(); });
   function sendCode() {
     var c = $('fCode').value.replace(/\D/g, '');
@@ -744,13 +792,20 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
     s.onerror = function () { gsiState = 'fail'; gsiWaiters.splice(0).forEach(function (f) { f(false); }); };
     document.head.appendChild(s);
   }
-  function drawButton() {
-    var box = $('gbtn');
-    box.textContent = '';
+  /* Two places: on top ("Prijava z Google" / "Registracija z Google"), and under the
+     e-mail field for an @gmail.com address ("Nadaljuj z Google"). */
+  function drawButtons() {
     loadGsi(function (ok) {
-      if (!ok) { $('inMsg').textContent = t('gsi_fail'); return; }
-      google.accounts.id.renderButton(box, { type: 'standard', theme: 'filled_black', size: 'large', shape: 'pill',
-        text: 'signin_with', logo_alignment: 'left', locale: lang, width: Math.min(320, box.clientWidth || 320) });
+      /* blocked (ad blocker, no network to Google): e-mail carries on alone; say so only when there is no e-mail */
+      if (!ok) { $('gTop').hidden = true; if (view === 'in' && !cfg.email) $('inMsg').textContent = t('gsi_fail'); gmailView(); return; }
+      var w = Math.min(400, Math.max(240, document.querySelector('[data-v=in] .auth').clientWidth || 360));   /* Google's widest is 400 */
+      [['gbtn', mode === 'signup' ? 'signup_with' : 'signin_with'], ['gbtn2', 'continue_with']].forEach(function (b) {
+        var box = $(b[0]);
+        box.textContent = '';
+        google.accounts.id.renderButton(box, { type: 'standard', theme: 'filled_black', size: 'large', shape: 'pill',
+          text: b[1], logo_alignment: 'center', locale: lang, width: w });
+      });
+      gmailView();
     });
   }
   function onCredential(resp) {
@@ -762,16 +817,19 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
   }
 
   function signedOut(msg) {
+    if (me) mode = 'login';           /* signing out: the next visit is a Prijava */
     drop(); me = null;
-    $('inMsg').textContent = msg || '';
     var mailOn = !!cfg.email;
-    $('testNote').hidden = cfg.email !== 'test';
-    $('mailForm').hidden = !mailOn; $('codeForm').hidden = true;
-    $('gWrap').hidden = !cfg.google;
-    $('gWrap').querySelector('.or').hidden = !mailOn;
+    $('codeForm').hidden = true; $('tabs').hidden = false;
+    $('mailForm').hidden = !mailOn;
+    $('gTop').hidden = !cfg.google;
+    $('gOr').hidden = !mailOn;
     if (!$('fMail').value) { try { $('fMail').value = localStorage.getItem('hf_login_email') || ''; } catch (e) {} }
+    setMode(mode);
+    $('inMsg').textContent = msg || '';
     show('in');
-    if (cfg.google) drawButton();
+    gmailView();
+    if (cfg.google) drawButtons();
   }
 
   /* ---------- start ---------- */
@@ -894,7 +952,7 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
     document.title = 'HuntersFeeder – ' + t('t_title');
     $('langSelect').value = lang;
     if (me) fill(me, true);
-    if (view === 'in' && gsiState === 'ok') drawButton();
+    if (view === 'in' && gsiState === 'ok') drawButtons();
     againTick();
     clearErrors();
   }

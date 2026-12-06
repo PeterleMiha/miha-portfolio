@@ -1,6 +1,19 @@
 [
   {
     "product": "HuntersFeeder",
+    "ver": "3.0.8",
+    "file": "HuntersFeeder-3.0.8.hfu",
+    "size": 1296393,
+    "sha256": "24c8551deba6228411bbb2997c186f44f3773c1249b921f7854a387118c7a736",
+    "date": "2026-12-06",
+    "key": 1,
+    "notes": {
+      "sl": "Motorja ni treba več kalibrirati: krmilnik se ga uči sam. Rumen ! pove, če motor ne dobi dovolj napetosti. Preprostejša stran Kalibracija, iskanje WiFi v živo, jasnejša imena polj.",
+      "en": "The motor no longer needs calibrating: the feeder learns it. A yellow ! says when it gets too little voltage. Simpler Calibration page, live WiFi scan, clearer field names."
+    }
+  },
+  {
+    "product": "HuntersFeeder",
     "ver": "3.0.7",
     "file": "HuntersFeeder-3.0.7.hfu",
     "size": 1295097,
@@ -62,7 +75,8 @@
     "notes": {
       "sl": "Na glavni strani pred gumbom Krmi zdaj ni več ikone.",
       "en": "No icon before the Feed now button on the main screen."
-    }
+    },
+    "gone": true
   },
   {
     "product": "HuntersFeeder",

@@ -298,9 +298,12 @@ The menu (burger, top right) has these items. Names in Slovenian, then English:
   firmware update) manual.html#vzdrzevanje; Težave in rešitve manual.html#tezave.
   Also linked in the footer.
 - "Moj račun" / My account (also the person button next to the menu):
-  https://huntersfeeder.com/racun.html. Sign-up and sign-in are one step: type an e-mail
-  address, get a 6-digit code (and a link) by e-mail, type the code; no password. The
-  account is free. Inside: the account's pairing code (8 characters, e.g. K7Q2-M9XD) to
+  https://huntersfeeder.com/racun.html. Two tabs, "Prijava" (Sign in) and "Registracija"
+  (Sign up). No password: with a Gmail address you continue with Google (once Google
+  sign-in is switched on); with any other address (e.g. @siol.net) you get a 6-digit code
+  and a link by e-mail and type the code. "Prijava" with an address that has no account
+  offers "Ustvari račun" (Create account). One account per e-mail address. The account is
+  free. Inside: the account's pairing code (8 characters, e.g. K7Q2-M9XD) to
   link feeders, the list of linked feeders (with "Odstrani" / Remove), profile (name,
   phone, place), e-mail settings, sign out, download my data, delete account. Feeders
   accept the code from software 3.1 (being prepared): in the feeder app Meni -> Naprava ->
@@ -308,7 +311,7 @@ The menu (burger, top right) has these items. Names in Slovenian, then English:
   Seeing and changing a feeder's settings in the portal also comes with 3.1, free. Photos,
   animal recognition (AI) and phone alerts are shown greyed out: they are for the next
   hardware version with a camera and a faster mobile network (Cat-1). Until e-mail
-  sign-in is switched on for everyone, the page says it opens in the next few days.
+  sign-in is switched on for everyone, the page says it opens soon.
 - "Posodobitev programa" / Software update: https://huntersfeeder.com/posodobitev.html
   (menu and footer). A step-by-step guide: shows the latest version (currently read from
   fw/latest.json), asks how to update, and has the "Prenesi posodobitev" download button. How to update the feeder: battery at least

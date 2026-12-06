@@ -244,8 +244,12 @@ into buttons that open the burger menu, highlight the item and follow it.
 ### Customer accounts: "Moj račun" (`racun.html`)
 
 Every page's top bar has an account button next to the menu: **Prijava** when signed out, **Moj račun** (with a green dot) when signed in. It leads to `racun.html`, the customer's portal:
-- **Sign-up and sign-in by e-mail**, one step, no password. The customer types an address and gets a 6-digit code and a link by mail. The code and the link work once, for 15 minutes. The first sign-in opens the account.
-- **Google sign-in** next to it, once `GOOGLE_CLIENT_ID` is set (steps below). It signs in to the same account as the same e-mail.
+- **One short card, two tabs: Prijava (sign in) | Registracija (sign up)**, no password and no explanations (owner: "only sign-up and login, simple, responsive, at the end it takes us to the account").
+  - **Google** on top once `GOOGLE_CLIENT_ID` is set (steps below). An **@gmail.com** address typed into the field gets Google's button in place of *Nadaljuj*: one tap, and no mail from the daily quota. A small *Raje pošlji kodo na e-pošto* stays for browsers where Google's window does not open (an app's built-in browser).
+  - **Any other address** (@siol.net …) gets a 6-digit code and a link by mail. They work once, for 15 minutes.
+  - **Prijava** mails only an address that has an account (`/auth/email` with `mode:"login"` answers 404 `none` otherwise, without a mail); the page then offers *Ustvari račun*. **Registracija** opens the account when the code comes back, so only a real mailbox gets one. Google opens it at the first sign-in from either tab.
+  - One account per e-mail address: Google and the code with the same address land in the same account.
+  - After the code, the link or Google the page shows the account at once. `racun.html?m=signup` opens on Registracija.
 - **Pairing code:** 8 characters, e.g. `K7Q2-M9XD`, one per account.
   - The customer types it into each feeder: the feeder app (*Meni → Naprava → Spletni račun*), or the SMS `POVEZI K7Q2-M9XD` (English `LINK`) from the master phone.
   - The feeder then calls `POST /device/pair` and appears under **Moji krmilniki**.

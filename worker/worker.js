@@ -727,8 +727,12 @@ function mailMode(env) {
   return from && !/@resend\.dev\b/i.test(from) ? "on" : "test";
 }
 
-/* Step 1 of an e-mail sign-in: the code and the link, by mail. The answer is the same
-   whether or not the address has an account, so it tells nobody who is a customer. */
+/* Step 1 of an e-mail sign-in: the code and the link, by mail.
+   mode "login" (the page's "Prijava") mails only an address that has an account; any
+   other gets 404 {error:"none"} and no mail, so a typo or a stranger's address costs
+   nothing from the daily mail quota. "signup" ("Registracija", and the default) mails
+   any address; the account is made when the code comes back, so only a real mailbox
+   can open one. */
 async function emailStart(request, env, d, mail, now) {
   if (!allow(loginHits, ipOf(request), now, LOGINS_PER_HOUR)) return json({ error: "busy" }, 429);
   const b = await smallJson(request);
@@ -736,6 +740,8 @@ async function emailStart(request, env, d, mail, now) {
   const email = emailOf(b.email);
   if (!email) return json({ error: "email" }, 400);
   const lang = ACCOUNT_LANGS.includes(b.lang) ? b.lang : "sl";
+  if (b.mode === "login" && !(await d.prepare("SELECT 1 AS x FROM accounts WHERE email = ?").bind(email).first()))
+    return json({ error: "none" }, 404);
   const owner = env.NOTIFY_TO || NOTIFY_TO_DEFAULT;
   if (mail === "test" && inbox(email) !== inbox(owner)) return json({ error: "test" }, 403);
 
@@ -803,6 +809,9 @@ async function emailFinish(request, d, now) {
   return json(await openSession(d, acc, now, "email"));
 }
 
+/* Google's ID token in, our sign-in token out. The account is made at the first sign-in,
+   from "Prijava" and "Registracija" alike: Google has checked the address, and no mail
+   goes out. */
 async function googleLogin(request, env, d, now) {
   if (!allow(loginHits, ipOf(request), now, LOGINS_PER_HOUR)) return json({ error: "busy" }, 429);
   const body = await smallJson(request);

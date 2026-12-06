@@ -115,7 +115,7 @@ async function call(method, p, { body, token, raw, headers: extra } = {}) {
   return { status: res.status, json, text, headers: res.headers };
 }
 const login = async (cred, lang = "sl") => call("POST", "/auth/google", { body: { credential: cred, lang } });
-const ask = async (email, lang = "sl") => call("POST", "/auth/email", { body: { email, lang } });
+const ask = async (email, lang = "sl", mode) => call("POST", "/auth/email", { body: { email, lang, mode } });
 const enter = async (email, code) => call("POST", "/auth/email/code", { body: { email, code } });
 /* a full e-mail sign-in, a minute after the last mail so it is not held back */
 async function mailLogin(email, lang) {
@@ -259,6 +259,32 @@ console.log("a new person signs up");
   ok(pairs.length === 2 && pairs[0] !== pairs[1], "each account its own pairing code", pairs);
 }
 
+console.log("Prijava and Registracija");
+{
+  freshIp();
+  shift += 61000;
+  let n = mails.length;
+  let r = await ask("nobody@example.si", "sl", "login");
+  ok(r.status === 404 && r.json.error === "none" && mails.length === n, "Prijava, an address without an account: 404 none, no mail", r.json);
+  ok(env.DB.q("SELECT 1 FROM login_codes WHERE email = 'nobody@example.si'").length === 0, "and nothing stored for it");
+  r = await ask("Ana@Example.si", "sl", "login");
+  ok(r.status === 200 && mails.length === n + 1, "Prijava, an address with an account (any case): mailed", r.json);
+  shift += 61000; n = mails.length;
+  r = await ask("nova@example.si", "sl", "signup");
+  ok(r.status === 200 && mails.length === n + 1, "Registracija, a new address: mailed", r.json);
+  ok(env.DB.q("SELECT 1 FROM accounts WHERE email = 'nova@example.si'").length === 0, "no account before the code comes back");
+  r = await enter("nova@example.si", codeIn(lastMail()));
+  ok(r.status === 200 && r.json.me.email === "nova@example.si", "the code opens the account", r.json);
+  shift += 61000; n = mails.length;
+  r = await ask("ana@example.si", "sl", "signup");
+  ok(r.status === 200 && mails.length === n + 1, "Registracija, an address that has an account: mailed, signs in to it", r.json);
+  r = await enter("ana@example.si", codeIn(lastMail()));
+  ok(r.status === 200 && env.DB.q("SELECT 1 FROM accounts WHERE email = 'ana@example.si'").length === 1, "still one account per address");
+  shift += 61000;
+  r = await ask("nobody@example.si", "sl", "whatever");
+  ok(r.status === 200, "an unknown mode is Registracija (older pages send none)", r.json);
+}
+
 console.log("the link");
 {
   freshIp();
@@ -336,6 +362,8 @@ console.log("test mode (no sender of our own yet)");
   shift += 61000;
   let r = await ask("ana@example.si");
   ok(r.status === 403 && r.json.error === "test", "a customer's address: refused with 'test'", r.json);
+  r = await ask("stranger@example.si", "sl", "login");
+  ok(r.status === 404 && r.json.error === "none", "Prijava without an account says so before the test-mode refusal", r.json);
   const n = mails.length;
   r = await ask("Miha.Peterlea+hf@gmail.com");
   ok(r.status === 200 && mails.length === n + 1 && lastMail().to[0] === OWNER && /onboarding@resend\.dev/.test(lastMail().from),

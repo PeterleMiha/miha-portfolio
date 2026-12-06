@@ -31,9 +31,9 @@ binding = "DB"
 database_name = "huntersfeeder"
 database_id = "90cfc0e9-f6c0-4d4d-877d-c6e959b6e08f"
 
-# Last fallback when Gemini (and Groq) are busy or down: Cloudflare's own free models,
-# no key needed (free daily allowance). If the deploy ever complains about this binding,
-# delete these two lines; everything else keeps working. Optional extra fallback:
-# secret GROQ_API_KEY (free key at console.groq.com).
-[ai]
-binding = "AI"
+# Bambi's fallback models (worker.js askAI): gemini-2.5-flash, then gemini-2.5-flash-lite
+# (same GEMINI_API_KEY, its own quota). Optional: secret GROQ_API_KEY. Cloudflare Workers AI
+# is NOT bound (2026-12-06): the deploy token may lack the permission, which would stop the
+# whole deploy, and the knowledge (~25k tokens) does not fit its 70B model anyway. To try it:
+# [ai]
+# binding = "AI"

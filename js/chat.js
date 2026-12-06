@@ -241,21 +241,30 @@ const CONFIG = {
     if (!CONFIG.WORKER_URL) {
       return t.notConnected;
     }
-    try {
-      const res = await fetch(CONFIG.WORKER_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          history: history.slice(-20).map(m => ({ role: m.role, text: m.text })),
-          lang: currentLang()
-        })
-      });
-      if (!res.ok) throw new Error('status ' + res.status);
-      const data = await res.json();
-      return (data && data.reply) ? data.reply : t.error;
-    } catch (e) {
-      return t.error;
+    /* Two tries, 3 s apart: a busy model (the free tier's per-minute limit) is
+       usually free again a moment later, so the visitor gets an answer instead
+       of "Oprostite, prišlo je do napake". */
+    const body = JSON.stringify({
+      history: history.slice(-20).map(m => ({ role: m.role, text: m.text })),
+      lang: currentLang()
+    });
+    for (let attempt = 0; attempt < 2; attempt++) {
+      if (attempt) await new Promise(r => setTimeout(r, 3000));
+      try {
+        const res = await fetch(CONFIG.WORKER_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (data && data.reply) return data.reply;
+        } else if (res.status === 400) {
+          break;                         /* our request is wrong: trying again does not help */
+        }
+      } catch (e) { /* network: try again */ }
     }
+    return t.error;
   }
 
   /* ---------- Conversation log -> your email (Formspree) ----------

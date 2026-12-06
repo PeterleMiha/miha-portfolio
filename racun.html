@@ -2,7 +2,7 @@
 <html lang="sl">
 <head>
 <meta charset="UTF-8">
-<script>if (location.protocol === "http:") location.replace("https:" + location.href.slice(5));</script>
+<script>if (location.protocol === "http:" && !/^(localhost|127\.)/.test(location.hostname)) location.replace("https:" + location.href.slice(5));</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>HuntersFeeder – Moj račun</title>
 <meta name="robots" content="noindex">
@@ -15,6 +15,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/topbar.css">
 <link rel="stylesheet" href="css/chat.css">
+<link rel="stylesheet" href="css/portal.css">
 <style>
 /* ============================================================================
    Moj račun - a customer's portal. Signed out it is one short card (owner: "sign-up
@@ -229,11 +230,30 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
     </div>
   </section>
 
-  <!-- signed in -->
+  <!-- signed in: the portal as an app (css/portal.css, js/portal.js). Sidebar: each feeder
+       and its parts, then the account's parts; one part at a time in the pane. -->
   <section data-v="me" hidden>
-    <h1 data-i18n="t_title">Moj račun</h1>
-    <p class="who"><b id="meName"></b> <span id="meEmail"></span><br><span class="small" id="meSince"></span></p>
-
+   <div class="app" id="app">
+    <nav class="side" id="side" aria-label="Moj račun">
+      <div class="side-who"><b id="meName"></b><span id="meEmail"></span><br><span id="meSince"></span></div>
+      <div class="side-h" id="nvDevsH">Naprave</div>
+      <div id="navDevs"></div>
+      <a id="nv_pair" href="#/acct/pair"><span>Poveži napravo</span></a>
+      <div class="side-h" id="nvAcctH">Račun</div>
+      <a id="nv_profile" href="#/acct/profile"><span>Osebni podatki</span></a>
+      <a id="nv_data" href="#/acct/data"><span>Prijava in podatki</span></a>
+    </nav>
+    <div class="mtop"><button class="ibtn" type="button" id="mMenu" aria-label="Meni"></button><b id="mTitle"></b></div>
+    <div class="pane">
+      <div class="demo" id="demoBar" hidden><span></span><a id="demoIn" href="racun.html"></a></div>
+      <div class="phead">
+        <h1 id="pTitle"></h1><span class="chip" id="pChip" hidden></span>
+        <span class="small" id="pSub"></span>
+        <button class="ibtn" type="button" id="pRefresh" hidden></button>
+      </div>
+      <div class="pbody" id="pbody">
+       <div data-sec="dev" id="devPane"></div>
+       <div data-sec="pair" hidden>
     <div class="card" id="pairCard">
       <h2 data-i18n="k_h">Poveži krmilnik</h2>
       <p class="small" data-i18n="k_p">To je koda tvojega računa.</p>
@@ -272,7 +292,8 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
         <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9z"/><path d="M10 20a2.2 2.2 0 0 0 4 0"/></svg><span data-i18n="g3">Obvestila na telefon</span></li>
       </ul>
     </div>
-
+       </div>
+       <div data-sec="profile" hidden>
     <form id="form" novalidate>
       <div class="card">
         <h2 data-i18n="p_h">Profil</h2>
@@ -300,7 +321,8 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
         <p class="msg" id="saveMsg" role="status"></p>
       </div>
     </form>
-
+       </div>
+       <div data-sec="data" hidden>
     <div class="card">
       <h2 data-i18n="a_h">Prijava in podatki</h2>
       <p class="small" id="sess"></p>
@@ -321,6 +343,11 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
         <p class="msg err" id="delMsg" role="alert"></p>
       </div>
     </div>
+       </div>
+      </div>
+    </div>
+    <nav class="tabbar" id="tabbar" hidden aria-label="Krmilnik"></nav>
+   </div>
   </section>
 
   <!-- account deleted -->
@@ -335,10 +362,13 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
   © <span id="year"></span> HuntersFeeder · <a href="index.html" data-i18n="ft_home">Domov</a> · <a href="manual.html" data-i18n="ft_man">Navodila</a> · <a href="posodobitev.html" data-i18n="ft_upd">Posodobitev programa</a>
 </footer>
 
+<script src="js/portal.js"></script>
 <script>
 (function () {
   'use strict';
   var API = 'https://huntersfeeder.miha-peterlea.workers.dev';
+  /* racun.html?demo: the portal with invented data, no sign-in and no network (js/portal.js) */
+  var DEMO = new URLSearchParams(location.search).has('demo');
   var KEY = 'hf_session';
   var LANGS = ['sl', 'en', 'hr', 'it', 'de'];
   var LOCALE = { sl: 'sl-SI', en: 'en-GB', hr: 'hr-HR', it: 'it-IT', de: 'de-DE' };
@@ -374,10 +404,10 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
       k_new: 'Nova koda nadomesti staro (npr. če si jo komu pokazal). Že povezani krmilniki ostanejo povezani.',
       d_h: 'Moji krmilniki', d_none: 'Še nimaš povezanih krmilnikov. Poveži jih s kodo zgoraj.',
       d_fw: 'program %V', d_seen: 'zadnji stik %D', b_unpair: 'Odstrani',
-      unpair_q: 'Odstranim %I iz tvojega računa? Krmilnik bo treba znova povezati s kodo.',
+      unpair_q: 'Odstranim %I iz tvojega računa? Izbrišemo tudi njegovo zgodovino v portalu. Krmilnik bo treba znova povezati s kodo.',
       r_h: 'Upravljanje krmilnika',
       r_sms: '<b>SMS</b> – deluje že zdaj, s tvojega telefona. Ukazi so v <a href="manual.html#sms">navodilih</a>.',
-      r_web: '<b>Tukaj, v portalu</b> – stanje in nastavitve povezanih krmilnikov. Pride s programom 3.1, brezplačno.',
+      r_web: '<b>Tukaj, v portalu</b> – stanje in nastavitve povezanih krmilnikov. Pride s programom 3.1, brezplačno. Poglej <a href="racun.html?demo">predstavitev</a>.',
       tag_soon: 'Kmalu',
       g_h: 'Slike, prepoznavanje in obvestila', g_p: 'Za novo različico krmilnika s kamero in hitrejšim mobilnim omrežjem (Cat-1).',
       g1: 'Galerija slik', g2: 'Prepoznavanje živali (AI)', g3: 'Obvestila na telefon',
@@ -421,10 +451,10 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
       k_new: 'A new code replaces the old one (e.g. if you showed it to someone). Feeders already linked stay linked.',
       d_h: 'My feeders', d_none: 'No feeders linked yet. Link them with the code above.',
       d_fw: 'software %V', d_seen: 'last contact %D', b_unpair: 'Remove',
-      unpair_q: 'Remove %I from your account? You will have to link it again with the code.',
+      unpair_q: 'Remove %I from your account? Its history in the portal is deleted too. You will have to link it again with the code.',
       r_h: 'Controlling a feeder',
       r_sms: '<b>SMS</b> – works today, from your phone. The commands are in the <a href="manual.html#sms">manual</a>.',
-      r_web: '<b>Here, in your portal</b> – the status and settings of your linked feeders. Comes with software 3.1, free of charge.',
+      r_web: '<b>Here, in your portal</b> – the status and settings of your linked feeders. Comes with software 3.1, free of charge. See the <a href="racun.html?demo">demo</a>.',
       tag_soon: 'Soon',
       g_h: 'Photos, recognition and alerts', g_p: 'For the new feeder version with a camera and a faster mobile network (Cat-1).',
       g1: 'Photo gallery', g2: 'Animal recognition (AI)', g3: 'Alerts on your phone',
@@ -471,7 +501,7 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
       unpair_q: 'Ukloniti %I iz tvog računa? Hranilicu ćeš morati ponovno povezati kodom.',
       r_h: 'Upravljanje hranilicom',
       r_sms: '<b>SMS</b> – radi već sada, s tvog telefona. Naredbe su u <a href="manual.html#sms">uputama</a>.',
-      r_web: '<b>Ovdje, u portalu</b> – stanje i postavke povezanih hranilica. Stiže s programom 3.1, besplatno.',
+      r_web: '<b>Ovdje, u portalu</b> – stanje i postavke povezanih hranilica. Stiže s programom 3.1, besplatno. Pogledaj <a href="racun.html?demo">prikaz</a>.',
       tag_soon: 'Uskoro',
       g_h: 'Slike, prepoznavanje i obavijesti', g_p: 'Za novu verziju hranilice s kamerom i bržom mobilnom mrežom (Cat-1).',
       g1: 'Galerija slika', g2: 'Prepoznavanje životinja (AI)', g3: 'Obavijesti na telefon',
@@ -518,7 +548,7 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
       unpair_q: 'Rimuovere %I dal tuo account? Dovrai collegarlo di nuovo con il codice.',
       r_h: 'Controllo del distributore',
       r_sms: '<b>SMS</b> – funziona già oggi, dal tuo telefono. I comandi sono nelle <a href="manual.html#sms">istruzioni</a>.',
-      r_web: '<b>Qui, nel portale</b> – stato e impostazioni dei distributori collegati. Arriva con il software 3.1, gratis.',
+      r_web: '<b>Qui, nel portale</b> – stato e impostazioni dei distributori collegati. Arriva con il software 3.1, gratis. Guarda la <a href="racun.html?demo">demo</a>.',
       tag_soon: 'Presto',
       g_h: 'Foto, riconoscimento e avvisi', g_p: 'Per la nuova versione del distributore con fotocamera e rete mobile più veloce (Cat-1).',
       g1: 'Galleria foto', g2: 'Riconoscimento degli animali (AI)', g3: 'Avvisi sul telefono',
@@ -565,7 +595,7 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
       unpair_q: '%I aus deinem Konto entfernen? Du musst ihn dann erneut mit dem Code verbinden.',
       r_h: 'Futterautomat steuern',
       r_sms: '<b>SMS</b> – funktioniert schon heute, vom Handy aus. Die Befehle stehen in der <a href="manual.html#sms">Anleitung</a>.',
-      r_web: '<b>Hier im Portal</b> – Status und Einstellungen deiner verbundenen Futterautomaten. Kommt mit Software 3.1, kostenlos.',
+      r_web: '<b>Hier im Portal</b> – Status und Einstellungen deiner verbundenen Futterautomaten. Kommt mit Software 3.1, kostenlos. Sieh dir die <a href="racun.html?demo">Vorschau</a> an.',
       tag_soon: 'Bald',
       g_h: 'Fotos, Erkennung und Benachrichtigungen', g_p: 'Für die neue Version des Futterautomaten mit Kamera und schnellerem Mobilfunk (Cat-1).',
       g1: 'Fotogalerie', g2: 'Tiererkennung (KI)', g3: 'Benachrichtigungen aufs Handy',
@@ -603,6 +633,7 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
 
   /* {status, body}; status 0 = no answer at all */
   function api(method, path, body) {
+    if (DEMO) return HFPortal.demoApi(method, path, body);
     var h = {}, tk = token();
     if (tk) h.Authorization = 'Bearer ' + tk;
     if (body) h['Content-Type'] = 'application/json';
@@ -615,6 +646,8 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
   function show(v) {
     view = v;
     document.querySelectorAll('[data-v]').forEach(function (s) { s.hidden = s.getAttribute('data-v') !== v; });
+    document.body.classList.toggle('app-on', v === 'me');
+    if (v === 'me') HFPortal.enter(); else HFPortal.leave();
   }
   function fmtDate(ms) {
     try { return new Date(ms).toLocaleDateString(LOCALE[lang], { day: 'numeric', month: 'long', year: 'numeric' }); }
@@ -625,7 +658,7 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
   function fill(m, keepFields) {
     me = m;
     $('meName').textContent = m.name || '';
-    $('meEmail').textContent = m.name ? '· ' + m.email : m.email;
+    $('meEmail').textContent = m.email;
     $('meSince').textContent = t('since').replace('%D', fmtDate(m.since));
     if (!keepFields) {
       $('fName').value = m.name; $('fPhone').value = m.phone; $('fPlace').value = m.place;
@@ -817,6 +850,7 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
   }
 
   function signedOut(msg) {
+    if (DEMO) { location.href = 'racun.html'; return; }
     if (me) mode = 'login';           /* signing out: the next visit is a Prijava */
     drop(); me = null;
     var mailOn = !!cfg.email;
@@ -840,7 +874,7 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
       cfg = r.body;
       if (!cfg.on) return show('off');
       if (link) { $('linkGo').hidden = false; $('linkNew').hidden = true; $('linkMsg').textContent = ''; return show('link'); }
-      if (!token()) return signedOut();
+      if (!token() && !DEMO) return signedOut();
       return api('GET', '/api/me').then(function (m) {
         if (m.status === 200) { fill(m.body); show('me'); }
         else if (m.status === 401) signedOut();
@@ -879,7 +913,7 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
     btn.disabled = true; $('devMsg').textContent = '';
     api('POST', '/api/me/unpair', { id: id }).then(function (r) {
       btn.disabled = false;
-      if (r.status === 200) return fill(r.body, true);
+      if (r.status === 200) { fill(r.body, true); HFPortal.refresh(); return; }
       if (r.status === 401) return signedOut();
       $('devMsg').textContent = t('save_err');
     });
@@ -922,6 +956,10 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
     api('GET', '/api/me').then(function (r) {
       if (r.status === 401) return signedOut();
       if (r.status !== 200) return;
+      /* the feeders' history, settings and commands too (400 days) */
+      return HFPortal.exportAll().then(function (devices) { r.body.feeders = devices; return r; });
+    }).then(function (r) {
+      if (!r) return;
       var blob = new Blob([JSON.stringify(r.body, null, 2)], { type: 'application/json' });
       var a = document.createElement('a');
       a.href = URL.createObjectURL(blob); a.download = 'huntersfeeder-moji-podatki.json';
@@ -951,6 +989,7 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
     document.documentElement.lang = lang;
     document.title = 'HuntersFeeder – ' + t('t_title');
     $('langSelect').value = lang;
+    HFPortal.lang(lang);
     if (me) fill(me, true);
     if (view === 'in' && gsiState === 'ok') drawButtons();
     againTick();
@@ -966,6 +1005,7 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
      is not in the history, a bookmark or a shared screenshot. */
   var k = /^#k=([A-Za-z0-9_-]{43})$/.exec(location.hash);
   if (k) { link = k[1]; try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} }
+  HFPortal.init({ api: api, signedOut: function () { signedOut(); }, demo: DEMO });
   start();
 })();
 </script>

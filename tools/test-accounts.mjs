@@ -657,14 +657,23 @@ const te = s => new TextEncoder().encode(s);
 const hmacOf = async keyHex => crypto.subtle.importKey("raw", Buffer.from(keyHex, "hex"), { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]);
 /* A feeder as the firmware will be: its own key, a seq that only grows. */
 function feeder(id, keyChar) { return { id, key: fkey(keyChar), seq: 0 }; }
-async function sync(f, body = {}, { t = sec(), sig, id = f.id, raw, seq } = {}) {
+async function sync(f, body = {}, { t = sec(), sig, id = f.id, raw, seq, sigIn } = {}) {
   const b = Object.assign({ v: 1, id: f.id, fw: "3.1.0", seq: seq !== undefined ? seq : ++f.seq }, body);
   const text = raw !== undefined ? raw : JSON.stringify(b);
   const k = await hmacOf(f.key);
   const s = sig || Buffer.from(await crypto.subtle.sign("HMAC", k, te(String(t) + "\n" + text))).toString("hex");
-  const r = await call("POST", "/device/sync", { raw: text, headers: { "X-HF-Id": id, "X-HF-T": String(t), "X-HF-Sig": s } });
+  const h = { "X-HF-Id": id, "X-HF-T": String(t), "X-HF-Sig": s };
+  if (sigIn) h["X-HF-Sig-In"] = "body";               /* as firmware 3.1.0 asks: the modem cannot read headers */
+  const r = await call("POST", "/device/sync", { raw: text, headers: h });
+  if (sigIn) {                                        /* <json> "\n" <64 hex>: what the feeder reads */
+    const cut = r.text.lastIndexOf("\n");
+    r.bodySig = cut > 0 ? r.text.slice(cut + 1) : "";
+    r.text = cut > 0 ? r.text.slice(0, cut) : r.text;
+    try { r.json = JSON.parse(r.text); } catch { r.json = null; }
+  }
   const got = r.headers.get("X-HF-Sig");
   r.signed = !!got && await crypto.subtle.verify("HMAC", k, Buffer.from(got, "hex"), te("r\n" + b.seq + "\n" + r.text));
+  if (sigIn) r.signed = r.signed && /^[0-9a-f]{64}$/.test(r.bodySig) && r.bodySig === got;
   return r;
 }
 const pairF = async (f, code) => pair({ v: 1, id: f.id, code, key: f.key, fw: "3.1.0" });
@@ -752,6 +761,11 @@ console.log("a paired feeder syncs");
   ok(stateOf(f.id)["batt.pct"] === 81 && env.DB.rows("device_samples") === 1, "no state in the call: the last one stays, no sample");
   r = await sync(f, { state }, { t: 0 });
   ok(r.status === 200, "X-HF-T 0 (no clock yet): taken", r.text);
+  r = await sync(f, { state }, { t: 0, sigIn: true });
+  ok(r.status === 200 && r.signed && r.json && r.json.seq === f.seq && /^text\/plain/.test(r.headers.get("Content-Type")),
+     "as firmware 3.1.0 asks (X-HF-T 0, X-HF-Sig-In: body): the signature also as the body's last line", r.text);
+  r = await sync(f, { state }, { t: 0, seq: f.seq, sigIn: true });
+  ok(r.status === 409 && r.signed && r.json.seq === f.seq, "... and on a signed 409", r.text);
 
   /* sharing the position */
   r = await sync(f, { state: Object.assign({}, state, { "cloud.share_pos": true }), ev: [{ n: 44, k: "pos", lat: 46.06, lon: 14.51 }] });

@@ -1233,6 +1233,10 @@ function forgetDevice(d, id) {
    The answer's X-HF-Sig = hex HMAC-SHA256(key, "r\n" + seq + "\n" + body): tied to the
    request's seq, so an old answer cannot be slipped in. The feeder applies nothing from
    an answer whose signature fails.
+   X-HF-Sig-In: body (2026-12-14, firmware 3.1.0): the SIM7070G's HTTPS commands (AT+SH*)
+   give the feeder the answer's body but not its headers, so a feeder that sends this
+   header gets the same signature also as the body's last line: <json> "\n" <64 hex>
+   (Content-Type text/plain). The signature covers the JSON only, as above.
    Body, at most 16 KB:
      {"v":1, "id":"HF-2C19E4", "fw":"3.1.0", "seq":41,
       "state":{"batt.pct":81, "feed.pct":100, ...},     /api/state without the personal keys
@@ -1336,13 +1340,14 @@ async function deviceSync(request, env) {
     try { r = JSON.parse(new TextDecoder().decode(bytes)); } catch (e) { return refuse(400, "json", request, id); }
     const bad = syncProblem(r, id);
     if (bad) return refuse(400, bad, request, id);
+    const sigIn = (request.headers.get("X-HF-Sig-In") || "").trim().toLowerCase() === "body";
     const prev = await d.prepare("SELECT state, seq, ev_ok, syncs FROM device_state WHERE device_id = ?").bind(id).first();
     if (prev && r.seq <= prev.seq) {
       logLine("device_sync_refused", { status: 409, why: "seq", id, seq: r.seq, last: prev.seq });
-      return signedJson(key, r.seq, { v: 1, seq: prev.seq }, 409);
+      return signedJson(key, r.seq, { v: 1, seq: prev.seq }, 409, sigIn);
     }
     if (!allow(syncHits, id, now, SYNCS_PER_HOUR)) return refuse(429, "rate", request, id);
-    return await syncTake(d, key, id, r, prev, now, nowS);
+    return await syncTake(d, key, id, r, prev, now, nowS, sigIn);
   } catch (e) {
     logLine("sync_error", { id, msg: errText(e) });
     return plain(500, "server");
@@ -1364,7 +1369,7 @@ function syncProblem(r, id) {
 }
 
 /* The request is the feeder's and new: keep what it sent, answer what waits for it. */
-async function syncTake(d, key, id, r, prev, now, nowS) {
+async function syncTake(d, key, id, r, prev, now, nowS, sigIn) {
   const before = prev ? JSON.parse(prev.state) : {};
   const state = r.state ? cleanState(r.state) : before;
   const share = state["cloud.share_pos"] === true;
@@ -1445,7 +1450,7 @@ async function syncTake(d, key, id, r, prev, now, nowS) {
   out.cmd = cmds.map(c => ({ id: c.id, c: c.cmd, a: JSON.parse(c.args || "{}"), exp: c.expires }));
   out.next_s = intIn(15, 1440)(state["cloud.sync_min"]) ? state["cloud.sync_min"] * 60 : SYNC_NEXT_S;
   logLine("device_sync", { id, seq: r.seq, ev: evs.length, cfg: out.cfg ? out.cfg.rev : 0, cmd: cmds.length });
-  return signedJson(key, r.seq, out);
+  return signedJson(key, r.seq, out, 200, sigIn);
 }
 
 /* The state as kept: dotted lower-case keys, plain values, nothing personal. */
@@ -1513,13 +1518,16 @@ async function unwrapDeviceKey(wrap, id, enc) {
                                                         additionalData: new TextEncoder().encode(id) }, wrap, b64urlBytes(p[2])));
   } catch (e) { return null; }
 }
-/* An answer the feeder can trust: X-HF-Sig = HMAC(key, "r\n" + seq + "\n" + body). */
-async function signedJson(key, seq, obj, status = 200) {
+/* An answer the feeder can trust: X-HF-Sig = HMAC(key, "r\n" + seq + "\n" + body).
+   inBody (X-HF-Sig-In: body): the signature again as the body's last line. */
+async function signedJson(key, seq, obj, status = 200, inBody = false) {
   const body = JSON.stringify(obj);
   const k = await crypto.subtle.importKey("raw", key, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   const sig = new Uint8Array(await crypto.subtle.sign("HMAC", k, new TextEncoder().encode("r\n" + seq + "\n" + body)));
-  return new Response(body, { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store",
-                                                  "X-HF-Sig": Array.from(sig, b => b.toString(16).padStart(2, "0")).join("") } });
+  const hex = Array.from(sig, b => b.toString(16).padStart(2, "0")).join("");
+  return new Response(inBody ? body + "\n" + hex : body,
+                      { status, headers: { "Content-Type": inBody ? "text/plain; charset=utf-8" : "application/json",
+                                           "Cache-Control": "no-store", "X-HF-Sig": hex } });
 }
 
 /* ---------- the portal's side of a feeder (/api/devices, /api/device/<id>/...) ----------

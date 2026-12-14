@@ -40,7 +40,7 @@
       h_pair: 'Poveži napravo', h_profile: 'Osebni podatki', h_data: 'Prijava in podatki',
       fw: 'program %V', seen: 'zadnji stik %R', never: 'še brez stika',
       st_ok: 'V stiku', st_late: 'Ni stika', st_new: 'Čaka na prvi stik', member: 'deljen z mano',
-      a_new: 'Krmilnik je povezan, a se še ni oglasil. Prvi stik pride ob naslednjem rednem javljanju (največ 30 min) – nato so tukaj stanje, zgodovina in nastavitve.',
+      a_new: 'Krmilnik je povezan, a se še ni oglasil. Ukaze in nastavitve lahko pošlješ že zdaj – prevzame jih ob prvem stiku. Stanje in zgodovina se pokažeta takrat.',
       a_old: 'Krmilnik nima programa 3.1, zato portalu ne pošilja stanja. Posodobi ga prek domačega WiFi (Posodobitev programa).',
       a_jam: 'Motor je zagozden. Preveri izmetalnik in ga sprosti.',
       a_empty: 'Zalogovnik je prazen – hranjenje po urniku stoji, dokler ga ne napolniš.',
@@ -96,7 +96,7 @@
       dg_users_p: 'Krmilnik boš lahko delil z drugimi lovci – samo ogled ali tudi upravljanje. Vsak se prijavi s svojim računom.',
       g_name: 'Moj krmilnik', g_chip: 'brez podatkov', g_sub: 'še ni povezan',
       g_note: 'Tako bo videti tvoj krmilnik. Vse je sivo, dokler ga ne povežeš in ne pošlje prvih podatkov.', g_go: 'Poveži napravo',
-      g_wait: 'Krmilnik je povezan in potrjen. Razdelki se osvetlijo, ko pošlje prve podatke (ob naslednjem javljanju, največ 30 min).'
+      g_wait: 'Krmilnik je povezan in potrjen – upravljaš ga lahko že zdaj. Ukaze in nastavitve prevzame ob prvem stiku: s programom 3.1 se po potrditvi oglasi v nekaj minutah, sicer ob naslednjem rednem javljanju. Stanje, baterija in zgodovina se pokažejo po prvem stiku.'
     },
     en: {
       load: 'Loading …', err: 'Could not load the data. Please try again.', retry: 'Try again', refresh: 'Refresh',
@@ -105,7 +105,7 @@
       h_pair: 'Link a device', h_profile: 'Personal details', h_data: 'Sign-in and data',
       fw: 'software %V', seen: 'last contact %R', never: 'no contact yet',
       st_ok: 'In contact', st_late: 'No contact', st_new: 'Waiting for first contact', member: 'shared with me',
-      a_new: 'The feeder is linked but has not called in yet. Its first contact comes with its next regular call (30 min at most); then its status, history and settings appear here.',
+      a_new: 'The feeder is linked but has not called in yet. You can send commands and settings now - it takes them at its first contact. Its status and history appear then.',
       a_old: 'This feeder does not run software 3.1, so it sends nothing to the portal. Update it over your home WiFi (Software update).',
       a_jam: 'The motor is jammed. Check the spinner and free it.',
       a_empty: 'The hopper is empty – scheduled feeding stops until you refill it.',
@@ -161,7 +161,7 @@
       dg_users_p: 'You will be able to share the feeder with other hunters – view only, or control too. Each signs in with their own account.',
       g_name: 'My feeder', g_chip: 'no data', g_sub: 'not linked yet',
       g_note: 'This is how your feeder will look. Everything stays grey until you link it and it sends its first data.', g_go: 'Link a device',
-      g_wait: 'The feeder is linked and confirmed. The sections light up when it sends its first data (at its next call, 30 min at most).'
+      g_wait: 'The feeder is linked and confirmed - you can control it now. It takes commands and settings at its first contact: with software 3.1 it calls within a few minutes of your confirmation, otherwise at its next regular call. Its status, battery and history appear after that first contact.'
     }
   };
   var SECS = ['over', 'feed', 'dev'], ACCT = ['pair', 'profile', 'data'];
@@ -224,7 +224,11 @@
      the preview has no data at all. */
   var GHOST = { id: 'preview', ghost: true, role: 'owner', seen: null, name: '', fw: null, prefs: {} };
   function ghostDet(days) { return { id: 'preview', days: days, state: {}, cfg: { pending: [], want: {} }, cmds: [], log: [], samples: [], prefs: {} }; }
-  function grey(d) { return !!d && (d.ghost || !d.seen); }
+  /* Grey and still: only the preview, and a feeder whose software cannot talk to the portal.
+     A linked feeder that has not called in yet is live (owner, 2026-12-14: "control it right
+     after linking"): what is sent now waits for its first contact (worker.js keeps it). */
+  function oldFw(d) { return !!d && !d.ghost && !!d.fw && !/^3\.(?:[1-9]|\d\d)|^[4-9]\./.test(d.fw); }
+  function grey(d) { return !!d && (d.ghost || (!d.seen && oldFw(d))); }
   function devName(d) { return (d && d.name) || (d && d.id) || ''; }
   function syncMin(det) { var m = det && det.state && det.state['cloud.sync_min']; return typeof m === 'number' && m >= 15 ? m : 30; }
   /* in contact: seen within 2.5 contact intervals */
@@ -292,9 +296,9 @@
          feeders open the chosen one (owner, 2026-12-06) */
       if (on || list.length === 1) SECS.forEach(function (s) { box.appendChild(navLink(href(d.id, s), t('s_' + s), s, 'sub' + (grey(d) ? ' ghost' : ''), on && route.sec === s)); });
     });
-    /* until a feeder has sent data, Poveži napravo is the one lit item */
+    /* until a feeder is linked, Poveži napravo is the one lit item */
     var pl = $('nv_pair');
-    if (pl) pl.classList.toggle('lit', !devs.some(function (d) { return !!d.seen; }));
+    if (pl) pl.classList.toggle('lit', !devs.length);
     ACCT.forEach(function (s) {
       var a = $('nv_' + s);
       if (a) { if (!route.dev && route.sec === s) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
@@ -315,7 +319,7 @@
       if (route.dev && route.sec === s) a.setAttribute('aria-current', 'page');
       bar.appendChild(a);
     });
-    var ac = el('a', devs.some(function (d) { return !!d.seen; }) ? '' : 'lit');
+    var ac = el('a', devs.length ? '' : 'lit');
     ac.href = href(null, route.dev ? lastAcct : route.sec);
     ac.appendChild(icon('acct'));
     ac.appendChild(el('span', '', t('nv_acct')));
@@ -412,6 +416,11 @@
     p.textContent = '';
     ({ over: drawOver, feed: drawFeed, dev: drawDevice })[route.sec](p, d, det);
     if (grey(d)) ghostify(p, d);
+    else if (!d.seen) {                       /* linked, not heard from yet: live, with a word on top */
+      var note = el('div', 'card lit ghostnote');
+      note.appendChild(el('p', '', t('g_wait')));
+      p.insertBefore(note, p.firstChild);
+    }
   }
   /* Everything drawn goes grey and still (only the range and settings tabs still switch);
      on top, lit, what to do next. */
@@ -422,8 +431,7 @@
     body.querySelectorAll('button, input, select, textarea').forEach(function (x) {
       if (!x.closest('.seg') || x.closest('.segf')) { x.disabled = true; x.tabIndex = -1; }
     });
-    var old = !d.ghost && d.fw && !/^3\.(?:[1-9]|\d\d)|^[4-9]\./.test(d.fw);
-    note.appendChild(el('p', '', d.ghost ? t('g_note') : old ? t('a_old') : t('g_wait')));
+    note.appendChild(el('p', '', d.ghost ? t('g_note') : oldFw(d) ? t('a_old') : t('g_wait')));
     if (d.ghost) { var go = el('a', 'btn sm', t('g_go')); go.href = href(null, 'pair'); note.appendChild(go); }
     p.appendChild(note);
     p.appendChild(body);

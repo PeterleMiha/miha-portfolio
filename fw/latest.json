@@ -1,13 +1,13 @@
 {
   "product": "HuntersFeeder",
-  "ver": "3.0.8",
-  "file": "HuntersFeeder-3.0.8.hfu",
-  "size": 1296393,
-  "sha256": "24c8551deba6228411bbb2997c186f44f3773c1249b921f7854a387118c7a736",
-  "date": "2026-12-06",
+  "ver": "3.1.0",
+  "file": "HuntersFeeder-3.1.0.hfu",
+  "size": 1323817,
+  "sha256": "03fc6f2704121cfaea53da5a2794484b7e851482bb818220abaec6486261fccd",
+  "date": "2026-12-14",
   "key": 1,
   "notes": {
-    "sl": "Motorja ni treba več kalibrirati: krmilnik se ga uči sam. Rumen ! pove, če motor ne dobi dovolj napetosti. Preprostejša stran Kalibracija, iskanje WiFi v živo, jasnejša imena polj.",
-    "en": "The motor no longer needs calibrating: the feeder learns it. A yellow ! says when it gets too little voltage. Simpler Calibration page, live WiFi scan, clearer field names."
+    "sl": "Spletni portal: krmilnik se javi takoj po povezavi in nato redno (izbereš, kako pogosto); s portala ga hraniš in nastavljaš. Posodobitev že od 30 % baterije, APN v razvijalskih nastavitvah.",
+    "en": "Web portal: the feeder reports right after linking, then regularly (you choose how often); feed it and change settings from the portal. Updates from 30 % battery, APN in developer options."
   }
 }

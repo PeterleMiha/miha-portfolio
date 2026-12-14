@@ -1,6 +1,19 @@
 [
   {
     "product": "HuntersFeeder",
+    "ver": "3.1.0",
+    "file": "HuntersFeeder-3.1.0.hfu",
+    "size": 1323817,
+    "sha256": "03fc6f2704121cfaea53da5a2794484b7e851482bb818220abaec6486261fccd",
+    "date": "2026-12-14",
+    "key": 1,
+    "notes": {
+      "sl": "Spletni portal: krmilnik se javi takoj po povezavi in nato redno (izbereš, kako pogosto); s portala ga hraniš in nastavljaš. Posodobitev že od 30 % baterije, APN v razvijalskih nastavitvah.",
+      "en": "Web portal: the feeder reports right after linking, then regularly (you choose how often); feed it and change settings from the portal. Updates from 30 % battery, APN in developer options."
+    }
+  },
+  {
+    "product": "HuntersFeeder",
     "ver": "3.0.8",
     "file": "HuntersFeeder-3.0.8.hfu",
     "size": 1296393,
@@ -62,7 +75,8 @@
     "notes": {
       "sl": "Po vsaki posodobitvi aplikacija enkrat pokaže, kaj je novega v novi različici.",
       "en": "After every update the app shows once what is new in the new version."
-    }
+    },
+    "gone": true
   },
   {
     "product": "HuntersFeeder",

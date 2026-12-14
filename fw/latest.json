@@ -1,13 +1,13 @@
 {
   "product": "HuntersFeeder",
-  "ver": "3.1.1",
-  "file": "HuntersFeeder-3.1.1.hfu",
-  "size": 1325145,
-  "sha256": "8744b1c97da52c28a121baa26299441f1e8d4417ab1d792ac40ff1b155156b6f",
+  "ver": "3.1.2",
+  "file": "HuntersFeeder-3.1.2.hfu",
+  "size": 1327849,
+  "sha256": "d0a18498fcb34eb1640985d348b49fa6a2591f260bb716134a6888ca7b713c4f",
   "date": "2026-12-14",
   "key": 1,
   "notes": {
-    "sl": "Popravek: javljanje spletnemu portalu ni uspelo (request). Portal: krmilnik se javi takoj po povezavi in nato redno; s portala ga hraniš in nastavljaš. Posodobitev že od 30 % baterije.",
-    "en": "Fix: reporting to the web portal failed (request). Portal: the feeder reports right after linking, then regularly; feed it and change settings from the portal. Updates from 30 % battery."
+    "sl": "Brisanje napak in ponovni zagon v dnevniku; odprava zagozdenega motorja. Aplikacija takoj naloži podatke in deluje med preverjanjem nove različice (brez shranjevanja). Nove ikone.",
+    "en": "Clear errors and restart from the log; clear a jammed motor. The app loads at once and works during the new-version check (no saving). New icons, a moving chart grid, seconds."
   }
 }

@@ -1,6 +1,19 @@
 [
   {
     "product": "HuntersFeeder",
+    "ver": "3.1.2",
+    "file": "HuntersFeeder-3.1.2.hfu",
+    "size": 1327849,
+    "sha256": "d0a18498fcb34eb1640985d348b49fa6a2591f260bb716134a6888ca7b713c4f",
+    "date": "2026-12-14",
+    "key": 1,
+    "notes": {
+      "sl": "Brisanje napak in ponovni zagon v dnevniku; odprava zagozdenega motorja. Aplikacija takoj naloži podatke in deluje med preverjanjem nove različice (brez shranjevanja). Nove ikone.",
+      "en": "Clear errors and restart from the log; clear a jammed motor. The app loads at once and works during the new-version check (no saving). New icons, a moving chart grid, seconds."
+    }
+  },
+  {
+    "product": "HuntersFeeder",
     "ver": "3.1.1",
     "file": "HuntersFeeder-3.1.1.hfu",
     "size": 1325145,
@@ -62,7 +75,8 @@
     "notes": {
       "sl": "Krmilnik ima lahko svoje ime (Osebni podatki) - v glavi aplikacije in v SMS. Aplikacija se pokaže hitreje. Pri posodobitvi lahko izbereš tudi prejšnjo različico.",
       "en": "The feeder can have its own name (Personal data), shown in the app and in SMS. The app appears faster. Update can also install an earlier version."
-    }
+    },
+    "gone": true
   },
   {
     "product": "HuntersFeeder",

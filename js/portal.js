@@ -88,6 +88,7 @@
       ago_now: 'pravkar', b_save: 'Shrani',
       s_feed: 'Hranjenje', s_dev: 'Naprava', t_state: 'Stanje', hist_h: 'Skozi čas',
       sk_at: 'ob mraku', sk_before: '%T pred mrakom', sk_after: '%T po mraku', sk_e_before: '4 h prej', sk_e_after: '4 h pozneje',
+      sky_full: 'polna luna', sky_new: 'mlaj', sky_lecl: 'lunin mrk', sky_secl: 'sončev mrk',
       fg_when: 'Urnik', fg_much: 'Koliko', fg_corn: 'Koliko koruze', save_ok_p: 'Shranjeno.',
       fg_calib: 'Kalibracija motorja in senzorja se dela samo na krmilniku (aplikacija), da napaka na daljavo ne ustavi hranjenja.',
       dg_name: 'Ime', dg_loc: 'Lokacija', dg_theft: 'Zaščita pred krajo',
@@ -153,6 +154,7 @@
       ago_now: 'just now', b_save: 'Save',
       s_feed: 'Feeding', s_dev: 'Device', t_state: 'Status', hist_h: 'Over time',
       sk_at: 'at dusk', sk_before: '%T before dusk', sk_after: '%T after dusk', sk_e_before: '4 h before', sk_e_after: '4 h after',
+      sky_full: 'full moon', sky_new: 'new moon', sky_lecl: 'lunar eclipse', sky_secl: 'solar eclipse',
       fg_when: 'Schedule', fg_much: 'How much', fg_corn: 'How much corn', save_ok_p: 'Saved.',
       fg_calib: 'Motor and sensor calibration is done on the feeder only (its app), so a mistake from afar cannot stop the feeding.',
       dg_name: 'Name', dg_loc: 'Location', dg_theft: 'Theft protection',
@@ -782,38 +784,123 @@
   function duskText(o) { return o === 0 ? t('sk_at') : (o < 0 ? t('sk_before') : t('sk_after')).replace('%T', hm(o)); }
   function syncText(m) { return m >= 1440 ? t('o_day') : m >= 60 ? t('o_h').replace('%H', m / 60) : t('o_min').replace('%M', m); }
 
-  /* The sky over the feeder. Before dusk the sun sinks towards the hills, at dusk it
-     touches them, after dusk the sky turns blue, the moon rises and the stars come out
-     (owner, 2026-12-06). For a fixed time of day the same sky follows the clock. */
+  /* The sky over the feeder (owner, 2026-12-06). Since 2026-12-14 (owner: "the moon and the
+     sun move wrong - full moon, eclipse, every transition tied to the place and the time") it
+     is the real sky: at the moment of the next feed - a fixed time of day, or dusk plus the
+     offset, counted exactly as the feeder counts it (dusk.cpp) - the sun and the moon stand
+     where they will be over the feeder (its shared GNSS position, else Ljubljana, the
+     firmware's DUSK_FALLBACK), the moon in its real phase with the lit side towards the sun.
+     A full moon lights the night and dims the stars, a new moon is not drawn, an eclipse of
+     the moon (Earth's shadow, copper red) or of the sun (the moon in front of it) is drawn as
+     one. Low-precision formulas (Meeus, Astronomical Algorithms, ch. 25 and the largest terms
+     of ch. 47): the sun to ~0.01 deg, the moon to ~0.2 deg - plenty for a 320 px picture.
+     The view faces south: east on the left, west on the right, north at both edges. */
   var SKYC = { day: ['#3B6EA5', '#A9CBE3'], gold: ['#4F6A9C', '#F1C27D'], set: ['#3A3D78', '#EE8A4E'],
-               dusk: ['#1C2352', '#7A4566'], night: ['#060B20', '#15224A'] };
-  function rgbOf(c) { return [1, 3, 5].map(function (i) { return parseInt(c.substr(i, 2), 16); }); }
+               dusk: ['#1C2352', '#7A4566'], night: ['#060B20', '#15224A'], moon: ['#1A2A57', '#3A5584'] };
+  function rgbOf(c) {
+    if (c.charAt(0) === '#') return [1, 3, 5].map(function (i) { return parseInt(c.substr(i, 2), 16); });
+    return c.replace(/[^\d,]/g, '').split(',').map(Number);
+  }
   function mixC(a, b, f) {
     var x = rgbOf(a), y = rgbOf(b);
     return 'rgb(' + x.map(function (q, i) { return Math.round(q + (y[i] - q) * f); }).join(',') + ')';
   }
-  function skyCols(sunH, night) {
-    var pick = function (a, b, f) { return [mixC(SKYC[a][0], SKYC[b][0], f), mixC(SKYC[a][1], SKYC[b][1], f)]; };
-    if (night > 0) return night < 0.5 ? pick('set', 'dusk', night * 2) : pick('dusk', 'night', (night - 0.5) * 2);
-    var f = Math.max(0, Math.min(1, sunH));
-    return f < 0.35 ? pick('set', 'gold', f / 0.35) : pick('gold', 'day', Math.min(1, (f - 0.35) / 0.45));
+  function clamp01(x) { return Math.max(0, Math.min(1, x)); }
+  /* the sky's two colours (top, horizon) for a sun altitude in degrees */
+  function skyCols(alt) {
+    var pick = function (a, b, f) { f = clamp01(f); return [mixC(SKYC[a][0], SKYC[b][0], f), mixC(SKYC[a][1], SKYC[b][1], f)]; };
+    if (alt >= 10) return pick('gold', 'day', 1);
+    if (alt >= 0) return pick('gold', 'day', alt / 10);
+    if (alt >= -6) return pick('set', 'gold', (alt + 6) / 6);
+    if (alt >= -12) return pick('dusk', 'set', (alt + 12) / 6);
+    return pick('night', 'dusk', (alt + 18) / 6);
   }
-  var skyN = 0, STARS = [[22, 14], [48, 30], [70, 10], [104, 24], [131, 8], [158, 34], [176, 16], [212, 9], [236, 28], [262, 14], [289, 33], [305, 12], [88, 44], [196, 46]];
-  function sky(kind) {
-    var id = 'sky' + (++skyN), H0 = 94;
+
+  var RAD = Math.PI / 180, SKYPOS = [46.0569, 14.5058];
+  function sinD(x) { return Math.sin(x * RAD); }
+  function cosD(x) { return Math.cos(x * RAD); }
+  function skyPos(d) {
+    if (d && d.pos) return d.pos;
+    for (var i = 0; i < devs.length; i++) if (devs[i].pos) return devs[i].pos;
+    return SKYPOS;
+  }
+  function jd2k(ms) { return (ms - 946728000000) / 864e5; }          /* days from 2000-01-01 12:00 UT */
+  function sunEcl(d) {                                                 /* ecliptic, of date; km */
+    var M = 357.52911 + 0.98560028 * d;
+    return { l: 280.46646 + 0.98564736 * d + 1.914602 * sinD(M) + 0.019993 * sinD(2 * M) + 0.000289 * sinD(3 * M) - 0.00569,
+             b: 0, r: 149598000 };
+  }
+  function moonEcl(d) {
+    var L = 218.3164477 + 13.17639648 * d, D = 297.8501921 + 12.19074912 * d, M = 357.5291092 + 0.98560028 * d,
+        m = 134.9633964 + 13.06499295 * d, F = 93.2720950 + 13.22935024 * d;
+    return {
+      l: L + 6.288774 * sinD(m) + 1.274027 * sinD(2 * D - m) + 0.658314 * sinD(2 * D) + 0.213618 * sinD(2 * m)
+         - 0.185116 * sinD(M) - 0.114332 * sinD(2 * F) + 0.058793 * sinD(2 * D - 2 * m) + 0.057066 * sinD(2 * D - M - m)
+         + 0.053322 * sinD(2 * D + m) + 0.045758 * sinD(2 * D - M) - 0.040923 * sinD(M - m) - 0.034720 * sinD(D)
+         - 0.030383 * sinD(M + m),
+      b: 5.128122 * sinD(F) + 0.280602 * sinD(m + F) + 0.277693 * sinD(m - F) + 0.173237 * sinD(2 * D - F)
+         + 0.055413 * sinD(2 * D - m + F) + 0.046271 * sinD(2 * D - m - F) + 0.032573 * sinD(2 * D + F),
+      r: 385000.56 - 20905.355 * cosD(m) - 3699.111 * cosD(2 * D - m) - 2955.968 * cosD(2 * D) - 569.925 * cosD(2 * m)
+    };
+  }
+  function toEq(e, d) {
+    var eps = (23.4393 - 0.0000004 * d) * RAD, l = e.l * RAD, b = e.b * RAD;
+    return { ra: Math.atan2(Math.sin(l) * Math.cos(eps) - Math.tan(b) * Math.sin(eps), Math.cos(l)),
+             dec: Math.asin(Math.sin(b) * Math.cos(eps) + Math.cos(b) * Math.sin(eps) * Math.sin(l)) };
+  }
+  function toHz(q, d, pos) {                                           /* altitude, azimuth from north via east; deg */
+    var H = (280.46061837 + 360.98564736629 * d + pos[1]) * RAD - q.ra, ph = pos[0] * RAD;
+    return { alt: Math.asin(Math.sin(ph) * Math.sin(q.dec) + Math.cos(ph) * Math.cos(q.dec) * Math.cos(H)) / RAD,
+             az: Math.atan2(Math.sin(H), Math.cos(H) * Math.sin(ph) - Math.tan(q.dec) * Math.cos(ph)) / RAD + 180 };
+  }
+  /* bearing on the sky from a to b, 0 = straight up, 90 = towards higher azimuth */
+  function bearing(a, b) {
+    var dz = b.az - a.az;
+    return Math.atan2(sinD(dz) * cosD(b.alt), cosD(a.alt) * sinD(b.alt) - sinD(a.alt) * cosD(b.alt) * cosD(dz)) / RAD;
+  }
+  function skyAt(ms, pos) {
+    var d = jd2k(ms), se = sunEcl(d), me = moonEcl(d);
+    var sun = toHz(toEq(se, d), d, pos), moon = toHz(toEq(me, d), d, pos);
+    var par = Math.asin(6378.14 / me.r) / RAD;                        /* the moon's parallax, ~0.95 deg */
+    moon.alt -= par * cosD(moon.alt);                                  /* as seen from the ground */
+    var el = Math.acos(cosD(me.b) * cosD(me.l - se.l)) / RAD;          /* elongation, 0 new .. 180 full */
+    var inc = Math.atan2(se.r * sinD(el), me.r - se.r * cosD(el)) / RAD;
+    var sm = 0.2725 * par, ss = 0.2666;                                /* half-diameters, deg */
+    var cs = sinD(sun.alt) * sinD(moon.alt) + cosD(sun.alt) * cosD(moon.alt) * cosD(sun.az - moon.az);
+    return { sun: sun, moon: moon, frac: (1 + cosD(inc)) / 2, sm: sm, ss: ss,
+             shadow: 180 - el, umbra: 1.02 * (par + 0.0024 - ss), pen: 1.02 * (par + 0.0024 + ss),
+             sepSun: Math.acos(Math.max(-1, Math.min(1, cs))) / RAD };
+  }
+  /* dusk.cpp civilDuskEpochForDay for the UTC day of ms, without the offset; ms */
+  function fwDusk(ms, pos) {
+    var day = Math.floor(ms / 864e5), y = new Date(day * 864e5).getUTCFullYear();
+    var doy = day - Math.floor(Date.UTC(y, 0, 1) / 864e5), dec = -23.44 * cosD(360 / 365 * (doy + 10));
+    var c = Math.max(-0.9999, Math.min(0.9999, (sinD(-6) - sinD(pos[0]) * sinD(dec)) / (cosD(pos[0]) * cosD(dec))));
+    return day * 864e5 + (12 - pos[1] / 15) * 36e5 + Math.acos(c) / RAD / 15 * 36e5;
+  }
+
+  var skyN = 0, STARS = [[22, 14], [48, 30], [70, 10], [104, 24], [131, 8], [158, 34], [176, 16], [212, 9], [236, 28], [262, 14], [289, 33], [305, 12], [88, 44], [196, 46], [120, 52], [250, 50]];
+  function sky(kind, pos) {
+    var id = 'sky' + (++skyN), H0 = 94, MR = 9, SR = 11;
     var s = sv('svg', { viewBox: '0 0 320 120', 'class': 'sky', 'aria-hidden': 'true', preserveAspectRatio: 'xMidYMid slice' });
     var defs = sv('defs', {}), g = sv('linearGradient', { id: id, x1: 0, y1: 0, x2: 0, y2: 1 }), s0 = sv('stop', { offset: '0' }), s1 = sv('stop', { offset: '1' });
-    g.appendChild(s0); g.appendChild(s1); defs.appendChild(g); s.appendChild(defs);
+    var clip = sv('clipPath', { id: id + 'm' }), clipS = sv('clipPath', { id: id + 's' });
+    clip.appendChild(sv('circle', { r: MR })); clipS.appendChild(sv('circle', { r: SR }));
+    g.appendChild(s0); g.appendChild(s1); defs.appendChild(g); defs.appendChild(clip); defs.appendChild(clipS); s.appendChild(defs);
     s.appendChild(sv('rect', { x: 0, y: 0, width: 320, height: 120, fill: 'url(#' + id + ')' }));
     var stars = sv('g', {});
     STARS.forEach(function (q, i) { stars.appendChild(sv('circle', { cx: q[0], cy: q[1], r: i % 3 ? 0.9 : 1.4, fill: '#FFF8E7' })); });
     s.appendChild(stars);
-    var moon = sv('g', {}), mDisc = sv('circle', { r: 9, fill: '#F3EBD3' }), mCut = sv('circle', { r: 8, cx: 4, cy: -3 });
-    moon.appendChild(mDisc); moon.appendChild(mCut);
+    /* the moon: a glow that grows towards full, the dark disc, the lit part, Earth's shadow */
+    var moon = sv('g', {}), mHalo = sv('circle', { r: MR, fill: '#F3EBD3' }), mDark = sv('circle', { r: MR, fill: '#8C93A8' });
+    var mLit = sv('path', { fill: '#F3EBD3' }), mSh = sv('g', { 'clip-path': 'url(#' + id + 'm)' });
+    var mPen = sv('circle', { fill: '#3A1A10', opacity: 0.22 }), mUmb = sv('circle', { fill: '#7A2E1A', opacity: 0.88 });
+    mSh.appendChild(mPen); mSh.appendChild(mUmb);
+    moon.appendChild(mHalo); moon.appendChild(mDark); moon.appendChild(mLit); moon.appendChild(mSh);
     s.appendChild(moon);
-    var sun = sv('g', {});
-    sun.appendChild(sv('circle', { r: 22, fill: '#FFD27A', opacity: 0.28 }));
-    sun.appendChild(sv('circle', { r: 11, fill: '#FFD27A' }));
+    var sun = sv('g', {}), sGlow = sv('circle', { r: 22, fill: '#FFD27A' }), sDisc = sv('circle', { r: SR, fill: '#FFD27A' });
+    var sEcl = sv('circle', { fill: '#1B2238', 'clip-path': 'url(#' + id + 's)' });     /* only where it covers the sun */
+    sun.appendChild(sGlow); sun.appendChild(sDisc); sun.appendChild(sEcl);
     s.appendChild(sun);
     s.appendChild(sv('path', { d: 'M0 98 Q40 86 84 93 T170 90 T252 92 T320 89 V120 H0Z', fill: '#16251A' }));
     s.appendChild(sv('path', { d: 'M0 106 Q60 96 120 104 T236 101 T320 104 V120 H0Z', fill: '#0D160F' }));
@@ -821,24 +908,77 @@
     [[30, 95], [44, 93], [228, 94], [262, 93], [276, 95]].forEach(function (q) {
       s.appendChild(sv('path', { d: 'M' + q[0] + ' ' + (q[1] - 16) + 'l6 16h-12z', fill: '#0D160F' }));
     });
-    function paint(sunX, sunH, moonX, moonH, moonA, starA, night) {
-      var c = skyCols(sunH, night);
+    /* when the picture is, and a word for a full moon, a new moon or an eclipse */
+    var txt = { fill: '#FFFFFF', 'font-size': 9, 'font-family': 'system-ui,sans-serif', 'paint-order': 'stroke',
+                stroke: 'rgba(0,0,0,.35)', 'stroke-width': 2 };
+    var tWhen = sv('text', txt), tWhat = sv('text', txt);
+    tWhen.setAttribute('x', 8); tWhen.setAttribute('y', 14);
+    tWhat.setAttribute('x', 312); tWhat.setAttribute('y', 14); tWhat.setAttribute('text-anchor', 'end');
+    s.appendChild(tWhen); s.appendChild(tWhat);
+
+    var X = function (az) { return 160 + (az - 180) * 150 / 180; }, Y = function (alt) { return H0 - alt * 1.3; };
+    function paint(ms) {
+      var k = skyAt(ms, pos), sa = k.sun.alt, ma = k.moon.alt, f = k.frac;
+      var dark = clamp01(-sa / 12);                                    /* 0 day .. 1 night */
+      /* Earth's shadow on the moon: 0 none .. 1 the whole disc in the umbra */
+      var umb = clamp01((k.umbra + k.sm - k.shadow) / (2 * k.sm)), pen = clamp01((k.pen + k.sm - k.shadow) / (2 * k.sm));
+      /* the moon in front of the sun: 0 none .. 1 covered */
+      var ecl = k.sepSun < k.ss + k.sm && sa > -3 ? clamp01((k.ss + k.sm - k.sepSun) / (2 * k.ss)) : 0;
+      var showMoon = (f >= 0.03 || umb > 0) && ma > -4;
+      /* the full moon lights the night sky (less in Earth's shadow) */
+      var lit = showMoon ? f * f * clamp01(ma / 15) * clamp01((-sa - 4) / 6) * (1 - 0.85 * umb) : 0;
+      var c = skyCols(sa);
+      if (lit > 0) c = [mixC(c[0], SKYC.moon[0], lit * 0.6), mixC(c[1], SKYC.moon[1], lit * 0.6)];
+      if (ecl > 0.6) { var e3 = Math.pow((ecl - 0.6) / 0.4, 2); c = [mixC(c[0], SKYC.night[0], e3 * 0.85), mixC(c[1], SKYC.dusk[1], e3 * 0.7)]; }
       s0.setAttribute('stop-color', c[0]); s1.setAttribute('stop-color', c[1]);
-      sun.setAttribute('transform', 'translate(' + sunX + ',' + (H0 - sunH * 70) + ')');
-      moon.setAttribute('transform', 'translate(' + moonX + ',' + (H0 - moonH * 70) + ')');
-      moon.setAttribute('opacity', moonA);
-      mCut.setAttribute('fill', c[0]);
-      stars.setAttribute('opacity', starA);
+      stars.setAttribute('opacity', clamp01((-sa - 6) / 8) * (1 - 0.7 * lit) + (ecl > 0.95 ? 0.5 : 0));
+
+      sun.setAttribute('transform', 'translate(' + X(k.sun.az).toFixed(1) + ',' + Y(sa).toFixed(1) + ')');
+      sun.setAttribute('opacity', sa > -12 ? 1 : 0);
+      sDisc.setAttribute('fill', mixC('#FF8A3D', '#FFD27A', clamp01((sa + 2) / 12)));
+      sGlow.setAttribute('fill', mixC('#FF8A3D', '#FFD27A', clamp01((sa + 2) / 12)));
+      sGlow.setAttribute('opacity', 0.3 * clamp01((sa + 10) / 10) * (1 - 0.8 * ecl));
+      if (ecl > 0) {
+        var kS = SR / k.ss, bs = bearing(k.sun, k.moon), dd = k.sepSun * kS;
+        sEcl.setAttribute('r', (k.sm * kS).toFixed(1));
+        sEcl.setAttribute('cx', (sinD(bs) * dd).toFixed(1)); sEcl.setAttribute('cy', (-cosD(bs) * dd).toFixed(1));
+        sEcl.setAttribute('fill', c[0]);
+        sEcl.setAttribute('display', 'inline');
+      } else sEcl.setAttribute('display', 'none');
+
+      if (showMoon) {
+        /* lit part towards +x, then the group turns it towards the sun */
+        var bm = bearing(k.moon, k.sun), rot = Math.atan2(-cosD(bm), sinD(bm)) / RAD, a = MR * Math.abs(1 - 2 * f);
+        mLit.setAttribute('d', 'M0 ' + -MR + 'A' + MR + ' ' + MR + ' 0 0 1 0 ' + MR + 'A' + a.toFixed(2) + ' ' + MR + ' 0 0 ' + (f < 0.5 ? 0 : 1) + ' 0 ' + -MR + 'Z');
+        mLit.setAttribute('fill', mixC('#F3EBD3', '#C9A88A', 0.45 * pen));
+        mDark.setAttribute('opacity', 0.08 + 0.3 * dark);
+        mHalo.setAttribute('r', (MR + 4 + 18 * f * f).toFixed(1));
+        mHalo.setAttribute('opacity', (0.2 * f * f * dark * (1 - 0.8 * umb)).toFixed(3));
+        if (pen > 0) {
+          var kM = MR / k.sm;
+          mUmb.setAttribute('cx', (-k.shadow * kM).toFixed(1)); mUmb.setAttribute('r', (k.umbra * kM).toFixed(1));
+          mPen.setAttribute('cx', (-k.shadow * kM).toFixed(1)); mPen.setAttribute('r', (k.pen * kM).toFixed(1));
+          mSh.setAttribute('display', 'inline');
+        } else mSh.setAttribute('display', 'none');
+        moon.setAttribute('transform', 'translate(' + X(k.moon.az).toFixed(1) + ',' + Y(ma).toFixed(1) + ') rotate(' + rot.toFixed(1) + ')');
+        moon.setAttribute('opacity', (0.55 + 0.45 * dark).toFixed(2));
+        moon.setAttribute('display', 'inline');
+      } else moon.setAttribute('display', 'none');
+
+      var dt = new Date(ms), day = '';
+      try { day = dt.toLocaleDateString(LOC[lang], { weekday: 'short', day: 'numeric', month: 'numeric' }); } catch (e) { day = ''; }
+      tWhen.textContent = day + ' ' + pad2(dt.getHours()) + ':' + pad2(dt.getMinutes());
+      tWhat.textContent = ecl > 0 ? t('sky_secl') : umb > 0 ? t('sky_lecl') : f > 0.97 ? t('sky_full') : f < 0.03 ? t('sky_new') : '';
     }
-    var clamp = function (x) { return Math.max(0, Math.min(1, x)); };
-    return { el: s, set: kind === 'dusk' ? function (o) {           /* o: minutes from dusk, -240..240 */
-      var q = Math.max(-1, Math.min(1, o / 240));
-      if (q <= 0) paint(200 + q * 90, -q * 0.75, 70, -0.3, 0, 0, 0);
-      else paint(200 + q * 40, -0.15 - q * 0.3, 80 + q * 40, 0.15 + q * 0.55, clamp((q - 0.1) * 2), clamp((q - 0.25) * 1.6), Math.min(1, q * 1.3));
+    var now = Date.now(), duskA = fwDusk(now, pos), duskB = fwDusk(now + 864e5, pos);
+    return { el: s, set: kind === 'dusk' ? function (o) {             /* o: minutes from dusk */
+      var at = duskA + o * 6e4;
+      paint(at > now ? at : duskB + o * 6e4);                          /* the next one, as nextDuskEpoch */
     } : function (m) {                                                  /* m: minutes of the day */
-      var sunH = Math.sin(Math.PI * (m - 360) / 720), x = 20 + 280 * (((m - 360) % 1440 + 1440) % 1440) / 720;
-      var mx = 20 + 280 * (((m + 360) % 1440 + 1440) % 1440) / 720, night = sunH < 0 ? Math.min(1, -sunH * 2.2) : 0;
-      paint(x, sunH, mx, -sunH * 0.9, clamp(-sunH * 2), clamp(-sunH * 1.8 - 0.2), night);
+      var x = new Date(now);
+      x.setHours(Math.floor(m / 60), m % 60, 0, 0);
+      if (x.getTime() <= now) x.setDate(x.getDate() + 1);
+      paint(x.getTime());
     } };
   }
 
@@ -876,7 +1016,7 @@
     } else {
       var head = el('div', 'sldhead'), l3 = el('label', '', lbl(k)), out = el('span', 'sldval'), r = el('input', 'sld');
       l3.htmlFor = id; head.appendChild(l3); head.appendChild(out);
-      var sc = type === 'dusk' || type === 'time' ? sky(type) : null, toPos, fromPos, show;
+      var sc = type === 'dusk' || type === 'time' ? sky(type, skyPos(ctx.d)) : null, toPos, fromPos, show;
       if (sc) box.appendChild(sc.el);
       box.appendChild(head);
       r.type = 'range'; r.id = id;
@@ -885,7 +1025,8 @@
         toPos = function (x) { return typeof x === 'number' ? Math.max(-240, Math.min(240, Math.round(x / 15) * 15)) : 0; };
         fromPos = function (n) { return n; }; show = duskText;
       } else if (type === 'time') {
-        r.min = 0; r.max = 1435; r.step = 5;
+        /* step 1 (2026-12-14): with 5 the browser snapped a feeder's 20:33 to 20:35 on screen */
+        r.min = 0; r.max = 1439; r.step = 1;
         toPos = function (x) { var m = /^(\d\d):(\d\d)$/.exec(x || '') || [0, '19', '00']; return +m[1] * 60 + +m[2]; };
         fromPos = function (n) { return pad2(Math.floor(n / 60)) + ':' + pad2(n % 60); }; show = function (x) { return x; };
       } else if (type === 'steps') {
@@ -901,6 +1042,18 @@
       var paint = function () { var n = Number(r.value), val = fromPos(n); out.textContent = show(val); if (sc) sc.set(n); return val; };
       paint();
       r.addEventListener('input', function () { ctx.set(k, paint()); });
+      /* (2026-12-14) a minute at a time: a slider alone cannot hit 20:33 on a phone */
+      if (type === 'time') {
+        var vw = el('span', 'sldvw');
+        head.replaceChild(vw, out);
+        [[-1, '\u2212'], [1, '+']].forEach(function (q, i) {
+          var nb = el('button', 'nud', q[1]);
+          nb.type = 'button'; nb.setAttribute('aria-label', (q[0] < 0 ? '-1' : '+1') + ' min');
+          nb.addEventListener('click', function () { r.value = (Number(r.value) + q[0] + 1440) % 1440; ctx.set(k, paint()); });
+          if (i) vw.appendChild(out);
+          vw.appendChild(nb); ctx.ctl(nb);
+        });
+      }
       box.appendChild(r);
       if (o.ends) { var en = el('div', 'sldends'); en.appendChild(el('span', '', o.ends[0])); en.appendChild(el('span', '', o.ends[1])); box.appendChild(en); }
       ctx.ctl(r);
@@ -977,7 +1130,7 @@
         ['sched.enabled', 'sw'],
         ['sched.mode', 'seg', { opts: [['dusk', 'o_dusk'], ['fixed', 'o_fixed']] }, on],
         ['sched.dusk_offset_min', 'dusk', { ends: [t('sk_e_before'), t('sk_e_after')] }, function (v) { return on(v) && !fixed(v); }],
-        ['sched.time_local', 'time', { ends: ['00:00', '23:55'] }, function (v) { return on(v) && fixed(v); }]] },
+        ['sched.time_local', 'time', { ends: ['00:00', '23:59'] }, function (v) { return on(v) && fixed(v); }]] },
       { h: 'fg_much', fields: [
         ['sched.run_ms', 'slider', { min: 1000, max: 20000, step: 1000, def: 3000, fmt: function (x) { return num(x / 1000) + ' s'; }, ends: ['1 s', '20 s'] }],
         ['motor.speed_pct', 'slider', { min: 0, max: 100, step: 5, def: 100, fmt: function (x) { return num(x) + ' %'; }, ends: ['0 %', '100 %'] }]],

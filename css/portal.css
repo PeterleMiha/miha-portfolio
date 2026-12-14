@@ -173,6 +173,10 @@ body.app-on .acct{max-width:none;padding:0;min-height:0}
 .sldhead{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:6px}
 .sldhead label{margin:0;font-weight:600;font-size:17px;color:var(--ink2)}
 .sldval{font:800 26px/1.1 'Bricolage Grotesque','Instrument Sans',system-ui,sans-serif;color:var(--ink);font-variant-numeric:tabular-nums;text-align:right}
+.sldvw{display:flex;align-items:center;gap:8px}
+.nud{width:36px;height:36px;padding:0;border-radius:50%;border:1px solid var(--line);background:rgba(255,255,255,.06);color:var(--ink);
+  font:700 19px/1 system-ui,sans-serif;cursor:pointer;flex:none}
+.nud:disabled{opacity:.4;cursor:not-allowed}
 .sldends{display:flex;justify-content:space-between;font-size:13.5px;color:var(--ink3);margin-top:-2px}
 .sky{display:block;width:100%;height:130px;border-radius:14px;margin:0 0 12px;border:1px solid var(--line)}
 .sky g,.sky stop{transition:all .25s ease}

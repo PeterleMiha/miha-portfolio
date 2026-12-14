@@ -85,6 +85,9 @@
       o_pwr0: 'Odzivno', o_pwr1: 'Uravnoteženo', o_pwr2: 'Varčno', o_min: 'vsakih %M min', o_h: 'vsake %H h', o_day: 'enkrat na dan',
       u_min: 'min', u_s: 's', u_m: 'm',
       p_wait: 'čaka na krmilnik', p_bad: 'krmilnik zavrnil: %R',
+      p_next: 'Krmilnik spremembe prevzame ob naslednjem stiku s portalom, predvidoma do %T.',
+      p_next0: 'Krmilnik spremembe prevzame ob naslednjem stiku s portalom (vsakih %M min).',
+      p_sms: 'Če ne želiš čakati, mu pošlji katerikoli SMS ukaz (npr. INFO): takoj se poveže s portalom.',
       save_send: 'Pošlji krmilniku', save_n: '(%N)', save_ok: 'Shranjeno. Krmilnik nastavitve prevzame ob naslednjem stiku.',
       save_err: 'Ni shranjeno. Poskusi znova.', save_bad: 'Vrednost ni dovoljena.', set_member: 'Nastavitve spreminja lastnik krmilnika.',
       set_note: 'Telefonske številke, PIN, WiFi in kalibracija se spreminjajo samo na krmilniku.', set_old: 'Vrednost bo znana po prvem stiku.',
@@ -157,6 +160,9 @@
       o_pwr0: 'Responsive', o_pwr1: 'Balanced', o_pwr2: 'Saving', o_min: 'every %M min', o_h: 'every %H h', o_day: 'once a day',
       u_min: 'min', u_s: 's', u_m: 'm',
       p_wait: 'waiting for the feeder', p_bad: 'refused by the feeder: %R',
+      p_next: 'The feeder takes the changes at its next contact with the portal, expected by %T.',
+      p_next0: 'The feeder takes the changes at its next contact with the portal (every %M min).',
+      p_sms: 'To skip the wait, send it any SMS command (e.g. INFO): it calls the portal right away.',
       save_send: 'Send to the feeder', save_n: '(%N)', save_ok: 'Saved. The feeder takes the settings at its next contact.',
       save_err: 'Not saved. Please try again.', save_bad: 'This value is not allowed.', set_member: 'Settings are changed by the feeder’s owner.',
       set_note: 'Phone numbers, PIN, WiFi and calibration are changed on the feeder only.', set_old: 'Known after the first contact.',
@@ -242,6 +248,14 @@
      A linked feeder that has not called in yet is live (owner, 2026-12-14: "control it right
      after linking"): what is sent now waits for its first contact (worker.js keeps it). */
   function oldFw(d) { return !!d && !d.ghost && !!d.fw && !/^3\.(?:[1-9]|\d\d)|^[4-9]\./.test(d.fw); }
+  /* 3.1.3: any SMS command makes the feeder call the portal at once */
+  function fwAtLeast(d, v) {
+    var a = d && d.fw ? String(d.fw).split(/[.+-]/) : [], b = v.split('.');
+    for (var i = 0; i < 3; i++) { var x = Number(a[i]) || 0, y = Number(b[i]) || 0; if (x !== y) return x > y; }
+    return true;
+  }
+  /* when the feeder should call next: its last contact + its interval; null when overdue or unknown */
+  function nextCall(d, det) { var c = d && d.seen ? d.seen + syncMin(det) * 60 : 0; return c > nowS() ? c : null; }
   function grey(d) { return !!d && (d.ghost || (!d.seen && oldFw(d))); }
   function devName(d) { return (d && d.name) || (d && d.id) || ''; }
   function syncMin(det) { var m = det && det.state && det.state['cloud.sync_min']; return typeof m === 'number' && m >= 15 ? m : 30; }
@@ -521,7 +535,7 @@
       acts.appendChild(sync);
       cc.appendChild(acts);
       if (s['calib.motor_stuck']) cc.appendChild(el('p', 'msg err', t('act_jam')));
-      cc.appendChild(el('p', 'small', t('act_note').replace('%M', syncMin(det))));
+      cc.appendChild(el('p', 'small', t('act_note').replace('%M', syncMin(det)) + (fwAtLeast(d, '3.1.3') ? ' ' + t('p_sms') : '')));
     } else cc.appendChild(el('p', 'small', t('act_member')));
     var msg = el('p', 'msg');
     msg.id = 'cmdMsg';
@@ -1150,6 +1164,10 @@
       });
     });
     bar.appendChild(save); bar.appendChild(msg);
+    if (cfg.pending && cfg.pending.length) {
+      var nc = nextCall(d, det), wait = nc ? t('p_next').replace('%T', when(nc, false)) : t('p_next0').replace('%M', syncMin(det));
+      p.appendChild(el('p', 'small', wait + (fwAtLeast(d, '3.1.3') ? ' ' + t('p_sms') : '')));
+    }
     p.appendChild(bar);
     refresh();
   }
@@ -1285,7 +1303,8 @@
     });
   }
   window.HFPortal = {
-    cmdState: cmdState,           /* for tools/test-portal.mjs */
+    cmdState: cmdState,           /* for tools/test-accounts.mjs */
+    cfgVal: cfgVal, fwAtLeast: fwAtLeast, nextCall: nextCall,
     init: function (o) { api = o.api; signedOut = o.signedOut; },
     lang: function (l) {
       lang = l;

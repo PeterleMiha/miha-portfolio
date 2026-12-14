@@ -54,18 +54,21 @@ function d1() {
   };
 }
 
-/* ---------- the portal's command status (js/portal.js cmdState), loaded in a sandbox ---------- */
-function portalCmdState(c) {
-  if (!portalCmdState.fn) {
+/* ---------- js/portal.js's own functions (window.HFPortal), loaded once in a sandbox ---------- */
+function portal() {
+  if (!portal.hf) {
     const win = { addEventListener() {} };
     const ctx = { window: win, document: { addEventListener() {}, getElementById: () => null, querySelector: () => null },
-                  navigator: { language: "sl" }, location: { hash: "", search: "" }, console, setTimeout, clearTimeout, setInterval, clearInterval };
+                  navigator: { language: "sl" }, location: { hash: "", search: "" }, console, setTimeout, clearTimeout, setInterval, clearInterval,
+                  Date };                            /* the test's clock, not the sandbox's own */
     vm.createContext(ctx);
     vm.runInContext(fs.readFileSync(path.join(here, "..", "js", "portal.js"), "utf8"), ctx);
-    portalCmdState.fn = win.HFPortal.cmdState;
+    portal.hf = win.HFPortal;
   }
-  return portalCmdState.fn(c);
+  return portal.hf;
 }
+const portalCmdState = c => portal().cmdState(c);           /* a command's status line */
+const portalCfgVal = (det, k) => portal().cfgVal(det, k);   /* the value a setting shows */
 
 /* ---------- Google and Resend stand-ins ---------- */
 const JWKS_URL = "https://www.googleapis.com/oauth2/v3/certs";
@@ -1060,6 +1063,35 @@ console.log("the simulator does what firmware 3.1 must (tools/hf-sim.mjs)");
   ok(portalCmdState({ status: "expired", result: null }).label === "poteklo" && portalCmdState({ status: "sent" }).label === "poslano" &&
      portalCmdState({ status: "wait" }).label === "čaka" && portalCmdState({ status: "fail", result: null }).why === "Krmilnik ni sporočil razloga.",
      "ČAKA / POSLANO / POTEKLO, and NAPAKA without a reason says so");
+  /* (2026-12-15) The owner set 16:27 in the portal ("čaka na krmilnik"). The firmware's
+     session sends the state in its FIRST request only and the ack in the next, so the
+     Worker kept the state from before the change: once nothing was pending, the portal
+     showed the old time again until the next exchange (30 min). The simulator now runs
+     sessions as the firmware does (3.1.2: no state after the first request). */
+  ok(f.s.cfg["sched.time_local"] === "17:30", "(the feeder feeds at 17:30)");
+  ok((await api("POST", P + "/cfg", { set: { "sched.time_local": "16:27" } })).status === 200, "(the owner sets 16:27 in the portal)");
+  dt = (await api("GET", P)).json;
+  ok(dt.cfg.pending.join() === "sched.time_local" && portalCfgVal(dt, "sched.time_local") === "16:27",
+     "before the feeder's next contact: pending, the portal shows 16:27", dt.cfg);
+  let ses = await f.session(false);
+  ok(ses.length === 2 && ses[0].cfg && ses[0].cfg.ok.join() === "sched.time_local" && f.s.cfg["sched.time_local"] === "16:27",
+     "a 3.1.2 session: the first request brings it, the feeder takes it, the second carries the ack (no state)", ses);
+  dt = (await api("GET", P)).json;
+  ok(dt.cfg.pending.length === 0 && portalCfgVal(dt, "sched.time_local") === "16:27" && dt.state["sched.time_local"] === "16:27",
+     "taken: nothing pending and the portal still shows 16:27, not the old 17:30", { cfg: dt.cfg, state: dt.state["sched.time_local"] });
+  ok((await api("POST", P + "/cfg", { set: { "sched.time_local": "06:05" } })).status === 200, "(and 06:05)");
+  ses = await f.session(true);
+  dt = (await api("GET", P)).json;
+  ok(ses.length === 2 && dt.cfg.pending.length === 0 && portalCfgVal(dt, "sched.time_local") === "06:05" &&
+     dt.state["next.at"] === f.nextFeed(f.now()),
+     "a 3.1.3 session sends the state again after taking it: the portal has the feeder's own values, its next feeding too", ses);
+  const hp = portal(), sNow = Math.floor(Date.now() / 1000);
+  ok(!hp.fwAtLeast({ fw: "3.1.2" }, "3.1.3") && hp.fwAtLeast({ fw: "3.1.3" }, "3.1.3") && hp.fwAtLeast({ fw: "3.1.10" }, "3.1.3") &&
+     hp.fwAtLeast({ fw: "3.2.0" }, "3.1.3") && !hp.fwAtLeast({ fw: "" }, "3.1.3") && !hp.fwAtLeast({ fw: "2.9.9" }, "3.1.3"),
+     "the SMS tip only for 3.1.3 and newer (an SMS makes it call the portal from 3.1.3 on)");
+  ok(hp.nextCall({ seen: sNow - 60 }, { state: { "cloud.sync_min": 30 } }) === sNow - 60 + 1800 &&
+     hp.nextCall({ seen: sNow - 4000 }, { state: { "cloud.sync_min": 30 } }) === null && hp.nextCall({}, {}) === null,
+     "'predvidoma do' = last contact + its interval; overdue or never seen: no time promised");
   ok((await api("POST", "/api/me/unpair", { id: "HF-00051A" })).status === 200, "(the owner removes it in the portal)");
   r = await f.sync();
   ok(!r.ok && r.status === 403 && r.pairAgain, "removed: 403, the feeder asks to pair again", r);

@@ -1372,6 +1372,19 @@ function syncProblem(r, id) {
 async function syncTake(d, key, id, r, prev, now, nowS, sigIn) {
   const before = prev ? JSON.parse(prev.state) : {};
   const state = r.state ? cleanState(r.state) : before;
+  /* (2026-12-15) An ack without a state: firmware up to 3.1.2 sends its state in a session's
+     first request only and the ack in the next, so the state kept here is from BEFORE it
+     took the settings - and once nothing was pending the portal showed the old values
+     again until the next exchange (the owner's feeding time 16:27, 2026-12-15). What it
+     confirmed goes into the kept state; its next state replaces it anyway. */
+  if (!r.state && r.ack && Array.isArray(r.ack.ok) && r.ack.ok.length) {
+    const g = await d.prepare("SELECT want FROM device_cfg WHERE device_id = ?").bind(id).first();
+    const want = g ? JSON.parse(g.want || "{}") : {};
+    for (const k of r.ack.ok) {
+      const w = want[k];
+      if (Object.prototype.hasOwnProperty.call(CLOUD_CFG, k) && Array.isArray(w) && w[1] <= r.ack.rev && CLOUD_CFG[k](w[0])) state[k] = w[0];
+    }
+  }
   const share = state["cloud.share_pos"] === true;
   if (!share) for (const k of Object.keys(state)) if (STATE_POSITION.test(k)) delete state[k];
 

@@ -18,6 +18,8 @@
      - a signed 409 -> goes on from the cloud's last seq + 1;
      - cfg: every key checked as the feeder's own /api/config would; ack {rev, ok, bad}
        goes out with the next exchange;
+     - (2026-12-15) a session is up to 3 requests and only the FIRST carries the state, as
+       cloud.cpp runSync does (session()); 3.1.3 sends it again after taking settings;
      - commands: runs each id once (keeps the last one run), reports done next time - with
        the firmware's own words in r: "3 s" after a feeding, and (2026-12-14) a jammed feeder
        (calib.motor_stuck, "jam on") refuses feed.now with "motor is flagged JAMMED", exactly
@@ -25,7 +27,7 @@
 
    Use (Node 20 or newer):
      node tools/hf-sim.mjs pair K7Q2-M9XD      a new simulated feeder joins the account with this code
-     node tools/hf-sim.mjs sync                 one exchange, prints what came back
+     node tools/hf-sim.mjs sync                 one session (up to 3 requests), prints what came back
      node tools/hf-sim.mjs run [--every 120]    keeps exchanging (Ctrl+C stops)
      node tools/hf-sim.mjs feed [--s 3]         a feeding as if from the app; goes out with the next exchange
      node tools/hf-sim.mjs jam on|off           its jam flag: a jammed feeder refuses every feeding
@@ -163,12 +165,30 @@ export class SimFeeder {
     return String(m.readUInt32BE(0) % 1000000).padStart(6, "0");
   }
 
-  /* One exchange. retry: how many times a 409 or a 401 "time" may be put right at once. */
-  async sync(retry = 2) {
+  /* One session as the firmware runs it (cloud.cpp runSync): up to 3 requests on one
+     connection while an ack or a done waits, the state in the FIRST only. Firmware 3.1.3
+     sends it again in the request right after it took portal settings (stateAfterCfg),
+     so the portal sees the values it applied. Returns every request's result. */
+  async session(stateAfterCfg = false) {
+    const out = [];
+    let withState = true;
+    for (let i = 0; i < 3; i++) {
+      const r = await this.sync(2, withState);
+      out.push(r);
+      if (!r.ok || !r.again) break;
+      withState = stateAfterCfg && !!r.cfg;
+    }
+    return out;
+  }
+
+  /* One exchange. retry: how many times a 409 or a 401 "time" may be put right at once;
+     withState false: a session's later request, which carries no state. */
+  async sync(retry = 2, withState = true) {
     const s = this.s;
     s.seq += 1;
     this.save();                                       // before the request leaves: never the same seq twice
-    const body = { v: 1, id: s.id, fw: this.fw, seq: s.seq, state: this.state() };
+    const body = { v: 1, id: s.id, fw: this.fw, seq: s.seq };
+    if (withState) body.state = this.state();
     if (s.ev.length) body.ev = s.ev.slice(0, 100);
     if (s.ack) body.ack = s.ack;
     if (s.done.length) body.done = s.done.slice(0, 20);
@@ -182,12 +202,12 @@ export class SimFeeder {
     if (r.status === 409 && signed) {                  // the cloud took a higher seq once (an NVS restore, a copy)
       s.seq = JSON.parse(r.text).seq;
       this.save();
-      return retry ? this.sync(retry - 1) : { ok: false, status: 409, why: "seq" };
+      return retry ? this.sync(retry - 1, withState) : { ok: false, status: 409, why: "seq" };
     }
     if (r.status === 401 && r.text.trim() === "time" && s.clock) {
       s.clock = false;                                 // the clock is off: 0 until the cloud's answer sets it
       this.save();
-      return retry ? this.sync(retry - 1) : { ok: false, status: 401, why: "time" };
+      return retry ? this.sync(retry - 1, withState) : { ok: false, status: 401, why: "time" };
     }
     if (r.status !== 200) {
       const why = r.text.trim().slice(0, 40);
@@ -292,13 +312,13 @@ async function main() {
     else print("not paired", r.status === 401 ? Object.assign(r, { hint: "set HF_REPORT_KEY (see the top of this file)" }) : r);
     return;
   }
-  if (cmd === "sync") { const f = open(); f.tick(); print("sync", await f.sync()); return; }
+  if (cmd === "sync") { const f = open(); f.tick(); print("session", await f.session(true)); return; }
   if (cmd === "run") {
     const f = open(), every = opt.every ? Math.max(120, Number(opt.every) || 0) : 0;   // the cloud takes 30 an hour
     for (;;) {
       f.tick();
-      const r = await f.sync();
-      print(new Date().toLocaleTimeString() + " sync", r);
+      const all = await f.session(true), r = all[all.length - 1];
+      print(new Date().toLocaleTimeString() + " session", all);
       if (r.pairAgain) return;
       const wait = r.again ? 30 : every || (r.next_s || 1800);
       await new Promise(ok => setTimeout(ok, wait * 1000));

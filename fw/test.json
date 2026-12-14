@@ -1,14 +1,14 @@
 {
   "product": "HuntersFeeder",
-  "ver": "3.1.0-test2",
-  "file": "HuntersFeeder-3.1.0-test2.hfu",
-  "size": 1307465,
-  "sha256": "3b30b293d42daddb6346f6f2097520dce519f771981c6ed8833405134ca5f026",
+  "ver": "3.1.0-test3",
+  "file": "HuntersFeeder-3.1.0-test3.hfu",
+  "size": 1308105,
+  "sha256": "8c7438022fc925912a8f2da374784de4fb15d44d62fc28e690a32398a5a155c3",
   "date": "2026-12-14",
   "key": 1,
   "notes": {
-    "sl": "Preizkus 3.1: HTTPS skozi SIM, parjenje s SMS KODA, posodobitev že od 30 % baterije.",
-    "en": "Test of 3.1: HTTPS through the SIM, pairing by SMS KODA, updates from 30 % battery."
+    "sl": "Preizkus 3.1: HTTPS skozi SIM, SMS KODA, posodobitev od 30 %, Za razvijalce: kopiraj ali shrani ves dnevnik.",
+    "en": "Test of 3.1: HTTPS through the SIM, SMS KODA, updates from 30 %, developer log: copy or save the whole log."
   },
   "test": true
 }

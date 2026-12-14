@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/topbar.css">
-<link rel="stylesheet" href="css/portal.css?v=20261214b">
+<link rel="stylesheet" href="css/portal.css?v=20261215a">
 <style>
 /* ============================================================================
    Moj račun - a customer's portal. Signed out it is one short card (owner: "sign-up
@@ -351,7 +351,7 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
   © <span id="year"></span> HuntersFeeder · <a href="index.html" data-i18n="ft_home">Domov</a> · <a href="manual.html" data-i18n="ft_man">Navodila</a> · <a href="posodobitev.html" data-i18n="ft_upd">Posodobitev programa</a>
 </footer>
 
-<script src="js/portal.js?v=20261214b"></script>
+<script src="js/portal.js?v=20261215a"></script>
 <script>
 (function () {
   'use strict';
@@ -992,11 +992,18 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
       return HFPortal.exportAll().then(function (devices) { r.body.feeders = devices; return r; });
     }).then(function (r) {
       if (!r) return;
-      var blob = new Blob([JSON.stringify(r.body, null, 2)], { type: 'application/json' });
+      /* (2026-12-14, owner: "on the iPhone the files only open in the browser") A .txt that
+         downloads: application/octet-stream (Safari shows a JSON or text blob instead of
+         saving it), a UTF-8 BOM for the letters, HF-<what>_<kind>_<YYYY-MM-DD_HHMM>.txt, and
+         the blob kept 2 min - the iPhone asks "Download?" first. */
+      var d = new Date(), p2 = function (n) { return (n < 10 ? '0' : '') + n; };
+      var name = 'HF-racun_moji-podatki_' + d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()) + '_' +
+                 p2(d.getHours()) + p2(d.getMinutes()) + '.txt';
+      var blob = new Blob(['\uFEFF', JSON.stringify(r.body, null, 2)], { type: 'application/octet-stream' });
       var a = document.createElement('a');
-      a.href = URL.createObjectURL(blob); a.download = 'huntersfeeder-moji-podatki.json';
-      document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
+      a.href = URL.createObjectURL(blob); a.download = name; a.style.display = 'none';
+      document.body.appendChild(a); a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 120000);
     });
   });
   $('del').addEventListener('click', function () {

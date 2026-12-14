@@ -12,7 +12,9 @@
 import { DatabaseSync } from "node:sqlite";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import path from "node:path";
-import { SimFeeder, newFeeder } from "./hf-sim.mjs";
+import { SimFeeder, newFeeder, JAM_WHY } from "./hf-sim.mjs";
+import vm from "node:vm";
+import fs from "node:fs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const workerUrl = pathToFileURL(path.join(here, "..", "worker", "worker.js")).href;
@@ -50,6 +52,19 @@ function d1() {
     rows: table => sq.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'table' AND name = ?").get(table).n
       ? sq.prepare("SELECT COUNT(*) AS n FROM " + table).get().n : 0
   };
+}
+
+/* ---------- the portal's command status (js/portal.js cmdState), loaded in a sandbox ---------- */
+function portalCmdState(c) {
+  if (!portalCmdState.fn) {
+    const win = { addEventListener() {} };
+    const ctx = { window: win, document: { addEventListener() {}, getElementById: () => null, querySelector: () => null },
+                  navigator: { language: "sl" }, location: { hash: "", search: "" }, console, setTimeout, clearTimeout, setInterval, clearInterval };
+    vm.createContext(ctx);
+    vm.runInContext(fs.readFileSync(path.join(here, "..", "js", "portal.js"), "utf8"), ctx);
+    portalCmdState.fn = win.HFPortal.cmdState;
+  }
+  return portalCmdState.fn(c);
 }
 
 /* ---------- Google and Resend stand-ins ---------- */
@@ -1020,6 +1035,31 @@ console.log("the simulator does what firmware 3.1 must (tools/hf-sim.mjs)");
   ok(!r.ok && r.why === "unsigned" && f.s.cfg["motor.speed_pct"] === 100, "an answer with a wrong signature: nothing applied", r);
   r = await f.sync();
   ok(r.ok && r.cfg && f.s.cfg["motor.speed_pct"] === 60, "the next good answer brings it again", r);
+  /* (2026-12-14) The owner's "Nahrani 3 s ... NI USPELO" on HF-975738: its jam flag was set
+     (a dead motor booster), so firmware 3.1 refused the feeding and said why - and the
+     portal showed only "ni uspelo". Feeder -> Worker -> the portal's own words. */
+  f.s.jam = true;
+  ok((await api("POST", P + "/cmd", { c: "feed.now", a: { s: 3 } })).status === 200, "(Nahrani 3 s while the feeder is jammed)");
+  const fedBefore = f.s.ev.length;
+  r = await f.sync();
+  ok(r.ok && r.cmd.length === 1 && r.cmd[0].ok === false && r.cmd[0].r === JAM_WHY && f.s.ev.length === fedBefore,
+     "a jammed feeder refuses it with the firmware's words, nothing fed", r);
+  r = await f.sync();
+  dt = (await api("GET", P)).json;
+  const jc = dt.cmds.find(x => x.c === "feed.now" && x.a.s === 3);
+  ok(jc && jc.status === "fail" && jc.result === JAM_WHY && dt.state["calib.motor_stuck"] === true,
+     "the portal reads status fail, the reason, and the jam in the state", jc);
+  const shown = portalCmdState(jc);
+  ok(shown.label === "napaka" && shown.cls === "bad" && /zagozden/.test(shown.why) && /Počisti napako/.test(shown.why),
+     "the portal shows NAPAKA with the reason (it showed only 'ni uspelo')", shown);
+  f.s.jam = false;
+  ok((await api("POST", P + "/cmd", { c: "feed.now", a: { s: 3 } })).status === 200, "(the jam cleared, Nahrani 3 s again)");
+  await f.sync(); await f.sync();
+  const okc = (await api("GET", P)).json.cmds[0];
+  ok(okc.status === "ok" && okc.result === "3 s" && portalCmdState(okc).label === "izvedeno · 3 s", "then IZVEDENO · 3 s", okc);
+  ok(portalCmdState({ status: "expired", result: null }).label === "poteklo" && portalCmdState({ status: "sent" }).label === "poslano" &&
+     portalCmdState({ status: "wait" }).label === "čaka" && portalCmdState({ status: "fail", result: null }).why === "Krmilnik ni sporočil razloga.",
+     "ČAKA / POSLANO / POTEKLO, and NAPAKA without a reason says so");
   ok((await api("POST", "/api/me/unpair", { id: "HF-00051A" })).status === 200, "(the owner removes it in the portal)");
   r = await f.sync();
   ok(!r.ok && r.status === 403 && r.pairAgain, "removed: 403, the feeder asks to pair again", r);

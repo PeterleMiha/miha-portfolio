@@ -54,7 +54,13 @@
       act_note: 'Krmilnik ukaz izvede ob naslednjem stiku (vsakih %M min). Ukaz velja eno uro.',
       act_member: 'Ukaze daje lastnik krmilnika.',
       c_feed: 'Nahrani %S s', c_feednow: 'Nahrani zdaj', c_stop: 'Ustavi hranjenje', c_fix: 'Določi položaj', c_sync: 'Oglasi se',
-      cs_wait: 'čaka', cs_sent: 'poslano', cs_ok: 'izvedeno', cs_fail: 'ni uspelo', cs_expired: 'poteklo', cs_cancelled: 'preklicano',
+      cs_wait: 'čaka', cs_sent: 'poslano', cs_ok: 'izvedeno', cs_fail: 'napaka', cs_expired: 'poteklo', cs_cancelled: 'preklicano',
+      w_jam: 'Motor je označen kot zagozden, zato krmilnik ne hrani. Napako počisti na krmilniku (aplikacija: rdeči klicaj → Počisti napako).',
+      w_batt: 'Baterija je preprazna za motor.', w_busy: 'Motor je ravno tekel (drugo hranjenje).', w_driver: 'Motor se ni zagnal.',
+      w_expired: 'Ukaz je potekel, preden ga je krmilnik prevzel.', w_noend: 'Krmilnik ni zaznal konca hranjenja.',
+      w_gnss: 'GPS je na krmilniku izklopljen.', w_busy2: 'Krmilnik je bil zaseden.', w_unknown: 'Krmilnik tega ukaza ne pozna (starejši program).',
+      w_refused: 'Krmilnik je ukaz zavrnil.', w_none: 'Krmilnik ni sporočil razloga.', w_late: 'Krmilnik se v eni uri ni javil.',
+      act_jam: 'Motor je zagozden: krmilnik bo hranjenje zavrnil, dokler napake ne počistiš na krmilniku.',
       b_cancel: 'Prekliči', sent_ok: 'Poslano. Krmilnik ga prevzame ob naslednjem stiku.', q_full: 'Čaka že 5 ukazov. Počakaj na krmilnik.',
       ev_h: 'Zadnji dogodki', ev_none: 'Ni dogodkov.',
       e_feed: 'Hranjenje', e_jam: 'Motor zagozden', e_short: 'Premalo napetosti', e_empty: 'Prazen zalogovnik', e_refill: 'Zalogovnik napolnjen',
@@ -120,7 +126,13 @@
       act_note: 'The feeder carries a command out at its next contact (every %M min). A command lives one hour.',
       act_member: 'Commands are given by the feeder’s owner.',
       c_feed: 'Feed %S s', c_feednow: 'Feed now', c_stop: 'Stop feeding', c_fix: 'Find position', c_sync: 'Call in',
-      cs_wait: 'waiting', cs_sent: 'sent', cs_ok: 'done', cs_fail: 'failed', cs_expired: 'expired', cs_cancelled: 'cancelled',
+      cs_wait: 'waiting', cs_sent: 'sent', cs_ok: 'done', cs_fail: 'error', cs_expired: 'expired', cs_cancelled: 'cancelled',
+      w_jam: 'The motor is flagged as jammed, so the feeder does not feed. Clear it on the feeder (app: the red ! → Clear the error).',
+      w_batt: 'The battery is too low for the motor.', w_busy: 'The motor was running (another feeding).', w_driver: 'The motor did not start.',
+      w_expired: 'The command expired before the feeder took it.', w_noend: 'The feeder did not see the feeding end.',
+      w_gnss: 'GPS is switched off on the feeder.', w_busy2: 'The feeder was busy.', w_unknown: 'The feeder does not know this command (older software).',
+      w_refused: 'The feeder refused the command.', w_none: 'The feeder gave no reason.', w_late: 'The feeder did not call in within an hour.',
+      act_jam: 'The motor is jammed: the feeder will refuse to feed until the error is cleared on the feeder.',
       b_cancel: 'Cancel', sent_ok: 'Sent. The feeder takes it at its next contact.', q_full: '5 commands are waiting already. Wait for the feeder.',
       ev_h: 'Latest events', ev_none: 'No events.',
       e_feed: 'Feeding', e_jam: 'Motor jammed', e_short: 'Low motor voltage', e_empty: 'Hopper empty', e_refill: 'Hopper refilled',
@@ -508,6 +520,7 @@
       sync.addEventListener('click', function () { cmd(d, 'sync', {}, sync); });
       acts.appendChild(sync);
       cc.appendChild(acts);
+      if (s['calib.motor_stuck']) cc.appendChild(el('p', 'msg err', t('act_jam')));
       cc.appendChild(el('p', 'small', t('act_note').replace('%M', syncMin(det))));
     } else cc.appendChild(el('p', 'small', t('act_member')));
     var msg = el('p', 'msg');
@@ -590,13 +603,32 @@
     if (c.c === 'feed.now') return c.a && c.a.s ? t('c_feed').replace('%S', c.a.s) : t('c_feednow');
     return t({ 'feed.stop': 'c_stop', 'gnss.fix': 'c_fix', sync: 'c_sync' }[c.c] || c.c);
   }
+  /* (2026-12-14, owner: "Nahrani 3 s - NI USPELO", with nothing to say why) The feeder sends
+     why in done (firmware 3.1 cloud.cpp addDone, at most 23 characters, English) and the
+     Worker keeps it as result - it was never shown. A jammed feeder answers
+     "motor is flagged JAMMED": every feeding is refused until the jam flag is cleared. */
+  var CMD_WHY = [[/^motor is flagged jam/i, 'w_jam'], [/^battery/i, 'w_batt'], [/^(motor is already|another feed)/i, 'w_busy'],
+                 [/^motor driver/i, 'w_driver'], [/^expired/i, 'w_expired'], [/^no end of the run/i, 'w_noend'],
+                 [/^gnss_off/i, 'w_gnss'], [/^busy/i, 'w_busy2'], [/^unknown/i, 'w_unknown'], [/^refused/i, 'w_refused']];
+  /* a command's status chip and the reason under it: ČAKA / POSLANO / IZVEDENO / POTEKLO / NAPAKA */
+  function cmdState(c) {
+    var r = typeof c.result === 'string' ? c.result.trim() : '', why = '';
+    if (c.status === 'fail') {
+      why = r ? r : t('w_none');
+      for (var i = 0; i < CMD_WHY.length; i++) if (CMD_WHY[i][0].test(r)) { why = t(CMD_WHY[i][1]); break; }
+    } else if (c.status === 'expired') why = r ? t('w_expired') : t('w_late');
+    var label = t('cs_' + c.status);
+    if (c.status === 'ok' && /^\d+ s$/.test(r)) label += ' · ' + r;
+    return { label: label, cls: { ok: 'ok', fail: 'bad', expired: 'warn', wait: 'warn', sent: 'warn' }[c.status] || '', why: why };
+  }
   function cmdRows(d, det) {
     var ul = el('ul', 'rows');
     (det.cmds || []).slice(0, 5).forEach(function (c) {
-      var li = el('li'), k = { ok: 'ok', fail: 'bad', expired: 'warn', wait: 'warn', sent: 'warn' }[c.status] || '';
+      var li = el('li'), st = cmdState(c), nm = el('span', 'grow', cmdName(c));
       li.appendChild(el('span', 'when', when(c.created)));
-      li.appendChild(el('span', 'grow', cmdName(c)));
-      li.appendChild(el('span', 'chip ' + k, t('cs_' + c.status)));
+      if (st.why) nm.appendChild(el('small', 'why', st.why));
+      li.appendChild(nm);
+      li.appendChild(el('span', 'chip ' + st.cls, st.label));
       if (d.role === 'owner' && (c.status === 'wait' || c.status === 'sent')) {
         var b = el('button', 'btn ghost sm', t('b_cancel'));
         b.type = 'button';
@@ -1253,6 +1285,7 @@
     });
   }
   window.HFPortal = {
+    cmdState: cmdState,           /* for tools/test-portal.mjs */
     init: function (o) { api = o.api; signedOut = o.signedOut; },
     lang: function (l) {
       lang = l;

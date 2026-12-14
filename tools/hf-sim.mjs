@@ -18,13 +18,17 @@
      - a signed 409 -> goes on from the cloud's last seq + 1;
      - cfg: every key checked as the feeder's own /api/config would; ack {rev, ok, bad}
        goes out with the next exchange;
-     - commands: runs each id once (keeps the last one run), reports done next time.
+     - commands: runs each id once (keeps the last one run), reports done next time - with
+       the firmware's own words in r: "3 s" after a feeding, and (2026-12-14) a jammed feeder
+       (calib.motor_stuck, "jam on") refuses feed.now with "motor is flagged JAMMED", exactly
+       as firmware 3.1 does (cloud.cpp addDone keeps 23 characters of the safety gate's reason).
 
    Use (Node 20 or newer):
      node tools/hf-sim.mjs pair K7Q2-M9XD      a new simulated feeder joins the account with this code
      node tools/hf-sim.mjs sync                 one exchange, prints what came back
      node tools/hf-sim.mjs run [--every 120]    keeps exchanging (Ctrl+C stops)
      node tools/hf-sim.mjs feed [--s 3]         a feeding as if from the app; goes out with the next exchange
+     node tools/hf-sim.mjs jam on|off           its jam flag: a jammed feeder refuses every feeding
      node tools/hf-sim.mjs show                 its state (never the key)
      node tools/hf-sim.mjs forget               deletes the simulated feeder here
    Options: --id HF-XXXXXX when there is more than one, --url <Worker> (default: the live one).
@@ -74,7 +78,9 @@ const DEFAULTS = {
   "motor.speed_pct": 100, "sms.alert_level": 2, "sms.alert_level_others": 1, "sms.day_cap": 20, "sys.name": "Simulator",
   "gnss.enabled": true, "geo.enabled": false, "geo.radius_m": 200, "pwr.mode": 1, "cloud.sync_min": 30, "cloud.share_pos": false
 };
-const EVENTS_KEPT = 200;                  // the feeder's ring: the oldest unsent go first when it is full
+const EVENTS_KEPT = 200;
+/* firmware 3.1: safetyCanFeed()'s reason for a jammed motor, cut to CLOUD_DONE_R_LEN - 1 */
+export const JAM_WHY = "motor is flagged JAMMED";                  // the feeder's ring: the oldest unsent go first when it is full
 
 /* A feeder as it is kept between runs (JSON). */
 export function newFeeder(id) {
@@ -82,7 +88,8 @@ export function newFeeder(id) {
     id: id || "HF-" + randomBytes(3).toString("hex").toUpperCase(),
     key: randomBytes(32).toString("hex"),
     paired: false, seq: 0, n: -1, ev: [], cfg: Object.assign({}, DEFAULTS), rev: 0, ack: null, lastCmd: 0, done: [],
-    clock: false, skew: 0, batt: 92, feed: 70, pos: [45.64 + Math.random() * 0.05, 14.84 + Math.random() * 0.05], at: 0
+    clock: false, skew: 0, batt: 92, feed: 70, pos: [45.64 + Math.random() * 0.05, 14.84 + Math.random() * 0.05], at: 0,
+    jam: false
   };
 }
 
@@ -135,6 +142,7 @@ export class SimFeeder {
     st["sig.pct"] = 52 + Math.floor(Math.random() * 12);
     st["sig.op"] = "A1 SI";
     st["next.at"] = s.clock ? this.nextFeed(this.now()) : null;
+    st["calib.motor_stuck"] = !!s.jam;
     if (s.cfg["cloud.share_pos"]) { st["gnss.lat"] = s.pos[0]; st["gnss.lon"] = s.pos[1]; }
     return st;
   }
@@ -220,7 +228,12 @@ export class SimFeeder {
 
   run(c) {
     const s = this.s, a = c.a || {};
-    if (c.c === "feed.now") { this.feed(a.s ? a.s * 1000 : s.cfg["sched.run_ms"], "cloud"); return { ok: true }; }
+    if (c.c === "feed.now") {
+      if (s.jam) return { ok: false, r: JAM_WHY };
+      const ms = a.s ? a.s * 1000 : s.cfg["sched.run_ms"];
+      this.feed(ms, "cloud");
+      return { ok: true, r: Math.round(ms / 1000) + " s" };
+    }
     if (c.c === "feed.stop") return { ok: true, r: "idle" };
     if (c.c === "sync") return { ok: true };
     if (c.c === "gnss.fix") {
@@ -298,6 +311,13 @@ async function main() {
     console.log("fed " + Math.round(s) + " s; goes out with the next sync");
     return;
   }
+  if (cmd === "jam") {
+    const f = open();
+    f.s.jam = arg === "on";
+    f.save();
+    console.log(f.s.id + ": jam flag " + (f.s.jam ? "SET - every feeding is refused" : "clear"));
+    return;
+  }
   if (cmd === "show") { const f = open(), s = Object.assign({}, f.s); delete s.key; console.log(JSON.stringify(s, null, 1)); return; }
   if (cmd === "forget") {
     const f = open();
@@ -305,7 +325,7 @@ async function main() {
     console.log("forgot " + f.s.id + " here; remove it in the portal too (Moj račun -> Poveži napravo -> Upravljanje)");
     return;
   }
-  console.log("node tools/hf-sim.mjs pair <code> | sync | run [--every s] | feed [--s n] | show | forget   [--id HF-XXXXXX] [--url ...]");
+  console.log("node tools/hf-sim.mjs pair <code> | sync | run [--every s] | feed [--s n] | jam on|off | show | forget   [--id HF-XXXXXX] [--url ...]");
 }
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url))
   main().catch(e => { console.error("hf-sim: " + e.message); process.exit(1); });

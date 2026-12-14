@@ -15,6 +15,8 @@ import path from "node:path";
 import { SimFeeder, newFeeder, JAM_WHY } from "./hf-sim.mjs";
 import vm from "node:vm";
 import fs from "node:fs";
+import zlib from "node:zlib";
+import { createHash } from "node:crypto";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const workerUrl = pathToFileURL(path.join(here, "..", "worker", "worker.js")).href;
@@ -91,8 +93,25 @@ globalThis.fetch = async (url, opt) => {
     mails.push(JSON.parse(opt.body));
     return new Response(JSON.stringify({ id: "m" + mails.length }), { status: 200 });
   }
+  const fw = /^https:\/\/huntersfeeder\.com\/fw\/([^/?#]+)$/.exec(String(url));
+  if (fw) {                                           /* the site's /fw/, as GitHub Pages serves it */
+    fwFetches++;
+    if (fwOrigin === "down") return new Response("down", { status: 503 });
+    const b = FW_FILES.get(fw[1]);
+    if (!b) return new Response("Not Found", { status: 404 });
+    const rg = /^bytes=(\d+)-(\d+)$/.exec(new Headers(opt && opt.headers).get("Range") || "");
+    if (!rg || fwOrigin === "full") return new Response(b.slice(), { status: 200 });
+    const a = +rg[1], e = Math.min(+rg[2], b.length - 1);
+    if (a >= b.length) return new Response("", { status: 416, headers: { "Content-Range": "bytes */" + b.length } });
+    return new Response(b.slice(a, e + 1), { status: 206, headers: { "Content-Range": `bytes ${a}-${e}/${b.length}` } });
+  }
   throw new Error("unexpected fetch: " + url);
 };
+/* huntersfeeder.com/fw/<name> -> bytes; "range": 206 for a Range request (GitHub Pages),
+   "full": 200 and the whole file, "down": 503 */
+const FW_FILES = new Map();
+let fwOrigin = "range";
+let fwFetches = 0;
 const lastMail = () => mails[mails.length - 1];
 const codeIn = m => /\b(\d{3}) (\d{3})\b/.exec(m.text).slice(1).join("");
 const linkIn = m => /#k=([A-Za-z0-9_-]{43})/.exec(m.text)[1];
@@ -698,7 +717,8 @@ const pairF = async (f, code) => pair({ v: 1, id: f.id, code, key: f.key, fw: "3
 /* pairs with a fresh code from the account and, when that worked, its owner confirms it */
 const pairOk = async (f, token) => { const r = await pairF(f, await codeOf(token)); if (r.status === 204) await confirmOf(token, f.id); return r; };
 const stateOf = id => JSON.parse(env.DB.q("SELECT state FROM device_state WHERE device_id = ?", id)[0].state);
-const DEV_TABLES = ["device_access", "device_state", "device_samples", "device_log", "device_cfg", "device_cmds", "device_prefs"];
+const DEV_TABLES = ["device_access", "device_state", "device_samples", "device_log", "device_cfg", "device_cmds", "device_prefs",
+                    "device_term", "device_fw"];
 
 console.log("a paired feeder syncs");
 {
@@ -844,7 +864,8 @@ console.log("a paired feeder syncs");
   const nov = (await mailLogin("novi@example.si")).json;
   ok((await pairOk(f, nov.token)).status === 204, "the feeder moves to another account");
   const left = DEV_TABLES.map(t => t + "=" + env.DB.q("SELECT COUNT(*) AS n FROM " + t + " WHERE device_id = ?", f.id)[0].n).join(" ");
-  ok(left === "device_access=1 device_state=0 device_samples=0 device_log=0 device_cfg=0 device_cmds=0 device_prefs=0" &&
+  ok(left === "device_access=1 device_state=0 device_samples=0 device_log=0 device_cfg=0 device_cmds=0 device_prefs=0 " +
+              "device_term=0 device_fw=0" &&
      env.DB.q("SELECT account_id FROM device_access WHERE device_id = ?", f.id)[0].account_id ===
      env.DB.q("SELECT id FROM accounts WHERE email = 'novi@example.si'")[0].id, "the new owner starts from nothing", left);
   r = await sync(f);
@@ -910,8 +931,8 @@ console.log("the portal reads and steers a feeder");
   ok(dt.log.length === 6 && dt.log[0].n === 0 && dt.log[5].n === 5 && dt.log[5].d.fs === 3, "detail: events, oldest first", dt.log);
   ok(dt.samples.length === 6 && dt.samples[0][1] === 90 && dt.samples[5][1] === 85 && dt.samples[0][2] === 4100 && dt.samples[0][3] === 80,
      "detail: one sample per contact [t, %, mV, hopper, signal]", dt.samples);
-  ok(dt.writable.includes("sched.run_ms") && !dt.writable.includes("owner.phone") && dt.commands.join() === "feed.now,feed.stop,gnss.fix,sync",
-     "detail: what may be set and sent");
+  ok(dt.writable.includes("sched.run_ms") && !dt.writable.includes("owner.phone") && dt.commands.join() === "feed.now,feed.stop,gnss.fix,sync,sys.reboot,fw.update,log.get,live",
+     "detail: what may be set and sent (3.2: restart, update, log, live)", dt.commands);
   r = await api("GET", P + "?days=30");
   ok(r.json.samples.length >= 3 && r.json.samples.length < 6 && r.json.days === 30, "30 days: samples averaged per 2 h", r.json.samples);
   ok((await api("GET", P + "?days=0")).json.days === 1 && (await api("GET", P + "?days=x")).json.days === 30 &&
@@ -1095,6 +1116,233 @@ console.log("the simulator does what firmware 3.1 must (tools/hf-sim.mjs)");
   ok((await api("POST", "/api/me/unpair", { id: "HF-00051A" })).status === 200, "(the owner removes it in the portal)");
   r = await f.sync();
   ok(!r.ok && r.status === 403 && r.pairAgain, "removed: 403, the feeder asks to pair again", r);
+  env = Object.assign({}, env, { DEVICE_REPORT_KEY: undefined, DEVICE_KEY_WRAP: undefined });
+}
+
+console.log("firmware 3.2: terminal, restart and update over mobile data, partial state, live");
+{
+  freshIp();
+  env = Object.assign({}, env, { DEVICE_REPORT_KEY: KEY_HEX, DEVICE_KEY_WRAP: WRAP_HEX });
+  const own = (await mailLogin("napredno@example.si")).json;
+  const api = (m, p, body) => call(m, p, { token: own.token, body });
+  const f = feeder("HF-0032A0", "7");
+  ok((await pairOk(f, own.token)).status === 204, "(a feeder paired and confirmed)");
+  const P = "/api/device/HF-0032A0";
+  const cmd = async (c, a) => (await api("POST", P + "/cmd", a === undefined ? { c } : { c, a })).status;
+  const FILE = "HuntersFeeder-3.2.1.hfu";
+  const good = [await cmd("sys.reboot", {}), await cmd("fw.update", { v: "3.2.1", f: FILE, s: 1327849 }),
+                await cmd("log.get", { k: "ram" }), await cmd("log.get", { k: "file", f: 123 }), await cmd("live", { m: 15 })];
+  ok(good.every(s => s === 200), "sys.reboot, fw.update, log.get (ram, file) and live are commands the portal may give", good);
+  const bad = [await cmd("sys.reboot", { now: true }), await cmd("fw.update", { v: "3.2.1", f: "../../keys/ota.pem", s: 1327849 }),
+               await cmd("fw.update", { v: "3.2.1", f: FILE, s: 100 }), await cmd("fw.update", { v: "3.2.1", f: FILE, s: 1327849, o: "yes" }),
+               await cmd("fw.update", { f: FILE, s: 1327849 }), await cmd("log.get", { k: "all" }), await cmd("log.get", { k: "file" }),
+               await cmd("log.get", { k: "ram", f: 3 }), await cmd("live", { m: 31 }), await cmd("live", {})];
+  ok(bad.every(s => s === 400), "their arguments are checked: a path for a file, too small, o not true/false, no version, ...", bad);
+  ok((await cmd("at", { cmd: "AT+CFUN=1,1" })) === 400, "no remote AT commands");
+  let cl = (await api("GET", P)).json.cmds;
+  const fu = cl.find(c => c.c === "fw.update"), lc = cl.find(c => c.c === "live");
+  ok(fu.expires - fu.created === 3 * 3600 && lc.expires - lc.created === 3600,
+     "an update waits 3 h (the feeder reports it after its self-test), other commands 1 h", [fu, lc]);
+  for (const c of cl) if (c.status === "wait") await api("POST", P + "/cancel", { id: c.id });
+
+  /* POST /device/log: the feeder's log for the portal's terminal */
+  const logPost = async (g, head, payload, { t = 0, sig } = {}) => {
+    const body = Buffer.concat([Buffer.from(JSON.stringify(Object.assign({ v: 1, id: g.id }, head)) + "\n"), Buffer.from(payload)]);
+    const k = await hmacOf(g.key);
+    const s = sig || Buffer.from(await crypto.subtle.sign("HMAC", k, Buffer.concat([Buffer.from(String(t) + "\n"), body]))).toString("hex");
+    return call("POST", "/device/log", { raw: body, headers: { "X-HF-Id": g.id, "X-HF-T": String(t), "X-HF-Sig": s } });
+  };
+  const text = "12:00:01 ☁️ [CLOUD] session: 2 requests\n12:00:02 ✉️ [SMS] IN #3 +38641234567 -> feeder: \"INFO\"\n";
+  const term = () => env.DB.q("SELECT k, f, a, b, txt FROM device_term WHERE device_id = ? ORDER BY id", f.id);
+  let r = await logPost(f, { k: "ram", a: 1000, b: 1000 + Buffer.byteLength(text), z: 1 }, zlib.deflateRawSync(text));
+  ok(r.status === 200 && term().length === 1 && term()[0].txt.includes("[CLOUD] session: 2 requests") && term()[0].txt.includes("☁"),
+     "a piece of the log in raw deflate: 200, kept as text (emoji too)", [r.text, term()]);
+  ok(!term()[0].txt.includes("41234567") && term()[0].txt.includes("+386*****567"), "a phone number in it is masked here too", term()[0].txt);
+  r = await logPost(f, { k: "ram", a: 1000, b: 1000 + Buffer.byteLength(text), z: 1 }, zlib.deflateRawSync(text));
+  ok(r.status === 200 && term().length === 1, "the same piece again (its answer was lost): kept once");
+  r = await logPost(f, { k: "ram", a: 2000, b: 2010, z: 1 }, Buffer.from("not deflate at all"));
+  ok(r.status === 400 && r.text.trim() === "inflate" && term().length === 1, "deflate the Worker cannot read: 400 inflate, nothing kept", r.text);
+  r = await logPost(f, { k: "ram", a: 2000, b: 2010, z: 0 }, "plain line\r\n");
+  ok(r.status === 200 && term()[1].txt === "plain line\n", "the same piece plain (z 0): kept", term()[1]);
+  r = await logPost(f, { k: "ls", a: 0, b: 0, z: 0 }, "f000123.txt 31022 F\nf000122.txt 8120 F\n");
+  ok(r.status === 200 && term()[2].k === "ls", "the list of saved sessions (ls)", term()[2]);
+  r = await logPost(f, { k: "file", f: 123, a: 0, b: 18, t: 1796550000, z: 1 }, zlib.deflateRawSync("saved session 123\n"));
+  ok(r.status === 200 && term()[3].k === "file" && term()[3].f === 123 && term()[3].txt === "saved session 123\n", "a saved session (file)", term()[3]);
+  const lr = [await logPost(f, { k: "all", a: 0, b: 0, z: 0 }, "x"), await logPost(f, { k: "file", a: 0, b: 0, z: 0 }, "x"),
+              await logPost(f, { k: "ram", a: 5, b: 4, z: 0 }, "x"), await logPost(f, { k: "ram", a: 0, b: 1, z: 2 }, "x"),
+              await logPost(f, { id: "HF-0032A1", k: "ram", a: 0, b: 1, z: 0 }, "x")];
+  ok(lr.map(x => x.status + " " + x.text.trim()).join() === "400 kind,400 file,400 range,400 z,400 id",
+     "a piece that is not well-formed: 400 and the part that is not", lr.map(x => x.status + " " + x.text.trim()));
+  r = await logPost(f, { k: "ram", a: 0, b: 1, z: 0 }, "x", { sig: "00".repeat(32) });
+  ok(r.status === 401 && r.text.trim() === "signature", "a wrong signature: 401", r.text);
+  r = await logPost(feeder("HF-0032A2", "8"), { k: "ram", a: 0, b: 1, z: 0 }, "x");
+  ok(r.status === 403 && r.text.trim() === "pair", "a feeder that is not paired: 403 pair", r.text);
+  r = await logPost(f, { k: "ram", a: 0, b: 5000, z: 0 }, "y".repeat(5000));
+  ok(r.status === 413, "more than 4.5 KB in one piece: 413", r.text);
+  r = await logPost(f, { k: "ram", a: 0, b: 70000, z: 1 }, zlib.deflateRawSync("z".repeat(70000)));
+  ok(r.status === 413 && r.text.trim() === "size", "more than 64 KB once inflated: 413 size", r.text);
+  const rowsBefore = term().length;
+  for (let i = 0; i < 5; i++) {
+    const big = ("line " + i + " " + "x".repeat(70) + "\n").repeat(800);
+    r = await logPost(f, { k: "ram", a: 10000 + i * 100000, b: 10000 + i * 100000 + big.length, z: 1 }, zlib.deflateRawSync(big));
+  }
+  const kept = env.DB.q("SELECT SUM(LENGTH(txt)) AS n, COUNT(*) AS c FROM device_term WHERE device_id = ?", f.id)[0];
+  ok(r.status === 200 && kept.n <= 262144 && kept.c < rowsBefore + 5 && term()[term().length - 1].txt.startsWith("line 4 "),
+     "at most 256 KB kept per feeder: the oldest pieces go", kept);
+  let tr = await api("GET", P + "/term");
+  ok(tr.status === 200 && tr.json.rows.length === kept.c && tr.json.last === tr.json.rows[kept.c - 1].id &&
+     tr.json.rows[kept.c - 1].txt.startsWith("line 4 "), "the portal reads the terminal", tr.json && { n: tr.json.rows.length, last: tr.json.last });
+  tr = await api("GET", P + "/term?after=" + tr.json.last);
+  ok(tr.status === 200 && tr.json.rows.length === 0, "?after=<last>: only what is new", tr.json);
+  ok((await call("GET", P + "/term")).status === 401, "signed out: 401");
+
+  /* GET /device/fw: the update in pieces, through the Worker */
+  const img = crypto.getRandomValues(new Uint8Array(10000));
+  FW_FILES.set("HuntersFeeder-9.9.9.hfu", img);
+  const fwGet = async (g, q, { t = 0, sig } = {}) => {
+    const k = await hmacOf(g.key);
+    const s = sig || Buffer.from(await crypto.subtle.sign("HMAC", k, te(String(t) + "\n" + q))).toString("hex");
+    const res = await worker.fetch(new Request("https://w.test/device/fw?" + q, { method: "GET",
+      headers: { "X-HF-Id": g.id, "X-HF-T": String(t), "X-HF-Sig": s, "CF-Connecting-IP": ip } }), env, ctx);
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    return { status: res.status, bytes, text: new TextDecoder().decode(bytes), type: res.headers.get("Content-Type") };
+  };
+  const same = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
+  const fwRow = () => env.DB.q("SELECT file, size, got FROM device_fw WHERE device_id = ?", f.id)[0];
+  let g = await fwGet(f, "f=HuntersFeeder-9.9.9.hfu&o=0&n=3072");
+  ok(g.status === 200 && g.type === "application/octet-stream" && same(g.bytes, img.subarray(0, 3072)),
+     "a piece of the update: those bytes of the site's file, as they are", { status: g.status, n: g.bytes.length, text: g.text.slice(0, 40) });
+  ok(JSON.stringify(fwRow()) === JSON.stringify({ file: "HuntersFeeder-9.9.9.hfu", size: 10000, got: 3072 }), "how far it got, for the portal", fwRow());
+  g = await fwGet(f, "f=HuntersFeeder-9.9.9.hfu&o=9000&n=3072");
+  ok(g.status === 200 && same(g.bytes, img.subarray(9000)) && fwRow().got === 10000, "the last piece is shorter: the rest of the file", g.bytes.length);
+  fwOrigin = "full";
+  g = await fwGet(f, "f=HuntersFeeder-9.9.9.hfu&o=4096&n=100");
+  ok(g.status === 200 && same(g.bytes, img.subarray(4096, 4196)), "an origin that ignores Range (200): the Worker cuts the piece itself");
+  fwOrigin = "range";
+  const fr = [await fwGet(f, "f=HuntersFeeder-1.0.0.hfu&o=0&n=100"), await fwGet(f, "f=../worker.js&o=0&n=100"),
+              await fwGet(f, "f=HuntersFeeder-9.9.9.hfu&o=0&n=5000"), await fwGet(f, "o=0&f=HuntersFeeder-9.9.9.hfu&n=100"),
+              await fwGet(f, "f=HuntersFeeder-9.9.9.hfu&o=20000&n=100")];
+  ok(fr.map(x => x.status + " " + x.text.trim()).join() === "404 file,400 file,400 query,400 query,416 range",
+     "no such file 404, a name that is not an update 400, more than 4 KB or another order 400, past the end 416",
+     fr.map(x => x.status + " " + x.text.trim()));
+  g = await fwGet(f, "f=HuntersFeeder-9.9.9.hfu&o=0&n=100", { sig: "00".repeat(32) });
+  ok(g.status === 401, "a wrong signature: 401", g.text);
+  fwOrigin = "down";
+  g = await fwGet(f, "f=HuntersFeeder-9.9.9.hfu&o=0&n=100");
+  ok(g.status === 502 && g.text.trim() === "origin", "the site does not answer: 502 origin (the feeder asks for the piece again)", g.text);
+  fwOrigin = "range";
+  const det = (await api("GET", P)).json;
+  ok(det.fwjob && det.fwjob.file === "HuntersFeeder-9.9.9.hfu" && det.fwjob.size === 10000 && det.term && det.term.last > 0,
+     "the portal sees the download and the terminal", { fwjob: det.fwjob, term: det.term });
+
+  /* firmware 3.2 reports only what changed (part) */
+  const h = feeder("HF-0032A3", "9");
+  ok((await pairOk(h, own.token)).status === 204, "(another feeder)");
+  r = await sync(h, { fw: "3.2.0", part: 1, state: { "batt.pct": 80 } });
+  ok(r.status === 200 && r.json.full === 1 && JSON.stringify(r.json.caps) === '["part","log","fw"]',
+     "a part while the Worker keeps no state: it asks for the whole one (full) and says what it takes (caps)", r.json);
+  r = await sync(h, { fw: "3.2.0", state: { "batt.pct": 80, "feed.pct": 60, "sig.op": "A1 SI", "next.at": 1796550000 } });
+  ok(r.status === 200 && r.json.full === undefined, "the whole state: no full", r.json);
+  r = await sync(h, { fw: "3.2.0", part: 1, state: { "batt.pct": 79, "sig.op": null, "owner.phone": "+38641234567" } });
+  ok(r.status === 200 && JSON.stringify(stateOf(h.id)) === JSON.stringify({ "batt.pct": 79, "feed.pct": 60, "next.at": 1796550000 }),
+     "a part: a changed key replaces, null removes, the rest stays (and nothing personal)", stateOf(h.id));
+  ok(env.DB.q("SELECT batt_pct, feed_pct FROM device_samples WHERE device_id = ? ORDER BY t DESC LIMIT 1", h.id)[0].feed_pct === 60,
+     "the chart's sample takes the kept values a part left out");
+  r = await sync(h, { fw: "3.2.0", part: 2 });
+  ok(r.status === 400 && r.text.trim() === "part", "part other than 1: 400 part", r.text);
+  /* "V živo": a feeder its owner put live may call every 10 s */
+  let codes = [];
+  for (let i = 0; i < 31; i++) codes.push((await sync(h, { fw: "3.2.0", live: 1 })).status);
+  ok(codes[codes.length - 1] === 429, "live without the owner's command: counted as usual (429)", codes.slice(-2));
+  const lv = feeder("HF-0032A4", "a");
+  ok((await pairOk(lv, own.token)).status === 204 && (await api("POST", "/api/device/" + lv.id + "/cmd", { c: "live", a: { m: 5 } })).status === 200,
+     "(a third feeder; its owner: V živo 5 min)");
+  r = await sync(lv, { fw: "3.2.0" });
+  ok(r.status === 200 && r.json.cmd.length === 1 && r.json.cmd[0].c === "live", "the command reaches it", r.json);
+  codes = [];
+  for (let i = 0; i < 40; i++) codes.push((await sync(lv, { fw: "3.2.0", live: 1 })).status);
+  ok(codes.every(c => c === 200), "while it is live: 40 exchanges in minutes all pass (400 an hour)", codes.filter(c => c !== 200));
+  env = Object.assign({}, env, { DEVICE_REPORT_KEY: undefined, DEVICE_KEY_WRAP: undefined });
+}
+
+console.log("the simulator does what firmware 3.2 must (tools/hf-sim.mjs)");
+{
+  freshIp();
+  env = Object.assign({}, env, { DEVICE_REPORT_KEY: KEY_HEX, DEVICE_KEY_WRAP: WRAP_HEX });
+  const own = (await mailLogin("sim32@example.si")).json;
+  const send = async (p, headers, raw, method = "POST") => {
+    const res = await worker.fetch(new Request("https://w.test" + p, { method, body: raw,
+      headers: Object.assign({ "CF-Connecting-IP": ip }, headers) }), env, ctx);
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    return { status: res.status, text: new TextDecoder().decode(bytes), bytes, sig: res.headers.get("X-HF-Sig") };
+  };
+  const api = (m, p, body) => call(m, p, { token: own.token, body });
+  const f = new SimFeeder(newFeeder("HF-00052A"), send, { fw: "3.2.0" });
+  const P = "/api/device/HF-00052A";
+  ok((await f.pair(await codeOf(own.token), KEY_HEX)).ok && (await confirmOf(own.token, f.s.id)).status === 200, "(a 3.2 feeder paired and confirmed)");
+  let ses = await f.session(true);
+  ok(ses[0].ok && !ses[0].part && f.s.caps, "its first session after a start: the whole state; the Worker takes parts (caps)", ses);
+  f.s.batt = 50;
+  ses = await f.session(true);
+  ok(ses[0].ok && ses[0].part && ses[0].keys < 6 && stateOf(f.s.id)["batt.pct"] === 50 &&
+     Object.keys(stateOf(f.s.id)).length === Object.keys(f.state()).length,
+     "then only what changed (battery, signal): the portal still has every key", { s: ses[0], n: Object.keys(stateOf(f.s.id)).length });
+  const img = crypto.getRandomValues(new Uint8Array(20000));
+  FW_FILES.set("HuntersFeeder-3.2.9.hfu", img);
+  ok((await api("POST", P + "/cmd", { c: "fw.update", a: { v: "3.2.9", f: "HuntersFeeder-3.2.9.hfu", s: img.length } })).status === 200,
+     "(the owner: update over mobile data)");
+  ses = await f.session(true);
+  let dt = (await api("GET", P)).json;
+  const fc = dt.cmds.find(c => c.c === "fw.update");
+  ok(f.fw === "3.2.9" && f.s.image === createHash("sha256").update(img).digest("hex") && f.s.pieces === 7 && fc.status === "ok" &&
+     fc.result === "now 3.2.9" && dt.fw === "3.2.9" && dt.fwjob.got === img.length,
+     "it fetches the file in 7 pieces of 3 KB, starts the new version and says so: IZVEDENO · now 3.2.9", { fw: f.fw, pieces: f.s.pieces, fc, fwjob: dt.fwjob });
+  ok((await api("POST", P + "/cmd", { c: "fw.update", a: { v: "3.2.0", f: "HuntersFeeder-3.2.9.hfu", s: img.length } })).status === 200,
+     "(again, but an older version)");
+  await f.session(true);
+  let c0 = (await api("GET", P)).json.cmds[0];
+  ok(c0.status === "fail" && c0.result === "older" && f.fw === "3.2.9", "an older one without o: refused, NAPAKA · older", c0);
+  f.s.batt = 20;
+  ok((await api("POST", P + "/cmd", { c: "fw.update", a: { v: "3.3.0", f: "HuntersFeeder-3.2.9.hfu", s: img.length } })).status === 200,
+     "(a newer one, the battery at 20 %)");
+  await f.session(true);
+  c0 = (await api("GET", P)).json.cmds[0];
+  ok(c0.status === "fail" && c0.result === "battery 20%", "below 30 %: refused, NAPAKA · battery 20%", c0);
+  f.s.batt = 80;
+  ok((await api("POST", P + "/cmd", { c: "sys.reboot" })).status === 200, "(Ponovni zagon)");
+  const boots = f.s.boots;
+  await f.session(true);
+  c0 = (await api("GET", P)).json.cmds[0];
+  ok(c0.status === "ok" && c0.result === "restarting" && f.s.boots === boots + 1, "restart: done (restarting) goes out first, then it starts", c0);
+  ses = await f.session(true);
+  ok(ses[0].ok && !ses[0].part, "after a start: the whole state again", ses[0]);
+  ok((await api("POST", P + "/cmd", { c: "log.get", a: { k: "ram" } })).status === 200, "(Pridobi dnevnik)");
+  await f.session(true);
+  let tr = (await api("GET", P + "/term")).json;
+  c0 = (await api("GET", P)).json.cmds[0];
+  ok(tr.rows.length === 1 && tr.rows[0].k === "ram" && tr.rows[0].txt.includes("[CLOUD]") && c0.status === "ok" && /^\d+ B -> \d+ B$/.test(c0.result),
+     "Pridobi dnevnik: the log in raw deflate, in the terminal; done says how much it saved", { rows: tr.rows.length, c0 });
+  f.badZip = true;
+  f.logLine("[TEST] after the first piece");
+  ok((await api("POST", P + "/cmd", { c: "log.get", a: { k: "ram" } })).status === 200, "(again, with a broken deflate)");
+  await f.session(true);
+  tr = (await api("GET", P + "/term?after=" + tr.last)).json;
+  ok(tr.rows.length === 1 && tr.rows[0].txt.includes("[TEST] after the first piece") && f.s.zipFails === 1,
+     "deflate the Worker cannot read: 400 inflate, the same piece plain, nothing lost", { rows: tr.rows, fails: f.s.zipFails });
+  f.badZip = false;
+  ok((await api("POST", P + "/cmd", { c: "log.get", a: { k: "ls" } })).status === 200 &&
+     (await api("POST", P + "/cmd", { c: "log.get", a: { k: "file", f: 7 } })).status === 200, "(Shranjene seje, then one that is not there)");
+  await f.session(true);
+  tr = (await api("GET", P + "/term?after=" + tr.last)).json;
+  const cs = (await api("GET", P)).json.cmds;
+  ok(tr.rows.length === 1 && tr.rows[0].k === "ls" && /^f\d{6}\.txt \d+/.test(tr.rows[0].txt) && cs[0].status === "fail" && cs[0].result === "no file",
+     "the saved sessions listed; a session that is not there: NAPAKA · no file", { tr: tr.rows, c: cs[0] });
+  ok((await api("POST", P + "/cmd", { c: "live", a: { m: 5 } })).status === 200, "(V živo 5 min)");
+  await f.session(true);
+  c0 = (await api("GET", P)).json.cmds[0];
+  ok(c0.status === "ok" && c0.result === "live 5 min" && f.live(), "V živo: done (live 5 min), the feeder is live", c0);
+  ses = await f.session(true);
+  ok(ses[0].ok && ses[0].live && !ses[0].part, "a live exchange says so and carries the whole state", ses[0]);
   env = Object.assign({}, env, { DEVICE_REPORT_KEY: undefined, DEVICE_KEY_WRAP: undefined });
 }
 

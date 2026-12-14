@@ -125,6 +125,10 @@ tr:last-child td{border-bottom:0}
 .olist{list-style:none;margin:8px 0 0;padding:0}
 .olist li{display:flex;flex-wrap:wrap;gap:4px 16px;padding:8px 0;border-top:1px solid var(--line)}
 .olist b{min-width:60px}
+/* test build (fw/test.json): never in latest.json, so no feeder is offered it by itself */
+.fine details.test summary{color:var(--warn)}
+.fine .tver{margin:8px 0 4px;color:var(--ink)}
+.fine .tdl{display:inline-block;margin-top:10px;padding:10px 16px;border:1px solid var(--warn);border-radius:10px;color:var(--warn);font-weight:600;text-decoration:none}
 footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3);font-size:15px;border-top:1px solid var(--line);background:var(--bg2)}
 </style>
 </head>
@@ -262,6 +266,7 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
 </main>
 
 <div class="fine">
+  <details id="testWrap" class="test" hidden><summary id="testSum"></summary><div id="testBody"></div></details>
   <details id="oldWrap" hidden><summary data-i18n="o_h">Prejšnje izdaje</summary><ul class="olist" id="oldList"></ul></details>
   <details><summary data-i18n="s_h">Je datoteka varna?</summary>
     <p data-i18n="s_p">Datoteka je šifrirana in podpisana – uporabna je samo za krmilnik HuntersFeeder, zato je varno, da je javna. Krmilnik sprejme le uradno podpisano datoteko.</p>
@@ -525,6 +530,33 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
     }) : [];
     $('oldWrap').hidden = rows.length === 0;
     $('oldList').innerHTML = rows.join('');
+    renderTest();
+  }
+
+  /* ---- test build: fw/test.json (written by HuntersFeeder-V3 tools/hf_release.py
+     publish-test). Only shown here; feeders never read test.json, so it is offered
+     to nobody automatically - the tester downloads it and uploads it as a file. ---- */
+  var test = null;
+  var TT = {
+    sl: { h: '🧪 Preizkusna različica (za preizkuševalce)', w: 'Še ni preizkušena na terenu. Naloži jo samo, če želiš pomagati pri preizkusu. Če kaj ne deluje, se krmilnik sam vrne na prejšnjo različico; uradno različico lahko kadarkoli naložiš nazaj iz datoteke.', how: 'Namesti se samo iz datoteke: prenesi, nato v aplikaciji krmilnika 📁 Iz datoteke.', dl: 'Prenesi preizkusno različico' },
+    en: { h: '🧪 Test version (for testers)', w: 'Not yet tested in the field. Install it only if you want to help test it. If something fails, the feeder goes back to the previous version by itself; you can always load the official version again from a file.', how: 'Installs from a file only: download it, then in the feeder app choose 📁 From a file.', dl: 'Download the test version' },
+    hr: { h: '🧪 Testna verzija (za testere)', w: 'Još nije testirana na terenu. Instaliraj je samo ako želiš pomoći u testiranju. Ako nešto ne radi, hranilica se sama vraća na prethodnu verziju; službenu verziju uvijek možeš ponovno učitati iz datoteke.', how: 'Instalira se samo iz datoteke: preuzmi je, zatim u aplikaciji hranilice odaberi 📁 From a file.', dl: 'Preuzmi testnu verziju' },
+    it: { h: '🧪 Versione di prova (per i tester)', w: 'Non ancora provata sul campo. Installala solo se vuoi aiutare a provarla. Se qualcosa non va, il distributore torna da solo alla versione precedente; puoi sempre ricaricare la versione ufficiale da un file.', how: 'Si installa solo da file: scaricala, poi nell’app del distributore scegli 📁 From a file.', dl: 'Scarica la versione di prova' },
+    de: { h: '🧪 Testversion (für Tester)', w: 'Noch nicht im Feld getestet. Installiere sie nur, wenn du beim Testen helfen willst. Wenn etwas nicht funktioniert, kehrt der Futterautomat selbst zur vorherigen Version zurück; die offizielle Version kannst du jederzeit wieder aus einer Datei laden.', how: 'Wird nur aus einer Datei installiert: herunterladen, dann in der App 📁 From a file wählen.', dl: 'Testversion herunterladen' }
+  };
+  function renderTest() {
+    var w = $('testWrap');
+    if (!test) { w.hidden = true; return; }
+    var t = TT[lang] || TT.en, d = D[lang];
+    $('testSum').textContent = t.h;
+    $('testBody').innerHTML = '<p class="tver"><b>' + esc(d.ver) + ' ' + esc(test.ver) + '</b> · ' + fmtDate(test.date) +
+      (typeof test.size === 'number' ? ' · ' + fmtMB(test.size) + ' MB' : '') + '</p>' +
+      (notesOf(test) ? '<p>' + esc(notesOf(test)) + '</p>' : '') +
+      '<div class="box warn" style="margin-top:10px">' + esc(t.w) + '</div>' +
+      '<p>' + esc(t.how) + '</p>' +
+      '<a class="tdl" href="fw/' + esc(test.file) + '" download="' + esc(test.file) + '">' + esc(t.dl) + ' (' + esc(test.ver) + ')</a>' +
+      (/^[0-9a-fA-F]{64}$/.test(test.sha256 || '') ? '<code>SHA-256 ' + esc(test.sha256.toLowerCase()) + '</code>' : '');
+    w.hidden = false;
   }
 
   function applyLang(l) {
@@ -588,6 +620,10 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
   }).catch(function () { state = 'err'; }).then(function () {
     render();
     return getJSON('fw/releases.json').then(function (a) { releases = Array.isArray(a) ? a : null; }, function () {});
+  }).then(function () {
+    return getJSON('fw/test.json').then(function (j) {
+      test = (j && j.product === 'HuntersFeeder' && j.test === true && okVer(j.ver) && okFile(j.file)) ? j : null;
+    }, function () { test = null; });
   }).then(render);
 })();
 </script>

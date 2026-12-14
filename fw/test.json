@@ -1,0 +1,14 @@
+{
+  "product": "HuntersFeeder",
+  "ver": "3.1.0-test1",
+  "file": "HuntersFeeder-3.1.0-test1.hfu",
+  "size": 1311929,
+  "sha256": "ff5d2cb9ac65f6a4d59fd1fb211255a2790384ceda53e034b041bf01d5fdf579",
+  "date": "2026-12-14",
+  "key": 1,
+  "notes": {
+    "sl": "Preizkus 3.1: HTTPS skozi SIM in parjenje s SMS KODA.",
+    "en": "Test of 3.1: HTTPS through the SIM and pairing by SMS KODA."
+  },
+  "test": true
+}

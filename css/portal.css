@@ -50,7 +50,7 @@ body.app-on .acct{max-width:none;padding:0;min-height:0}
   .phead .small{flex:1 1 auto;min-width:0;font-size:14.5px;margin:0}
   .phead .ibtn{width:42px;height:42px}
   .pbody{padding:14px 14px 20px} .pbody::after{display:none}
-  .tabbar{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--line);background:var(--bg2);
+  .tabbar{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;border-top:1px solid var(--line);background:var(--bg2);
     padding-bottom:env(safe-area-inset-bottom,0px)}
   .tabbar a,.tabbar button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:60px;
     font:600 13px/1.1 'Instrument Sans',system-ui,sans-serif;color:var(--ink3);text-decoration:none;background:none;border:0;cursor:pointer}

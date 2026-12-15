@@ -124,7 +124,9 @@
       ad_live_m: '%M min', ad_live_off: 'Ustavi', ad_live_on: 'V živo do %T', ad_live_wait: 'V živo čaka na krmilnik.',
       ad_term: 'Terminal', ad_get: 'Pridobi dnevnik', ad_ls: 'Shranjene seje', ad_save: 'Shrani .txt', ad_clear: 'Počisti zaslon',
       ad_term_empty: 'Še ni dnevnika. Pritisni Pridobi dnevnik: krmilnik ga pošlje ob naslednjem stiku.',
-      ad_term_wait: 'Dnevnik čaka na krmilnik …', ad_sess: 'Shranjene seje na krmilniku', ad_sess_get: 'Pridobi',
+      ad_term_wait: 'Dnevnik čaka na krmilnik …', ad_sess: 'Shranjene seje na krmilniku', ad_sess_get: 'Prenesi',
+      ad_sess_none: 'Seznam pride s krmilnika: pritisni Shranjene seje (in mu pošlji SMS, če spi).',
+      ad_sess_at: 'Seznam s krmilnika, %T. Najnovejša je zgoraj.', ad_sess_n: 'Seja %N', ad_sess_f: 'napaka',
       ad_k_ram: 'dnevnik', ad_k_srv: 'portal', ad_k_ls: 'seznam sej', ad_k_file: 'seja %F',
       ad_diag: 'Diagnostika', ad_syncs: 'Stikov s portalom', ad_seen: 'Zadnji stik', ad_none: 'Krmilnik še ni poslal stanja.',
       ad_more: 'Napredno: posodobitev, ponovni zagon, terminal',
@@ -223,7 +225,9 @@
       ad_live_m: '%M min', ad_live_off: 'Stop', ad_live_on: 'Live until %T', ad_live_wait: 'Live is waiting for the feeder.',
       ad_term: 'Terminal', ad_get: 'Get the log', ad_ls: 'Saved sessions', ad_save: 'Save .txt', ad_clear: 'Clear the screen',
       ad_term_empty: 'No log yet. Press Get the log: the feeder sends it at its next contact.',
-      ad_term_wait: 'The log is waiting for the feeder …', ad_sess: 'Sessions saved on the feeder', ad_sess_get: 'Get',
+      ad_term_wait: 'The log is waiting for the feeder …', ad_sess: 'Sessions saved on the feeder', ad_sess_get: 'Download',
+      ad_sess_none: 'The list comes from the feeder: press Saved sessions (and text it if it sleeps).',
+      ad_sess_at: 'List from the feeder, %T. The newest is on top.', ad_sess_n: 'Session %N', ad_sess_f: 'fault',
       ad_k_ram: 'log', ad_k_srv: 'portal', ad_k_ls: 'session list', ad_k_file: 'session %F',
       ad_diag: 'Diagnostics', ad_syncs: 'Contacts with the portal', ad_seen: 'Last contact', ad_none: 'The feeder has not sent its status yet.',
       ad_more: 'Advanced: update, restart, terminal',
@@ -394,12 +398,13 @@
     var bar = $('tabbar'), dev = route.dev || (devs[0] && devs[0].id) || 'preview';
     bar.textContent = '';
     bar.hidden = false;
-    SECS.forEach(function (s) {
+    /* (2026-12-15, owner: "Napredno naj se pokaže tudi na telefonu") its own tab for the owner */
+    secsOf(devById(dev)).forEach(function (s) {
       var a = el('a');
       a.href = href(dev, s);
       a.appendChild(icon(s));
       a.appendChild(el('span', '', t('s_' + s)));
-      if (route.dev && (route.sec === s || (route.sec === 'adv' && s === 'dev'))) a.setAttribute('aria-current', 'page');
+      if (route.dev && route.sec === s) a.setAttribute('aria-current', 'page');
       bar.appendChild(a);
     });
     var ac = el('a', devs.length ? '' : 'lit');
@@ -1341,7 +1346,7 @@
     var out = [];
     String(txt || '').split('\n').forEach(function (l) {
       var m = /^f0*(\d+)\.txt\s+(\d+)/.exec(l.trim());
-      if (m) out.push({ f: Number(m[1]), name: 'f' + m[1] + '.txt', size: Number(m[2]) });
+      if (m) out.push({ f: Number(m[1]), name: 'f' + m[1] + '.txt', size: Number(m[2]), fault: /\sF\s*$/.test(l.trim()) });
     });
     return out;
   }
@@ -1384,12 +1389,14 @@
     for (var i = term.rows.length - 1; i >= 0; i--) if (term.rows[i].k === 'ls') { ls = term.rows[i]; break; }
     sessHost.textContent = '';
     var files = ls ? lsFiles(ls.txt) : [];
-    if (!files.length) return;
     sessHost.appendChild(el('h3', '', t('ad_sess')));
+    /* (2026-12-15, owner) the list stays on the page; a whole session only on Prenesi */
+    if (!files.length) { sessHost.appendChild(el('p', 'small', t('ad_sess_none'))); return; }
+    if (ls) sessHost.appendChild(el('p', 'small', t('ad_sess_at').replace('%T', when(ls.t))));
     var ul = el('ul', 'rows');
-    files.forEach(function (x) {
+    files.slice().reverse().forEach(function (x) {
       var li = el('li'), b = el('button', 'btn ghost sm', t('ad_sess_get'));
-      li.appendChild(el('span', 'grow', x.name));
+      li.appendChild(el('span', 'grow', t('ad_sess_n').replace('%N', x.f) + (x.fault ? ' · ' + t('ad_sess_f') : '')));
       li.appendChild(el('span', 'when', num(Math.round(x.size / 1024)) + ' KB'));
       b.type = 'button';
       b.addEventListener('click', function () { cmd(sessDev, 'log.get', { k: 'file', f: x.f }, b); });

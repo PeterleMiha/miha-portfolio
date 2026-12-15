@@ -1208,16 +1208,26 @@ console.log("firmware 3.2: terminal, restart and update over mobile data, partia
     return { status: res.status, bytes, text: new TextDecoder().decode(bytes), type: res.headers.get("Content-Type") };
   };
   const same = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
+  /* an answer is the piece and its CRC-32 (4 bytes, little-endian, zlib's crc32): the piece when that checks */
+  const body = g => {
+    if (g.bytes.length < 5) return null;
+    const n = g.bytes.length - 4, p = g.bytes.subarray(0, n);
+    return Buffer.from(g.bytes.subarray(n)).readUInt32LE(0) === zlib.crc32(p) ? p : null;
+  };
   const fwRow = () => env.DB.q("SELECT file, size, got FROM device_fw WHERE device_id = ?", f.id)[0];
   let g = await fwGet(f, "f=HuntersFeeder-9.9.9.hfu&o=0&n=3072");
-  ok(g.status === 200 && g.type === "application/octet-stream" && same(g.bytes, img.subarray(0, 3072)),
-     "a piece of the update: those bytes of the site's file, as they are", { status: g.status, n: g.bytes.length, text: g.text.slice(0, 40) });
+  ok(g.status === 200 && g.type === "application/octet-stream" && g.bytes.length === 3076 && body(g) && same(body(g), img.subarray(0, 3072)),
+     "a piece of the update: those bytes of the site's file, as they are, then their CRC-32", { status: g.status, n: g.bytes.length, text: g.text.slice(0, 40) });
   ok(JSON.stringify(fwRow()) === JSON.stringify({ file: "HuntersFeeder-9.9.9.hfu", size: 10000, got: 3072 }), "how far it got, for the portal", fwRow());
   g = await fwGet(f, "f=HuntersFeeder-9.9.9.hfu&o=9000&n=3072");
-  ok(g.status === 200 && same(g.bytes, img.subarray(9000)) && fwRow().got === 10000, "the last piece is shorter: the rest of the file", g.bytes.length);
+  ok(g.status === 200 && body(g) && same(body(g), img.subarray(9000)) && fwRow().got === 10000, "the last piece is shorter: the rest of the file", g.bytes.length);
+  FW_FILES.set("HuntersFeeder-0.0.1-crc.hfu", te("123456789"));
+  g = await fwGet(f, "f=HuntersFeeder-0.0.1-crc.hfu&o=0&n=9");
+  ok(g.status === 200 && Buffer.from(g.bytes).toString("hex") === Buffer.from("123456789").toString("hex") + "2639f4cb",
+     "the CRC is zlib's crc32: 123456789 -> CBF43926 (the firmware's hfCrc32 is checked against the same)", Buffer.from(g.bytes).toString("hex"));
   fwOrigin = "full";
   g = await fwGet(f, "f=HuntersFeeder-9.9.9.hfu&o=4096&n=100");
-  ok(g.status === 200 && same(g.bytes, img.subarray(4096, 4196)), "an origin that ignores Range (200): the Worker cuts the piece itself");
+  ok(g.status === 200 && body(g) && same(body(g), img.subarray(4096, 4196)), "an origin that ignores Range (200): the Worker cuts the piece itself");
   fwOrigin = "range";
   const fr = [await fwGet(f, "f=HuntersFeeder-1.0.0.hfu&o=0&n=100"), await fwGet(f, "f=../worker.js&o=0&n=100"),
               await fwGet(f, "f=HuntersFeeder-9.9.9.hfu&o=0&n=5000"), await fwGet(f, "o=0&f=HuntersFeeder-9.9.9.hfu&n=100"),
@@ -1291,12 +1301,14 @@ console.log("the simulator does what firmware 3.2 must (tools/hf-sim.mjs)");
   FW_FILES.set("HuntersFeeder-3.2.9.hfu", img);
   ok((await api("POST", P + "/cmd", { c: "fw.update", a: { v: "3.2.9", f: "HuntersFeeder-3.2.9.hfu", s: img.length } })).status === 200,
      "(the owner: update over mobile data)");
+  f.damage = 2;
   ses = await f.session(true);
   let dt = (await api("GET", P)).json;
   const fc = dt.cmds.find(c => c.c === "fw.update");
   ok(f.fw === "3.2.9" && f.s.image === createHash("sha256").update(img).digest("hex") && f.s.pieces === 7 && fc.status === "ok" &&
      fc.result === "now 3.2.9" && dt.fw === "3.2.9" && dt.fwjob.got === img.length,
      "it fetches the file in 7 pieces of 3 KB, starts the new version and says so: IZVEDENO · now 3.2.9", { fw: f.fw, pieces: f.s.pieces, fc, fwjob: dt.fwjob });
+  ok(f.s.badPieces === 2, "two pieces came damaged: their CRC did not check, each was asked for again and the image is whole", f.s.badPieces);
   ok((await api("POST", P + "/cmd", { c: "fw.update", a: { v: "3.2.0", f: "HuntersFeeder-3.2.9.hfu", s: img.length } })).status === 200,
      "(again, but an older version)");
   await f.session(true);

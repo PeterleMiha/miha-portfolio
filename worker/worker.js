@@ -1621,9 +1621,12 @@ async function signedJson(key, seq, obj, status = 200, inBody = false) {
    GET /device/fw?f=<file>&o=<offset>&n=<length>, exactly in this order; X-HF-Sig signs
    X-HF-T + "\n" + that query. The Worker reads those bytes of FW_ORIGIN + file (Range;
    GitHub Pages answers 206, an origin that answers 200 is cut here) and sends them as they
-   are (application/octet-stream), at most FW_PIECE_MAX. device_fw keeps how far the last
-   download got, for the portal. Answers: 200 bytes | 400 query | file | 401 | 403 |
-   404 file | 405 | 416 range (offset past the end) | 429 rate | 502 origin | 503.        */
+   are (application/octet-stream), at most FW_PIECE_MAX, followed by their CRC-32 (4 bytes,
+   little-endian, zlib's crc32 - the feeder's hfzip.cpp hfCrc32): a piece that came damaged
+   is asked for again instead of failing the whole image at its signature. device_fw keeps
+   how far the last download got, for the portal. Answers: 200 bytes + CRC | 400 query |
+   file | 401 | 403 | 404 file | 405 | 416 range (offset past the end) | 429 rate |
+   502 origin | 503.                                                                        */
 const LOG_MAX_BYTES = 4608;               // a piece: the JSON line and at most 4.5 KB (the feeder sends 3 KB)
 const LOG_MAX_TEXT = 65536;               // inflated
 const LOG_POSTS_PER_HOUR = 240;           // per feeder
@@ -1720,10 +1723,27 @@ async function inflateRaw(data, max) {
 }
 
 /* Phone numbers in a log: +38641234567 -> +386*****567, 041234567 -> 0412**567. The same
-   rule as the feeder's (cloud.cpp), whose log has the numbers SMS came from and went to. */
+   rule as the feeder's (hfzip.cpp hfMaskPhones; the V3 repo's tools/test_hfzip.py checks
+   they agree), whose log has the numbers SMS came from and went to. */
 function maskPhones(s) {
   return s.replace(/(^|[^0-9A-Za-z_.*])(\+\d{8,15}|0\d{8,14}|[1-9]\d{10,14})(?![0-9A-Za-z_])/g,
                    (m, pre, num) => pre + num.slice(0, 4) + "*".repeat(num.length - 7) + num.slice(-3));
+}
+
+/* zlib's crc32 (the reflected polynomial 0xEDB88320), as the feeder's hfCrc32 */
+const CRC_TABLE = (() => {
+  const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1;
+    t[n] = c >>> 0;
+  }
+  return t;
+})();
+function crc32(p) {
+  let c = 0xFFFFFFFF;
+  for (let i = 0; i < p.length; i++) c = CRC_TABLE[(c ^ p[i]) & 255] ^ (c >>> 8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
 }
 
 async function deviceFw(request, env) {
@@ -1772,7 +1792,10 @@ async function deviceFw(request, env) {
                       "file = excluded.file, size = excluded.size, got = excluded.got, t0 = excluded.t0, t = excluded.t")
         .bind(id, file, size, got, fresh ? nowS : row.t0, nowS).run();
     if (off === 0 || got >= size) logLine("device_fw", { id, file, off, got, size });
-    return new Response(piece, { status: 200, headers: { "Content-Type": "application/octet-stream", "Cache-Control": "no-store" } });
+    const out = new Uint8Array(piece.length + 4);
+    out.set(piece);
+    new DataView(out.buffer).setUint32(piece.length, crc32(piece), true);
+    return new Response(out, { status: 200, headers: { "Content-Type": "application/octet-stream", "Cache-Control": "no-store" } });
   } catch (e) {
     logLine("fw_error", { id, msg: errText(e) });
     return plain(500, "server");

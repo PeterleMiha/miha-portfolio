@@ -31,13 +31,14 @@
      - sys.reboot: done "restarting" goes out, then the feeder starts again;
      - fw.update {v, f, s, o}: refuses an older or the same version (without o) and a battery
        under 30 %, else fetches f from GET /device/fw in pieces of FW_PIECE bytes (each signed:
-       X-HF-T + "\n" + the query), takes it and reports "now <v>" (the firmware: after its
-       self-test, from the new version);
+       X-HF-T + "\n" + the query; each answer ends with the piece's CRC-32, a piece that does
+       not check is asked for again, 4 tries), takes it and reports "now <v>" (the firmware:
+       after its self-test, from the new version);
      - log.get {k: ram | ls | file, f}: POST /device/log, one JSON line + raw deflate of the
        text (phone numbers masked); 400 inflate -> the same piece plain (z 0);
      - live {m}: m minutes "V živo" (0 = off), every request says "live": 1.
 
-   Use (Node 20 or newer):
+   Use (Node 22 or newer: zlib.crc32):
      node tools/hf-sim.mjs pair K7Q2-M9XD      a new simulated feeder joins the account with this code
      node tools/hf-sim.mjs sync                 one session (up to 3 requests), prints what came back
      node tools/hf-sim.mjs run [--every 120]    keeps exchanging (Ctrl+C stops)
@@ -110,7 +111,15 @@ export function verCmp(a, b) {
   }
   return 0;
 }
-/* Phone numbers never leave the feeder: +38641234567 -> +386*****567 (cloud.cpp, the same rule) */
+/* A piece of an update as GET /device/fw sends it: the bytes, then their CRC-32 (4 bytes,
+   little-endian, zlib's crc32 = the firmware's hfCrc32). The bytes, or null when they do not check. */
+export function fwPiece(bytes) {
+  if (!bytes || bytes.length < 5) return null;
+  const b = Buffer.from(bytes), n = b.length - 4;
+  return b.readUInt32LE(n) === zlib.crc32(b.subarray(0, n)) ? b.subarray(0, n) : null;
+}
+
+/* Phone numbers never leave the feeder: +38641234567 -> +386*****567 (hfzip.cpp hfMaskPhones, the same rule) */
 export function maskPhones(s) {
   return String(s).replace(/(^|[^0-9A-Za-z_.*])(\+\d{8,15}|0\d{8,14}|[1-9]\d{10,14})(?![0-9A-Za-z_])/g,
                            (m, pre, num) => pre + num.slice(0, 4) + "*".repeat(num.length - 7) + num.slice(-3));
@@ -137,6 +146,7 @@ export class SimFeeder {
   constructor(s, send, { save = () => {}, fw = "3.1.0" } = {}) {
     this.s = s; this.send = send; this.keep = save; this.fw = s.fw || fw;
     this.badZip = false;                              // a test: the next log piece goes out as broken deflate
+    this.damage = 0;                                  // a test: this many update pieces arrive with a bit flipped
   }
   save() { this.keep(this.s); }
   now() { return Math.floor(Date.now() / 1000) + this.s.skew; }
@@ -356,16 +366,25 @@ export class SimFeeder {
     if (s.batt < MIN_BATT_PCT) return { ok: false, r: "battery " + Math.round(s.batt) + "%" };
     const parts = [];
     let got = 0, pieces = 0;
+    s.badPieces = 0;
     while (got < a.s) {
-      const q = "f=" + a.f + "&o=" + got + "&n=" + Math.min(FW_PIECE, a.s - got), T = s.clock ? this.now() : 0;
-      let r = null;
-      for (let i = 0; i < 4 && !(r && r.status === 200); i++) {
+      const want = Math.min(FW_PIECE, a.s - got);
+      const q = "f=" + a.f + "&o=" + got + "&n=" + want, T = s.clock ? this.now() : 0;
+      let piece = null;
+      for (let i = 0; i < 4 && !piece; i++) {
+        let r = null;
         try { r = await this.send("/device/fw?" + q, { "X-HF-Id": s.id, "X-HF-T": String(T), "X-HF-Sig": hmac(s.key, T + "\n" + q) }, undefined, "GET"); }
         catch (e) { r = null; }
+        if (!r || r.status !== 200 || !r.bytes) continue;
+        let bytes = Buffer.from(r.bytes);
+        if (this.damage > 0) { this.damage--; bytes[bytes.length >> 1] ^= 0x10; }
+        piece = fwPiece(bytes);
+        if (piece && piece.length !== want) piece = null;  // the firmware: a short piece is asked for again
+        if (!piece) s.badPieces++;
       }
-      if (!r || r.status !== 200 || !r.bytes || !r.bytes.length) return { ok: false, r: "dl stall " + Math.floor(got * 100 / a.s) + "%" };
-      parts.push(Buffer.from(r.bytes));
-      got += r.bytes.length;
+      if (!piece) return { ok: false, r: "dl stall " + Math.floor(got * 100 / a.s) + "%" };
+      parts.push(piece);
+      got += piece.length;
       pieces++;
     }
     const all = Buffer.concat(parts);

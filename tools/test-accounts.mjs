@@ -1113,6 +1113,36 @@ console.log("the simulator does what firmware 3.1 must (tools/hf-sim.mjs)");
   ok(hp.nextCall({ seen: sNow - 60 }, { state: { "cloud.sync_min": 30 } }) === sNow - 60 + 1800 &&
      hp.nextCall({ seen: sNow - 4000 }, { state: { "cloud.sync_min": 30 } }) === null && hp.nextCall({}, {}) === null,
      "'predvidoma do' = last contact + its interval; overdue or never seen: no time promised");
+  /* Napredno (firmware 3.2, plan task 5): the portal's helpers */
+  ok(hp.fwAtLeast({ fw: "3.2.0" }, "3.2.0") && !hp.fwAtLeast({ fw: "3.1.3" }, "3.2.0") && hp.fwAtLeast({ fw: "3.2.0-test1" }, "3.2.0"),
+     "Napredno's commands only for firmware 3.2.0 and newer");
+  const up = { c: "fw.update", a: { v: "3.2.1", f: "HuntersFeeder-3.2.1.hfu", s: 1340953 }, status: "sent", result: null };
+  const fj = { file: "HuntersFeeder-3.2.1.hfu", size: 1340953, got: 603429 };
+  ok(hp.cmdState(up, fj).label === "prenos 45 %" && hp.cmdState(up, Object.assign({}, fj, { file: "HuntersFeeder-3.2.0.hfu" })).label === "poslano" &&
+     hp.cmdState(Object.assign({}, up, { status: "wait" }), fj).label === "čaka",
+     "an update being downloaded shows how far - only for the file it asked for", hp.cmdState(up, fj));
+  const rb = hp.cmdState(Object.assign({}, up, { status: "fail", result: "rolled back" }));
+  const st = hp.cmdState(Object.assign({}, up, { status: "fail", result: "dl stall 45%" }));
+  ok(rb.cls === "bad" && /ni prestala preverjanja/.test(rb.why) && st.cls === "bad" && /pri 45%/.test(st.why),
+     "rolled back and a stalled download say why in words", { rb, st });
+  const nw = hp.cmdState(Object.assign({}, up, { status: "ok", result: "now 3.2.1" }));
+  ok(nw.cls === "ok" && nw.label === "izvedeno · now 3.2.1" &&
+     hp.cmdState({ c: "log.get", a: { k: "ram" }, status: "ok", result: "12 KB -> 3 KB" }).label === "izvedeno · 12 KB -> 3 KB" &&
+     hp.cmdState({ c: "feed.now", a: { s: 3 }, status: "ok", result: "idle" }).label === "izvedeno",
+     "3.2 commands show the feeder's own result; older ones as before", nw);
+  ok(hp.cmdName({ c: "sys.reboot", a: {} }) === "Ponovni zagon" && hp.cmdName(up) === "Posodobitev na 3.2.1" &&
+     hp.cmdName({ c: "log.get", a: { k: "file", f: 123 } }) === "Seja 123" && hp.cmdName({ c: "live", a: { m: 15 } }) === "V živo 15 min" &&
+     hp.cmdName({ c: "live", a: { m: 0 } }) === "V živo izklop", "the 3.2 commands have names");
+  const lv = (cmds, now) => hp.liveState({ cmds }, now);
+  ok(lv([{ c: "live", a: { m: 15 }, status: "ok", done: 1000 }], 1500).until === 1900 &&
+     lv([{ c: "live", a: { m: 15 }, status: "ok", done: 1000 }], 2000).until === 0 &&
+     lv([{ c: "live", a: { m: 0 }, status: "wait" }, { c: "live", a: { m: 15 }, status: "ok", done: 1000 }], 1500).until === 0 &&
+     lv([{ c: "live", a: { m: 5 }, status: "sent" }], 1500).wait === true && lv([], 1).until === 0,
+     "V živo: the newest live command decides; it ends by itself");
+  const ls = hp.lsFiles("f000123.txt 31022 F\nf000122.txt 8120 F\nrubbish\n");
+  ok(ls.length === 2 && ls[0].f === 123 && ls[0].size === 31022 && ls[1].name === "f122.txt", "the saved sessions are read from an ls answer", ls);
+  const tt = hp.termText([{ k: "ram", t: 1, txt: "a\nb" }, { k: "file", f: 7, t: 1, txt: "c\n" }]);
+  ok(/^── dnevnik · .* ──\na\nb\n── seja 7 · .* ──\nc\n$/.test(tt), "the terminal: each piece under what and when, ending in a newline", tt);
   ok((await api("POST", "/api/me/unpair", { id: "HF-00051A" })).status === 200, "(the owner removes it in the portal)");
   r = await f.sync();
   ok(!r.ok && r.status === 403 && r.pairAgain, "removed: 403, the feeder asks to pair again", r);

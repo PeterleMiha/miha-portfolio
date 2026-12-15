@@ -199,3 +199,18 @@ body.app-on .acct{max-width:none;padding:0;min-height:0}
   .tile .v.sm{font-size:17px}
 }
 .ghostbody .segf{pointer-events:none}
+
+/* Napredno (firmware 3.2): the terminal, the update's progress, the phone's link to it */
+.card h3{font-size:17px;margin:18px 0 8px;color:var(--ink)}
+.card h2 .tag{vertical-align:middle;margin-left:6px;background:rgba(233,162,91,.16);color:var(--warn)}
+.term{background:#070A08;color:#CFE3D2;border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:12px 0 0;
+  height:min(52vh,460px);overflow:auto;font:13.5px/1.45 ui-monospace,SFMono-Regular,Consolas,'Liberation Mono',monospace;
+  white-space:pre-wrap;word-break:break-word}
+.pbar{height:10px;border-radius:999px;background:#0E1510;border:1px solid var(--line);overflow:hidden;margin:8px 0 4px}
+.pbar span{display:block;height:100%;background:var(--gold);transition:width .4s}
+.diag .when{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:14.5px;min-width:200px}
+.diag .grow{word-break:break-word}
+.sess h3{margin-top:14px}
+a.advlink{display:flex;align-items:center;gap:10px;color:var(--ink2);text-decoration:none;font-size:16.5px}
+a.advlink svg{width:20px;height:20px}
+@media (min-width:860px){ a.advlink{display:none} }

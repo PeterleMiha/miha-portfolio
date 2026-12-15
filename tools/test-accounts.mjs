@@ -1466,6 +1466,59 @@ console.log("an older database gets the new columns and tables");
   ({ worker, env } = save);
 }
 
+console.log("2026-12-15: one log.get at a time, the restart 3.2.0-3.2.2 slept through, next_s while watched");
+{
+  freshIp();
+  const envBefore = env;
+  env = Object.assign({}, env, { DEVICE_REPORT_KEY: KEY_HEX, DEVICE_KEY_WRAP: WRAP_HEX });
+  const own = (await mailLogin("gleda@example.si")).json;
+  const api = (m, p, body) => call(m, p, { token: own.token, body });
+  const f = feeder("HF-0032B0", "9");
+  ok((await pairOk(f, own.token)).status === 204, "(a feeder paired and confirmed)");
+  const P = "/api/device/HF-0032B0";
+  const cmd = async (c, a) => { const j = (await api("POST", P + "/cmd", a === undefined ? { c } : { c, a })).json; return { id: j.cmds[0].id }; };
+  const st = id => env.DB.q("SELECT status FROM device_cmds WHERE id = ?", id)[0].status;
+  /* no watch yet: the feeder's usual next_s */
+  env.DB.q("DELETE FROM device_watch");
+  let r = await sync(f, { fw: "3.2.0" });
+  ok(r.status === 200 && r.json.next_s === 1800, "nobody has it open: next_s is the usual 30 min", r.json);
+  const l1 = (await cmd("log.get", { k: "file", f: 403 })).id, l2 = (await cmd("log.get", { k: "file", f: 404 })).id;
+  const sy = (await cmd("sync")).id;
+  r = await sync(f, { fw: "3.2.0" });
+  ok(r.status === 200 && r.json.cmd.map(c => c.id).join() === String(l1),
+     "two sessions asked for: the answer stops before the second log.get (the feeder skips ids under the highest it saw)", r.json.cmd);
+  ok(st(l1) === "sent" && st(l2) === "wait" && st(sy) === "wait", "only the first is marked sent", [st(l1), st(l2), st(sy)]);
+  r = await sync(f, { fw: "3.2.0", done: [{ id: l1, ok: true, r: "30 KB -> 8 KB" }] });
+  ok(r.json.cmd.map(c => c.id).join() === l2 + "," + sy, "its done is in: the second one goes, and what came after it", r.json.cmd);
+  r = await sync(f, { fw: "3.2.0", done: [{ id: l2, ok: true, r: "30 KB -> 8 KB" }, { id: sy, ok: true }] });
+  /* the update 3.2.0 slept through: "rolled back" -> the Worker restarts it */
+  const up = (await cmd("fw.update", { v: "3.2.3", f: "HuntersFeeder-3.2.3.hfu", s: 1341000 })).id;
+  r = await sync(f, { fw: "3.2.0" });
+  ok(r.json.cmd.some(c => c.id === up), "(the update goes out)", r.json.cmd);
+  r = await sync(f, { fw: "3.2.0", done: [{ id: up, ok: false, r: "rolled back" }] });
+  const rb = r.json.cmd.find(c => c.c === "sys.reboot");
+  ok(rb && st(up) === "fail", "3.2.0 reports \"rolled back\": the same answer carries a restart (the new slot starts)", r.json.cmd);
+  ok(env.DB.q("SELECT txt FROM device_term WHERE device_id = ? AND k = 'srv' ORDER BY id DESC LIMIT 1", f.id)[0].txt.includes("slept before its restart"),
+     "the terminal says why");
+  r = await sync(f, { fw: "3.2.0", done: [{ id: up, ok: false, r: "rolled back" }] });
+  ok(env.DB.q("SELECT COUNT(*) AS n FROM device_cmds WHERE device_id = ? AND cmd = 'sys.reboot'", f.id)[0].n === 1,
+     "the same report again: no second restart while one waits");
+  r = await sync(f, { fw: "3.2.3", done: [{ id: rb.id, ok: true, r: "restarting" }] });
+  const up2 = (await cmd("fw.update", { v: "3.2.4", f: "HuntersFeeder-3.2.4.hfu", s: 1341000 })).id;
+  r = await sync(f, { fw: "3.2.3" });
+  r = await sync(f, { fw: "3.2.3", done: [{ id: up2, ok: false, r: "rolled back" }] });
+  ok(!r.json.cmd.some(c => c.c === "sys.reboot"), "3.2.3 restarts by itself: its \"rolled back\" is a real one, no restart", r.json.cmd);
+  r = await sync(f, { fw: "3.2.3", done: [{ id: up, ok: false, r: "rolled back" }] });
+  /* somebody looks at it in the portal: next_s 60 */
+  ok((await api("GET", P)).status === 200, "(the owner opens the feeder)");
+  r = await sync(f, { fw: "3.2.3" });
+  ok(r.json.next_s === 60, "while it is open: next_s 60", r.json.next_s);
+  env.DB.q("UPDATE device_watch SET until = ? WHERE device_id = ?", sec() - 1, f.id);
+  r = await sync(f, { fw: "3.2.3" });
+  ok(r.json.next_s === 1800, "WATCH_HOLD_S after the last look: the usual again", r.json.next_s);
+  env = envBefore;
+}
+
 console.log("the other routes still answer");
 {
   freshIp();

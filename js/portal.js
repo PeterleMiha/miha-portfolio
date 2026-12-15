@@ -127,12 +127,18 @@
       ad_term_wait: 'Dnevnik čaka na krmilnik …', ad_sess: 'Shranjene seje na krmilniku', ad_sess_get: 'Prenesi',
       ad_sess_none: 'Seznam pride s krmilnika: pritisni Shranjene seje (in mu pošlji SMS, če spi).',
       ad_sess_at: 'Seznam s krmilnika, %T. Najnovejša je zgoraj.', ad_sess_n: 'Seja %N', ad_sess_f: 'napaka',
+      ad_sess_open: 'Odpri', ad_sess_close: 'Zapri', ad_sess_save: 'Shrani .txt', ad_sess_wait: 'Čaka na krmilnik',
+      ad_sess_part: 'del %P', ad_sess_boot: 'zagon #%B', ad_sess_end: 'konec: %E', ad_sess_cont: 'nadaljuje se v seji %N',
+      ad_sess_err: 'prva težava: %E', ad_sess_got: 'prenesenega %P %', ad_sess_gap: 'manjka',
+      ad_sess_hint: 'Prenesi lahko več sej naenkrat: krmilnik jih pošlje eno za drugo. Prenesena seja se odpre tukaj spodaj.',
+      ad_budi: 'Krmilnik spi? Pošlji mu SMS BUDI: od različice 3.2.3 ne odgovori, zato nič ne stane. Ko je portal odprt, se 3.2.3 javi vsako minuto.',
       ad_k_ram: 'dnevnik', ad_k_srv: 'portal', ad_k_ls: 'seznam sej', ad_k_file: 'seja %F',
       ad_diag: 'Diagnostika', ad_syncs: 'Stikov s portalom', ad_seen: 'Zadnji stik', ad_none: 'Krmilnik še ni poslal stanja.',
       ad_more: 'Napredno: posodobitev, ponovni zagon, terminal',
       c_boot: 'Ponovni zagon', c_upd: 'Posodobitev na %V', c_log: 'Dnevnik', c_ls: 'Seznam sej', c_file: 'Seja %F',
       c_live: 'V živo %M min', c_liveoff: 'V živo izklop', cs_dl: 'prenos %P %',
       w_older: 'Krmilnik ima že to ali novejšo različico.', w_rolled: 'Nova različica ni prestala preverjanja; krmilnik se je vrnil na prejšnjo.',
+      w_slept: 'Prenos je uspel, a krmilnik je pred ponovnim zagonom zaspal in se zbudil na stari različici (napaka 3.2.0–3.2.2). Portal ga zato znova zažene: nova različica se zažene in preizkusi.',
       w_stall: 'Prenos se je ustavil (slab signal) pri %P.', w_selftest: 'Krmilnik je ravno preverjal novo različico.',
       w_update: 'Na krmilniku že teče posodobitev.', w_failedbefore: 'Ta različica na tem krmilniku že ni prestala preverjanja.',
       w_app: 'Posodobitev je bila med prenosom zagnana v aplikaciji (WiFi ima prednost).', w_nofile: 'Datoteke ni na strani.',
@@ -228,12 +234,18 @@
       ad_term_wait: 'The log is waiting for the feeder …', ad_sess: 'Sessions saved on the feeder', ad_sess_get: 'Download',
       ad_sess_none: 'The list comes from the feeder: press Saved sessions (and text it if it sleeps).',
       ad_sess_at: 'List from the feeder, %T. The newest is on top.', ad_sess_n: 'Session %N', ad_sess_f: 'fault',
+      ad_sess_open: 'Open', ad_sess_close: 'Close', ad_sess_save: 'Save .txt', ad_sess_wait: 'Waiting for the feeder',
+      ad_sess_part: 'part %P', ad_sess_boot: 'boot #%B', ad_sess_end: 'end: %E', ad_sess_cont: 'continues in session %N',
+      ad_sess_err: 'first problem: %E', ad_sess_got: '%P % downloaded', ad_sess_gap: 'missing',
+      ad_sess_hint: 'You can ask for several sessions at once: the feeder sends them one after another. A downloaded session opens below.',
+      ad_budi: 'Feeder asleep? Text it BUDI (or WAKE): from version 3.2.3 it does not answer, so it costs nothing. With the portal open, 3.2.3 checks in every minute.',
       ad_k_ram: 'log', ad_k_srv: 'portal', ad_k_ls: 'session list', ad_k_file: 'session %F',
       ad_diag: 'Diagnostics', ad_syncs: 'Contacts with the portal', ad_seen: 'Last contact', ad_none: 'The feeder has not sent its status yet.',
       ad_more: 'Advanced: update, restart, terminal',
       c_boot: 'Restart', c_upd: 'Update to %V', c_log: 'Log', c_ls: 'Session list', c_file: 'Session %F',
       c_live: 'Live %M min', c_liveoff: 'Live off', cs_dl: 'downloading %P %',
       w_older: 'The feeder already has this or a newer version.', w_rolled: 'The new version failed its check; the feeder went back to the previous one.',
+      w_slept: 'The download worked, but the feeder slept before its restart and woke on the old version (a 3.2.0–3.2.2 fault). So the portal restarts it: the new version starts and runs its check.',
       w_stall: 'The download stopped (weak signal) at %P.', w_selftest: 'The feeder was checking a new version.',
       w_update: 'An update is already running on the feeder.', w_failedbefore: 'This version already failed its check on this feeder.',
       w_app: 'An update was started in the app during the download (WiFi wins).', w_nofile: 'The file is not on the website.',
@@ -694,11 +706,15 @@
                  [/^no file/i, 'w_nofile'], [/^too slow/i, 'w_slow'], [/^too big/i, 'w_bigfw']];
   /* a command's status chip and the reason under it: ČAKA / POSLANO / IZVEDENO / POTEKLO / NAPAKA */
   /* fwjob (optional): the detail's fwjob - an update the feeder is downloading shows how far */
-  function cmdState(c, fwjob) {
+  function cmdState(c, fwjob, fw) {
     var r = typeof c.result === 'string' ? c.result.trim() : '', why = '';
     if (c.status === 'fail') {
       why = r ? r : t('w_none');
-      for (var i = 0; i < CMD_WHY.length; i++) if (CMD_WHY[i][0].test(r)) { why = t(CMD_WHY[i][1]).replace('%P', (/\d+%/.exec(r) || [''])[0]); break; }
+      for (var i = 0; i < CMD_WHY.length; i++) if (CMD_WHY[i][0].test(r)) {
+        /* (2026-12-15) 3.2.0-3.2.2 slept before the restart: "rolled back" was "never started" (worker.js FW_SLEPT_BEFORE_RESTART) */
+        var wk = CMD_WHY[i][1] === 'w_rolled' && /^3\.2\.[0-2]$/.test(fw || '') ? 'w_slept' : CMD_WHY[i][1];
+        why = t(wk).replace('%P', (/\d+%/.exec(r) || [''])[0]); break;
+      }
     } else if (c.status === 'expired') why = r ? t('w_expired') : t('w_late');
     var label = t('cs_' + c.status);
     if (c.status === 'ok' && /^\d+ s$/.test(r)) label += ' · ' + r;
@@ -711,7 +727,7 @@
   function cmdRows(d, det) {
     var ul = el('ul', 'rows');
     (det.cmds || []).slice(0, 5).forEach(function (c) {
-      var li = el('li'), st = cmdState(c, det.fwjob), nm = el('span', 'grow', cmdName(c));
+      var li = el('li'), st = cmdState(c, det.fwjob, d.fw), nm = el('span', 'grow', cmdName(c));
       li.appendChild(el('span', 'when', when(c.created)));
       if (st.why) nm.appendChild(el('small', 'why', st.why));
       li.appendChild(nm);
@@ -1352,14 +1368,14 @@
   }
   var term = { dev: null, last: 0, rows: [], cut: 0, pre: null, busy: false };
   function termFor(id) {
-    if (term.dev !== id) term = { dev: id, last: 0, rows: [], cut: 0, pre: null, busy: false };
+    if (term.dev !== id) { term = { dev: id, last: 0, rows: [], cut: 0, pre: null, busy: false }; sessKnown = null; sessOpen = 0; }
     return term;
   }
   function termPaint() {
     var tm = term;
     if (!tm.pre) return;
     var atEnd = tm.pre.scrollHeight - tm.pre.scrollTop - tm.pre.clientHeight < 40;
-    var shown = tm.rows.filter(function (r) { return r.id > tm.cut; });
+    var shown = tm.rows.filter(function (r) { return r.id > tm.cut && r.k !== 'file'; });   /* sessions: drawSessions */
     tm.pre.textContent = shown.length ? termText(shown) : t('ad_term_empty');
     if (atEnd || !tm.painted) tm.pre.scrollTop = tm.pre.scrollHeight;
     tm.painted = true;
@@ -1382,35 +1398,128 @@
     return step(pages || 5).then(function (g) { tm.busy = false; if (g) { termPaint(); drawSessions(); } return g; },
                                   function () { tm.busy = false; return false; });
   }
-  var sessHost = null, sessDev = null;
+  var sessHost = null, sessDev = null, sessOpen = 0, sessKnown = null;
+  /* (2026-12-15, owner: "pričakoval sem, da se spodaj pojavi okno odpri sejo / prenesi sejo,
+     z imenom napake") A saved session no longer pours into the terminal: its pieces (term rows
+     k file) are put together here, named from its own header and first [ERROR] line, and open
+     below the list. Several can be asked for at once: worker.js hands the feeder one log.get
+     at a time. */
+  function sessPieces(f) {
+    var seen = {}, out = [];
+    term.rows.forEach(function (r) {
+      var k = r.a + ':' + r.b;
+      if (r.k === 'file' && r.f === f && !seen[k]) { seen[k] = 1; out.push(r); }
+    });
+    return out.sort(function (x, y) { return x.a - y.a || y.b - x.b; });
+  }
+  function sessText(ps) {
+    var out = '', at = 0;
+    ps.forEach(function (r) {
+      if (r.b <= at) return;                          /* the same bytes came already */
+      if (r.a > at) out += '\n[… ' + num(r.a - at) + ' B ' + t('ad_sess_gap') + ' …]\n';
+      out += String(r.txt || '');
+      at = r.b;
+    });
+    return out;
+  }
+  /* from the file's own lines: part, firmware, boot, reset, end, the next file, the first problem */
+  function sessInfo(txt) {
+    var i = {}, m, body = txt.split('---- log ----')[1] || txt;
+    if ((m = /\| part (\d+)/.exec(txt))) i.part = m[1];
+    if ((m = /^fw (\S+) \|.*?\| boot #(\d+) \| reset: ([^|(\n]+)/m.exec(txt))) { i.fw = m[1]; i.boot = m[2]; i.reset = m[3].trim(); }
+    if ((m = /recovered at boot #(\d+)/.exec(txt))) i.rec = m[1];
+    if ((m = /---- end: ([^|\n]+)/.exec(txt))) i.end = m[1].trim();
+    if ((m = /---- continues in file 0*(\d+)/.exec(txt))) i.cont = m[1];
+    if ((m = /\[ERROR\] (E_[A-Z0-9_]+)/.exec(body))) i.err = m[1];
+    else if ((m = /^.*❌.*$/m.exec(body))) i.err = m[0].trim().slice(0, 80);
+    return i;
+  }
+  function sessSave(f, txt) {
+    var blob = new Blob(['﻿', txt], { type: 'application/octet-stream' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = (sessDev ? sessDev.id + '_' : '') + 'seja_' + f + '.txt'; a.style.display = 'none';
+    document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 120000);
+  }
   function drawSessions() {
     if (!sessHost || !term.dev) return;
     var ls = null;
     for (var i = term.rows.length - 1; i >= 0; i--) if (term.rows[i].k === 'ls') { ls = term.rows[i]; break; }
     sessHost.textContent = '';
-    var files = ls ? lsFiles(ls.txt) : [];
+    var files = ls ? lsFiles(ls.txt) : [], have = {};
+    term.rows.forEach(function (r) { if (r.k === 'file') have[r.f] = true; });
+    /* a session that just came opens by itself */
+    if (sessKnown) Object.keys(have).forEach(function (f) { if (!sessKnown[f]) sessOpen = Number(f); });
+    sessKnown = have;
+    files.forEach(function (x) { delete have[x.f]; });
+    /* sessions that came but are no longer on the feeder's list stay viewable */
+    Object.keys(have).forEach(function (f) { files.push({ f: Number(f), size: 0, fault: true, gone: true }); });
+    files.sort(function (x, y) { return x.f - y.f; });
     sessHost.appendChild(el('h3', '', t('ad_sess')));
-    /* (2026-12-15, owner) the list stays on the page; a whole session only on Prenesi */
     if (!files.length) { sessHost.appendChild(el('p', 'small', t('ad_sess_none'))); return; }
     if (ls) sessHost.appendChild(el('p', 'small', t('ad_sess_at').replace('%T', when(ls.t))));
-    var ul = el('ul', 'rows');
+    sessHost.appendChild(el('p', 'small', t('ad_sess_hint')));
+    var det = sessDev ? cache[sessDev.id + '|' + daysFor('adv')] : null;
+    var waits = {};
+    ((det && det.cmds) || []).forEach(function (c) {
+      if (c.c === 'log.get' && c.a && c.a.k === 'file' && (c.status === 'wait' || c.status === 'sent')) waits[c.a.f] = true;
+    });
+    var ul = el('ul', 'rows'), view = null;
     files.slice().reverse().forEach(function (x) {
-      var li = el('li'), b = el('button', 'btn ghost sm', t('ad_sess_get'));
-      li.appendChild(el('span', 'grow', t('ad_sess_n').replace('%N', x.f) + (x.fault ? ' · ' + t('ad_sess_f') : '')));
-      li.appendChild(el('span', 'when', num(Math.round(x.size / 1024)) + ' KB'));
+      var ps = sessPieces(x.f), txt = ps.length ? sessText(ps) : '', inf = txt ? sessInfo(txt) : {};
+      var li = el('li'), nm = el('span', 'grow', t('ad_sess_n').replace('%N', x.f));
+      var bits = [];
+      if (inf.err) bits.push(inf.err); else if (x.fault) bits.push(t('ad_sess_f'));
+      if (inf.boot || inf.rec) bits.push(t('ad_sess_boot').replace('%B', inf.boot || inf.rec));
+      if (inf.fw) bits.push(inf.fw);
+      if (inf.part && inf.part !== '1') bits.push(t('ad_sess_part').replace('%P', inf.part));
+      if (bits.length) nm.appendChild(document.createTextNode(' · ' + bits.join(' · ')));
+      var sub = [];
+      if (inf.end) sub.push(t('ad_sess_end').replace('%E', inf.end));
+      else if (inf.cont) sub.push(t('ad_sess_cont').replace('%N', inf.cont));
+      var got = ps.length && x.size ? Math.min(100, Math.floor(ps[ps.length - 1].b * 100 / x.size)) : 100;
+      if (ps.length && got < 100) sub.push(t('ad_sess_got').replace('%P', got));
+      if (sub.length) nm.appendChild(el('small', 'why', sub.join(' · ')));
+      li.appendChild(nm);
+      if (x.size) li.appendChild(el('span', 'when', num(Math.round(x.size / 1024)) + ' KB'));
+      var b = el('button', 'btn ghost sm');
       b.type = 'button';
-      b.addEventListener('click', function () { cmd(sessDev, 'log.get', { k: 'file', f: x.f }, b); });
+      if (ps.length) {
+        b.textContent = sessOpen === x.f ? t('ad_sess_close') : t('ad_sess_open');
+        b.addEventListener('click', function () { sessOpen = sessOpen === x.f ? 0 : x.f; drawSessions(); });
+      } else if (waits[x.f]) {
+        b.textContent = t('ad_sess_wait'); b.disabled = true;
+      } else {
+        b.textContent = t('ad_sess_get');
+        b.addEventListener('click', function () { cmd(sessDev, 'log.get', { k: 'file', f: x.f }, b); });
+      }
       li.appendChild(b);
       ul.appendChild(li);
+      if (sessOpen === x.f && ps.length) view = { f: x.f, txt: txt, name: nm.textContent };
     });
     sessHost.appendChild(ul);
+    if (!view) return;
+    /* the open session, below the list */
+    var box = el('div', 'sessview');
+    box.appendChild(el('h3', '', view.name));
+    var va = el('div', 'acts'), sv = el('button', 'btn sm', t('ad_sess_save')), cl = el('button', 'btn ghost sm', t('ad_sess_close'));
+    sv.type = cl.type = 'button';
+    sv.addEventListener('click', function () { sessSave(view.f, view.txt); });
+    cl.addEventListener('click', function () { sessOpen = 0; drawSessions(); });
+    va.appendChild(sv); va.appendChild(cl);
+    box.appendChild(va);
+    var pre = el('pre', 'term');
+    pre.setAttribute('tabindex', '0');
+    pre.textContent = view.txt;
+    box.appendChild(pre);
+    sessHost.appendChild(box);
   }
   function termSave(d) {
     var dt = new Date(), p2 = function (n) { return (n < 10 ? '0' : '') + n; };
     var name = d.id + '_terminal_' + dt.getFullYear() + '-' + p2(dt.getMonth() + 1) + '-' + p2(dt.getDate()) + '_' +
                p2(dt.getHours()) + p2(dt.getMinutes()) + '.txt';
     /* as racun.html's export: octet-stream + BOM, so an iPhone saves a real .txt */
-    var blob = new Blob(['\uFEFF', termText(term.rows.filter(function (r) { return r.id > term.cut; }))], { type: 'application/octet-stream' });
+    var blob = new Blob(['﻿', termText(term.rows.filter(function (r) { return r.id > term.cut && r.k !== 'file'; }))], { type: 'application/octet-stream' });
     var a = document.createElement('a');
     a.href = URL.createObjectURL(blob); a.download = name; a.style.display = 'none';
     document.body.appendChild(a); a.click();
@@ -1532,6 +1641,7 @@
       ka.appendChild(b);
     });
     kc.appendChild(ka);
+    kc.appendChild(el('p', 'small', t('ad_budi')));
     if (busyWith(det, 'log.get')) kc.appendChild(el('p', 'small', t('ad_term_wait')));
     if (!tm.pre) { tm.pre = el('pre', 'term'); tm.pre.setAttribute('tabindex', '0'); tm.pre.setAttribute('aria-label', t('ad_term')); }
     kc.appendChild(tm.pre);

@@ -1,13 +1,13 @@
 {
   "product": "HuntersFeeder",
-  "ver": "3.2.2",
-  "file": "HuntersFeeder-3.2.2.hfu",
-  "size": 1341097,
-  "sha256": "2c0dd77415be7d03c5b05bbb3fd2a4df57c1dd76f17cd8d5b37fce1b9ead4245",
+  "ver": "3.2.3",
+  "file": "HuntersFeeder-3.2.3.hfu",
+  "size": 1342233,
+  "sha256": "a830d0d2f7ef11f8cd04558c726a5759901c57bb23af5489a3ec50ea927bc884",
   "date": "2026-12-15",
   "key": 1,
   "notes": {
-    "sl": "Krmilnik, ki je buden, vsaki 2 minuti prevzame nove ukaze s portala. Zanesljivejša posodobitev prek mobilnih podatkov.",
-    "en": "An awake feeder takes new portal commands every 2 minutes. A more reliable update over mobile data."
+    "sl": "Posodobitev prek mobilnih podatkov se zdaj zares namesti. Ko je portal odprt, se krmilnik javi vsako minuto. Tihi SMS BUDI ga zbudi brez odgovora.",
+    "en": "Updates over mobile data now really install. With the portal open the feeder checks in every minute. A silent SMS WAKE (BUDI) wakes it with no reply."
   }
 }

@@ -1225,7 +1225,7 @@ function pairCodeOf(s) {
    account): its history, settings, commands, portal notes and who could see it. The
    key row (device_keys) is the caller's business. */
 const DEVICE_DATA = ["device_access", "device_state", "device_samples", "device_log", "device_cfg", "device_cmds", "device_prefs",
-                     "device_term", "device_fw"];
+                     "device_term", "device_fw", "device_watch"];
 function forgetDevice(d, id) {
   return DEVICE_DATA.map(t => d.prepare("DELETE FROM " + t + " WHERE device_id = ?").bind(id));
 }
@@ -1288,6 +1288,17 @@ const SYNC_CLOCK_S = 600;
 const SYNC_MAX_EVENTS = 100;
 const SYNC_MAX_CMDS = 10;                 // per answer; done[] may report twice as many
 const SYNC_NEXT_S = 1800;
+/* (2026-12-15, owner choice "C": "da me naprava ne ignorira") While somebody with access has
+   the feeder open in the portal (deviceRoute GETs mark device_watch), next_s is WATCH_NEXT_S,
+   and for WATCH_HOLD_S after the last look. Firmware 3.2.3+ follows it (not under 60 s, not on
+   a weak battery); 3.2.0-3.2.2 ignore next_s. 60 an hour stays under SYNCS_PER_HOUR. */
+const WATCH_NEXT_S = 60;
+const WATCH_HOLD_S = 300;
+/* (2026-12-15) 3.2.0-3.2.2 went to deep sleep before the restart into an update they had
+   downloaded and checked, and the bootloader's fast wake (SKIP_VALIDATE_IN_DEEP_SLEEP) started
+   the old slot again: their "rolled back" means "never started". A restart (sys.reboot) starts
+   the new slot, so the Worker sends one after such a report (deviceSync). 3.2.3 restarts itself. */
+const FW_SLEPT_BEFORE_RESTART = /^3\.2\.[0-2]$/;
 const SYNC_KEEP_DAYS = 400;
 const SYNC_CAPS = ["part", "log", "fw"];
 const LIVE_SYNCS_PER_HOUR = 400;          // "V živo": a request every 10 s for at most 30 min
@@ -1494,10 +1505,23 @@ async function syncTake(d, key, id, r, prev, now, nowS, sigIn) {
     stmts.push(d.prepare("UPDATE device_cfg SET acked_rev = ?, ack = ?, acked = ? WHERE device_id = ? AND ? > acked_rev AND ? <= rev")
       .bind(r.ack.rev, JSON.stringify({ ok, bad: no }), nowS, id, r.ack.rev, r.ack.rev));
   }
+  let sleptUpdate = 0;                      // a fw.update 3.2.0-3.2.2 called "rolled back" (FW_SLEPT_BEFORE_RESTART)
   for (const x of r.done || []) {
     if (!isObj(x) || !Number.isInteger(x.id)) continue;
     stmts.push(d.prepare("UPDATE device_cmds SET status = ?, done = ?, result = ? WHERE id = ? AND device_id = ? AND status IN ('sent','expired')")
       .bind(x.ok === true ? "ok" : "fail", nowS, x.r === undefined ? null : clean(x.r, 64), x.id, id));
+    if (x.ok !== true && typeof x.r === "string" && /^rolled back/.test(x.r) && FW_SLEPT_BEFORE_RESTART.test(String(r.fw || ""))) sleptUpdate = x.id;
+  }
+  if (sleptUpdate) {
+    /* the restart that starts the downloaded slot; once, and only for an update this feeder had */
+    stmts.push(d.prepare("INSERT INTO device_cmds (device_id, cmd, args, made_by, created, expires) SELECT ?, 'sys.reboot', '{}', NULL, ?, ? " +
+                         "WHERE EXISTS (SELECT 1 FROM device_cmds WHERE id = ? AND device_id = ? AND cmd = 'fw.update') " +
+                         "AND NOT EXISTS (SELECT 1 FROM device_cmds WHERE device_id = ? AND cmd = 'sys.reboot' AND status IN ('wait','sent'))")
+                 .bind(id, nowS, nowS + CMD_TTL_S, sleptUpdate, id, id),
+               d.prepare("INSERT INTO device_term (device_id, t, k, f, a, b, txt) VALUES (?,?,?,?,?,?,?)")
+                 .bind(id, nowS, "srv", null, 0, 0, "Portal: the update was downloaded and checked, but firmware " + clean(String(r.fw), 16) +
+                       " slept before its restart and woke on the old version. The portal restarts the feeder now: " +
+                       "the new version starts and runs its self-test.\n"));
   }
   if (syncs % 97 === 0) {                   // now and then: forget what is older than 400 days
     const old = nowS - SYNC_KEEP_DAYS * 86400;
@@ -1519,15 +1543,25 @@ async function syncTake(d, key, id, r, prev, now, nowS, sigIn) {
       if (Array.isArray(w) && w[1] > cfg.acked_rev && CLOUD_CFG[k] && CLOUD_CFG[k](w[0])) set[k] = w[0];
     out.cfg = { rev: cfg.rev, set };
   }
-  const cmds = (await d.prepare("SELECT id, cmd, args, expires FROM device_cmds WHERE device_id = ? AND status IN ('wait','sent') " +
-                                "AND expires > ? ORDER BY id LIMIT ?").bind(id, nowS, SYNC_MAX_CMDS).all()).results || [];
+  let cmds = (await d.prepare("SELECT id, cmd, args, expires FROM device_cmds WHERE device_id = ? AND status IN ('wait','sent') " +
+                              "AND expires > ? ORDER BY id LIMIT ?").bind(id, nowS, SYNC_MAX_CMDS).all()).results || [];
+  /* (2026-12-15, owner: two sessions asked for, the second came back "another one first")
+     The feeder runs one log.get at a time, and skips any id at or under the highest it has
+     seen: so the answer stops before a second log.get, and that one (with what follows it)
+     goes once the first one's done is in. */
+  {
+    const logs = cmds.filter(c => c.cmd === "log.get");
+    if (logs.length > 1) cmds = cmds.filter(c => c.id < logs[1].id);
+  }
   if (cmds.length) {
     await d.prepare("UPDATE device_cmds SET status = 'sent', sent = ? WHERE device_id = ? AND status = 'wait' AND id <= ?")
       .bind(nowS, id, cmds[cmds.length - 1].id).run();
   }
   out.cmd = cmds.map(c => ({ id: c.id, c: c.cmd, a: JSON.parse(c.args || "{}"), exp: c.expires }));
   out.next_s = intIn(15, 1440)(state["cloud.sync_min"]) ? state["cloud.sync_min"] * 60 : SYNC_NEXT_S;
-  logLine("device_sync", { id, seq: r.seq, ev: evs.length, cfg: out.cfg ? out.cfg.rev : 0, cmd: cmds.length });
+  const watch = await d.prepare("SELECT until FROM device_watch WHERE device_id = ?").bind(id).first();
+  if (watch && watch.until > nowS) out.next_s = Math.min(out.next_s, WATCH_NEXT_S);   // somebody has it open in the portal
+  logLine("device_sync", { id, seq: r.seq, ev: evs.length, cfg: out.cfg ? out.cfg.rev : 0, cmd: cmds.length, next: out.next_s });
   return signedJson(key, r.seq, out, 200, sigIn);
 }
 
@@ -1942,6 +1976,11 @@ async function deviceRoute(request, d, s, m, id, what, now) {
   const acc = await d.prepare("SELECT role, since FROM device_access WHERE device_id = ? AND account_id = ?").bind(id, s.account_id).first();
   if (!acc) return json({ error: "device" }, 404);
   const nowS = Math.floor(now / 1000);
+  /* (2026-12-15) somebody has this feeder open: next_s WATCH_NEXT_S for WATCH_HOLD_S (deviceSync).
+     Written at most once a minute per feeder. */
+  if (m === "GET" && (!what || what === "term"))
+    await d.prepare("INSERT INTO device_watch (device_id, until) VALUES (?, ?) ON CONFLICT(device_id) DO UPDATE SET until = excluded.until " +
+                    "WHERE device_watch.until < excluded.until - 60").bind(id, nowS + WATCH_HOLD_S).run();
   if (m === "GET" && !what) {
     const asked = parseInt(new URL(request.url).searchParams.get("days") || "30", 10);
     const days = Math.min(Math.max(Number.isFinite(asked) ? asked : 30, 1), SYNC_KEEP_DAYS);
@@ -2238,6 +2277,8 @@ const SCHEMA = [
   "CREATE INDEX IF NOT EXISTS device_cmds_by_device ON device_cmds (device_id, status)",
   "CREATE TABLE IF NOT EXISTS device_prefs (device_id TEXT NOT NULL, account_id INTEGER NOT NULL REFERENCES accounts(id), " +
     "prefs TEXT NOT NULL DEFAULT '{}', PRIMARY KEY (device_id, account_id))",
+  /* (2026-12-15) until when somebody has the feeder open in the portal (WATCH_NEXT_S) */
+  "CREATE TABLE IF NOT EXISTS device_watch (device_id TEXT PRIMARY KEY, until INTEGER NOT NULL)",
   /* Firmware 3.2 (plan/oddaljeno-upravljanje-3.2-2026-12-15.md): device_term, what the
      feeder's log sent for the portal's terminal (k ram | ls | file; a, b its own log
      positions or the file's bytes), at most TERM_KEEP_BYTES per feeder; device_fw, how

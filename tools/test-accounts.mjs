@@ -1519,6 +1519,69 @@ console.log("2026-12-15: one log.get at a time, the restart 3.2.0-3.2.2 slept th
   env = envBefore;
 }
 
+console.log("2026-12-15: the log detail (log.cloud_lvl, firmware 3.2.4), the terminal's filters, the download's rate");
+{
+  freshIp();
+  const envBefore = env;
+  env = Object.assign({}, env, { DEVICE_REPORT_KEY: KEY_HEX, DEVICE_KEY_WRAP: WRAP_HEX });
+  const own = (await mailLogin("podrobno@example.si")).json;
+  const api = (m, p, body) => call(m, p, { token: own.token, body });
+  const f = feeder("HF-0032C0", "9");
+  ok((await pairOk(f, own.token)).status === 204, "(a feeder paired and confirmed)");
+  const P = "/api/device/HF-0032C0";
+  let r = await sync(f, { fw: "3.2.3" });
+  r = await api("POST", P + "/cfg", { set: { "log.cloud_lvl": 0 } });
+  ok(r.status === 400 && r.json.error === "fw" && r.json.key === "log.cloud_lvl" && r.json.need === "3.2.4",
+     "3.2.3 does not know it: refused (it would wait for the feeder forever)", r.json);
+  for (const v of [-1, 5, 1.5, "1", null, true])
+    ok((await api("POST", P + "/cfg", { set: { "log.cloud_lvl": v } })).status === 400, "log.cloud_lvl " + JSON.stringify(v) + ": 400");
+  r = await sync(f, { fw: "3.2.4", state: { "log.cloud_lvl": 1 } });
+  r = await api("POST", P + "/cfg", { set: { "log.cloud_lvl": 0 } });
+  ok(r.status === 200 && r.json.cfg.pending.join() === "log.cloud_lvl" && r.json.cfg.want["log.cloud_lvl"] === 0,
+     "3.2.4: taken, waiting for the feeder", r.json.cfg);
+  ok(portalCfgVal(r.json.cfg && { cfg: r.json.cfg, state: { "log.cloud_lvl": 1 } }, "log.cloud_lvl") === 0, "the portal shows the value sent, not the old one");
+  r = await sync(f, { fw: "3.2.4" });
+  ok(JSON.stringify(r.json.cfg) === JSON.stringify({ rev: 1, set: { "log.cloud_lvl": 0 } }), "the feeder gets it", r.json.cfg);
+  r = await sync(f, { fw: "3.2.4", ack: { rev: 1, ok: ["log.cloud_lvl"] }, state: { "log.cloud_lvl": 0 } });
+  const det = (await api("GET", P)).json;
+  ok(det.cfg.pending.length === 0 && det.state["log.cloud_lvl"] === 0, "acknowledged: the state says low", det.cfg);
+  env = envBefore;
+
+  /* the terminal's filters: a line's topic from its tag, a line without one goes with the one above */
+  const hp = portal();
+  const txt = "── dnevnik · 12:40 ──\n📶 [NET] registered\n✉️ [SMS] IN #0 \"INFO\"\n⚠️ [SMS] send failed\n🚀 [BOOT] Error ring: 2\n" +
+              "   1  2026-12-15 03:06  E_MOTOR_JAM  0\n📡 [ESP32]-->[SIM7070G]: AT+CSQ\n📡 [SIM:INFO] busy\n💾 [LOGFS] saved\n" +
+              "☁️ [CLOUD] exchange\n⚙️ [MOTOR] init\n🔋 [BATT] 3675 mV\n🛰️ [GNSS] fix\n\t📍 setup(): 📍 loop(): \n❌ [OTA] bad\n";
+  const cats = hp.lineCats(txt.split("\n").slice(0, -1)).map(c => c[0] + (c[1] ? "!" : ""));
+  ok(cats.join() === "hdr,net,sms,sms!,sys,sys,modem,modem,store,cloud,feed,power,gps,sys,cloud!",
+     "topics: [NET] net, [SMS] sms (⚠️ a fault too), the error table goes with [BOOT], [SIM:INFO] modem, 📍 sys", cats.join());
+  let fl = hp.filterText(txt, []);
+  ok(fl.txt === txt && fl.hid === 0 && fl.n.sms === 2 && fl.n.bad === 2 && fl.n.sys === 3, "nothing off: the text as it is", fl.n);
+  fl = hp.filterText(txt, ["net", "modem", "cloud", "store", "feed", "power", "gps", "sys", "bad"]);
+  ok(fl.txt === "── dnevnik · 12:40 ──\n✉️ [SMS] IN #0 \"INFO\"\n⚠️ [SMS] send failed\n" && fl.hid === 12,
+     "only SMS: the heading stays, the rest hidden", JSON.stringify(fl.txt));
+  fl = hp.filterText(txt, ["net", "sms", "modem", "cloud", "store", "feed", "power", "gps", "sys"]);
+  ok(fl.txt === "── dnevnik · 12:40 ──\n⚠️ [SMS] send failed\n❌ [OTA] bad\n", "only faults and warnings: from every topic", JSON.stringify(fl.txt));
+  fl = hp.filterText(txt, ["sms"]);
+  ok(fl.txt.includes("⚠️ [SMS] send failed") && !fl.txt.includes("IN #0"), "SMS off, faults on: the SMS fault still shows");
+  /* the session's header line names it */
+  const inf = hp.sessInfo("HuntersFeeder session 000404 | part 2\nfw 3.2.3 | x | boot #250 | reset: SW\n---- log ----\n" +
+                          "🚀 [BOOT] x\n[ERROR] E_OTA_FAIL 11\n---- end: deep sleep (RING) | 20 s\n");
+  ok(inf.fw === "3.2.3" && inf.boot === "250" && inf.part === "2" && inf.err === "E_OTA_FAIL" && inf.end === "deep sleep (RING)",
+     "a session's name: firmware, boot, part, first fault, its end", inf);
+  /* the update's rate and time left: from what the page saw lately, else since the start */
+  const fw = { file: "u.hfu", size: 1300000, got: 650000, t0: 1000, t: 1500 };
+  let di = hp.dlInfo(fw, 1510, []);
+  ok(di.pct === 50 && di.rate === 1300 && di.eta === 500 && di.stale === 10, "average since the start: 1300 B/s, 500 s to go", di);
+  di = hp.dlInfo(fw, 1510, [[1400, 520000], [1500, 650000]]);
+  ok(di.rate === 1300 && di.eta === 500, "two looks 100 s apart: the same rate", di);
+  di = hp.dlInfo(fw, 1510, [[1490, 640000], [1500, 650000]]);
+  ok(di.rate === 1300, "looks under 30 s apart: the average", di);
+  di = hp.dlInfo({ file: "u.hfu", size: 100, got: 0, t0: 0, t: 0 }, 50, []);
+  ok(di.rate === 0 && di.eta === null, "nothing yet: no rate, no time", di);
+  ok(hp.dur(42) === "42 s" && hp.dur(600) === "10 min" && hp.dur(3900) === "1 h 5 min", "durations", [hp.dur(42), hp.dur(600), hp.dur(3900)]);
+}
+
 console.log("the other routes still answer");
 {
   freshIp();

@@ -211,6 +211,21 @@ body.app-on .acct{max-width:none;padding:0;min-height:0}
 .diag .when{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:14.5px;min-width:200px}
 .diag .grow{word-break:break-word}
 .sess h3{margin-top:14px}
+/* (2026-12-15) the terminal's topic filters, "follow the end", the log detail (firmware 3.2.4) */
+.tcats{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;margin:14px 0 2px}
+.tcats .tlab{font-size:14.5px;color:var(--ink2);margin-right:2px}
+.tcat{display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border:1px solid var(--line);border-radius:999px;font-size:14.5px;
+  color:var(--ink2);cursor:pointer;user-select:none;min-height:36px}
+.tcat input{accent-color:var(--gold);margin:0;width:17px;height:17px}
+.tcat:has(input:not(:checked)){opacity:.5}
+.tcat:has(input:focus-visible){outline:2px solid var(--gold);outline-offset:2px}
+.tcat.bad{border-color:rgba(229,123,107,.55)}
+.tcn{font-size:12.5px;color:var(--ink3);font-variant-numeric:tabular-nums}
+.tfollow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin-top:4px}
+.tfollow .sw{min-height:40px;font-size:15.5px}
+.lvlbox{margin:2px 0 10px}
+.lvlends span{flex:1;text-align:center} .lvlends span:first-child{text-align:left} .lvlends span:last-child{text-align:right}
+.sessview{margin-top:14px;padding-top:4px;border-top:1px solid var(--line)}
 a.advlink{display:flex;align-items:center;gap:10px;color:var(--ink2);text-decoration:none;font-size:16.5px}
 a.advlink svg{width:20px;height:20px}
 @media (min-width:860px){ a.advlink{display:none} }

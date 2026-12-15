@@ -1,6 +1,19 @@
 [
   {
     "product": "HuntersFeeder",
+    "ver": "3.2.4",
+    "file": "HuntersFeeder-3.2.4.hfu",
+    "size": 1343785,
+    "sha256": "6f72332ff10072e8b8f4d670d9eebca413deea5efc294df2072ebfe800834a21",
+    "date": "2026-12-15",
+    "key": 1,
+    "notes": {
+      "sl": "Portal: nastavitev Podrobnost dnevnika pove krmilniku, koliko dnevnika naj pošlje (manj podatkov, nižji stroški). Terminal ima filtre po sklopih.",
+      "en": "Portal: the Log detail setting tells the feeder how much of its log to send (less data, lower cost). The terminal filters by topic."
+    }
+  },
+  {
+    "product": "HuntersFeeder",
     "ver": "3.2.3",
     "file": "HuntersFeeder-3.2.3.hfu",
     "size": 1342233,
@@ -62,7 +75,8 @@
     "notes": {
       "sl": "Brisanje napak in ponovni zagon v dnevniku; odprava zagozdenega motorja. Aplikacija takoj naloži podatke in deluje med preverjanjem nove različice (brez shranjevanja). Nove ikone.",
       "en": "Clear errors and restart from the log; clear a jammed motor. The app loads at once and works during the new-version check (no saving). New icons, a moving chart grid, seconds."
-    }
+    },
+    "gone": true
   },
   {
     "product": "HuntersFeeder",

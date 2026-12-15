@@ -133,6 +133,30 @@
       ad_sess_hint: 'Prenesi lahko več sej naenkrat: krmilnik jih pošlje eno za drugo. Prenesena seja se odpre tukaj spodaj.',
       ad_budi: 'Krmilnik spi? Pošlji mu SMS BUDI: od različice 3.2.3 ne odgovori, zato nič ne stane. Ko je portal odprt, se 3.2.3 javi vsako minuto.',
       ad_k_ram: 'dnevnik', ad_k_srv: 'portal', ad_k_ls: 'seznam sej', ad_k_file: 'seja %F',
+      ad_flt: 'Prikaži:', ad_flt_all: 'Vse', ad_flt_none: 'Nič', ad_flt_hid: 'Filter skriva %N vrstic.',
+      ad_flt_p: 'Filter velja le na tej strani; Napake in opozorila pokaže vse vrstice z ❌ ali ⚠️, tudi iz sklopov, ki niso obkljukani.',
+      ad_cat_net: 'Omrežje in signal', ad_cat_modem: 'Modem (AT)', ad_cat_sms: 'SMS', ad_cat_cloud: 'Oblak in posodobitve',
+      ad_cat_store: 'Shramba', ad_cat_feed: 'Hranjenje', ad_cat_power: 'Napajanje in spanje', ad_cat_gps: 'Lokacija (GPS)',
+      ad_cat_sys: 'Sistem in zagon', ad_cat_bad: 'Napake in opozorila',
+      ad_follow: 'Sledi koncu', ad_toend: 'Na konec ↓',
+      ad_held: 'Osveževanje je zadržano, ker je izbrano besedilo. Ko izbiro opustiš, se nadaljuje.',
+      ad_copy: 'Kopiraj', ad_copied: 'Prikazano besedilo je kopirano.', ad_copy_err: 'Kopiranje ni uspelo: besedilo je označeno, pritisni Ctrl+C.',
+      ad_cleared: 'Zaslon počiščen ob %T. Novi dnevnik se prikaže tukaj.', ad_showall: 'Pokaži vse',
+      ad_lvl: 'Podrobnost pošiljanja',
+      ad_lvl_p: 'Koliko dnevnika krmilnik pošlje portalu (Pridobi dnevnik, V živo). Manj podrobnosti pomeni manj prenesenih podatkov, ki jih plačaš. Shranjene seje gredo vedno cele.',
+      ad_lvl_0: 'Nizko', ad_lvl_1: 'Srednje', ad_lvl_2: 'Visoko', ad_lvl_3: 'Zelo visoko', ad_lvl_4: 'Največ',
+      ad_lvl_h0: 'Napake, opozorila in izidi: okoli 10–40 vrstic na vklop.', ad_lvl_h1: 'Vsi dogodki: okoli 40–100 vrstic na vklop.',
+      ad_lvl_h2: 'Dogodki in koraki: okoli 100–300 vrstic na vklop.', ad_lvl_h3: 'Še ukazi in odgovori modema brez rutinskih OK: okoli 500 vrstic na vklop.',
+      ad_lvl_h4: 'Vse, kar krmilnik zapiše: 1000 vrstic in več na vklop.',
+      ad_lvl_old: 'Nastavitev potrebuje program 3.2.4 (krmilnik ima %V). Do takrat krmilnik pošilja vse.',
+      ad_lvl_sent: 'Shranjeno. Krmilnik nastavitev prevzame ob naslednjem stiku.', ad_lvl_bad: 'Krmilnik nastavitve ni sprejel: %R',
+      q_sent: 'Naročeno ob %T. Krmilnik ukaz izvede ob naslednjem stiku%N.', q_next: ' (predvidoma ob %T)', q_next0: ' (najkasneje v %M min)',
+      q_sleep: ' Če spi, mu pošlji SMS BUDI.', q_fw: 'Krmilnik potrebuje program %V ali novejši.',
+      ad_get_wait: 'Dnevnik naročen …', ad_ls_wait: 'Seznam naročen …', ad_boot_wait: 'Zagon naročen …', ad_live_cur: '%M min (teče)',
+      ad_live_q: '%M min (čaka)',
+      ad_dl_rate: '%R/s · še približno %E', ad_dl_when: 'začetek ob %T · zadnji del %A',
+      ad_dl_stall: 'Zadnji del je prišel %A. Prenos morda stoji; krmilnik ga sam nadaljuje, ko se omrežje popravi.',
+      u_s: '%N s', u_m: '%N min', u_h: '%H h %M min',
       ad_diag: 'Diagnostika', ad_syncs: 'Stikov s portalom', ad_seen: 'Zadnji stik', ad_none: 'Krmilnik še ni poslal stanja.',
       ad_more: 'Napredno: posodobitev, ponovni zagon, terminal',
       c_boot: 'Ponovni zagon', c_upd: 'Posodobitev na %V', c_log: 'Dnevnik', c_ls: 'Seznam sej', c_file: 'Seja %F',
@@ -240,6 +264,30 @@
       ad_sess_hint: 'You can ask for several sessions at once: the feeder sends them one after another. A downloaded session opens below.',
       ad_budi: 'Feeder asleep? Text it BUDI (or WAKE): from version 3.2.3 it does not answer, so it costs nothing. With the portal open, 3.2.3 checks in every minute.',
       ad_k_ram: 'log', ad_k_srv: 'portal', ad_k_ls: 'session list', ad_k_file: 'session %F',
+      ad_flt: 'Show:', ad_flt_all: 'All', ad_flt_none: 'None', ad_flt_hid: 'The filter hides %N lines.',
+      ad_flt_p: 'The filter works on this page only; Faults and warnings shows every line with ❌ or ⚠️, also from topics that are not ticked.',
+      ad_cat_net: 'Network and signal', ad_cat_modem: 'Modem (AT)', ad_cat_sms: 'SMS', ad_cat_cloud: 'Cloud and updates',
+      ad_cat_store: 'Storage', ad_cat_feed: 'Feeding', ad_cat_power: 'Power and sleep', ad_cat_gps: 'Location (GPS)',
+      ad_cat_sys: 'System and boot', ad_cat_bad: 'Faults and warnings',
+      ad_follow: 'Follow the end', ad_toend: 'To the end ↓',
+      ad_held: 'Refreshing is on hold while text is selected. It goes on once you let go of the selection.',
+      ad_copy: 'Copy', ad_copied: 'The text shown is copied.', ad_copy_err: 'Could not copy: the text is selected, press Ctrl+C.',
+      ad_cleared: 'Screen cleared at %T. The new log shows here.', ad_showall: 'Show all',
+      ad_lvl: 'Detail sent',
+      ad_lvl_p: 'How much of its log the feeder sends to the portal (Get the log, Live). Less detail means less mobile data, which you pay for. Saved sessions always go whole.',
+      ad_lvl_0: 'Low', ad_lvl_1: 'Medium', ad_lvl_2: 'High', ad_lvl_3: 'Extra high', ad_lvl_4: 'Max',
+      ad_lvl_h0: 'Faults, warnings and results: about 10–40 lines a power-on.', ad_lvl_h1: 'Every event: about 40–100 lines a power-on.',
+      ad_lvl_h2: 'Events and steps: about 100–300 lines a power-on.', ad_lvl_h3: 'Also the modem\'s commands and replies without the routine OKs: about 500 lines a power-on.',
+      ad_lvl_h4: 'Everything the feeder logs: 1000 lines and more a power-on.',
+      ad_lvl_old: 'This setting needs software 3.2.4 (the feeder has %V). Until then the feeder sends everything.',
+      ad_lvl_sent: 'Saved. The feeder takes it at its next contact.', ad_lvl_bad: 'The feeder refused the setting: %R',
+      q_sent: 'Asked at %T. The feeder carries it out at its next contact%N.', q_next: ' (expected at %T)', q_next0: ' (within %M min)',
+      q_sleep: ' If it sleeps, text it BUDI.', q_fw: 'The feeder needs software %V or newer.',
+      ad_get_wait: 'Log asked for …', ad_ls_wait: 'List asked for …', ad_boot_wait: 'Restart asked for …', ad_live_cur: '%M min (on)',
+      ad_live_q: '%M min (waiting)',
+      ad_dl_rate: '%R/s · about %E to go', ad_dl_when: 'started at %T · last piece %A',
+      ad_dl_stall: 'The last piece came %A. The download may be stuck; the feeder goes on by itself once the network is back.',
+      u_s: '%N s', u_m: '%N min', u_h: '%H h %M min',
       ad_diag: 'Diagnostics', ad_syncs: 'Contacts with the portal', ad_seen: 'Last contact', ad_none: 'The feeder has not sent its status yet.',
       ad_more: 'Advanced: update, restart, terminal',
       c_boot: 'Restart', c_upd: 'Update to %V', c_log: 'Log', c_ls: 'Session list', c_file: 'Session %F',
@@ -513,6 +561,10 @@
   }
   function drawDev(d, det) {
     var p = $('devPane');
+    /* (2026-12-15, owner: "na vsake toliko časa skoči do konca gor") Drawn again every few
+       seconds in Napredno: held at its height meanwhile, so .pbody's scroll is not cut short
+       by an empty pane and the page stays where the owner was reading. */
+    p.style.minHeight = p.offsetHeight + 'px';
     p.textContent = '';
     ({ over: drawOver, feed: drawFeed, dev: drawDevice, adv: drawAdv })[route.sec](p, d, det);
     if (grey(d)) ghostify(p, d);
@@ -521,6 +573,7 @@
       note.appendChild(el('p', '', t('g_wait')));
       p.insertBefore(note, p.firstChild);
     }
+    p.style.minHeight = '';
   }
   /* Everything drawn goes grey and still (only the range and settings tabs still switch);
      on top, lit, what to do next. */
@@ -747,7 +800,28 @@
     });
     return ul;
   }
-  function cmd(d, c, a, btn) {
+  /* (2026-12-15, owner: "določeni gumbi ne naredijo ničesar") A button's answer stands next to
+     it (slot) and outlives the page's redraws for 15 min; without a slot, #cmdMsg as before. */
+  var notes = {};
+  function note(slot, dev, txt, cls) { notes[slot] = { dev: dev, txt: txt, cls: cls, t: nowS() }; }
+  function noteEl(slot, d) {
+    var n = notes[slot], m = el('p', 'msg');
+    m.setAttribute('role', 'status');
+    m.setAttribute('data-slot', slot);
+    if (n && n.dev === d.id && nowS() - n.t < 900) { m.textContent = n.txt; m.className = 'msg ' + n.cls; }
+    return m;
+  }
+  function showNote(slot) {
+    var n = notes[slot], m = document.querySelector('.msg[data-slot="' + slot + '"]');
+    if (m && n) { m.textContent = n.txt; m.className = 'msg ' + n.cls; }
+  }
+  /* "Naročeno ob 12:40. Krmilnik ukaz izvede ob naslednjem stiku (predvidoma ob 12:55)." */
+  function queuedText(d, det) {
+    var nc = nextCall(d, det);
+    var tail = nc ? t('q_next').replace('%T', when(nc, false)) : t('q_next0').replace('%M', syncMin(det));
+    return t('q_sent').replace('%T', when(nowS(), false)).replace('%N', tail) + (fwAtLeast(d, '3.2.3') ? t('q_sleep') : '');
+  }
+  function cmd(d, c, a, btn, slot) {
     btn.disabled = true;
     api('POST', '/api/device/' + d.id + '/cmd', { c: c, a: a }).then(function (r) {
       btn.disabled = false;
@@ -755,12 +829,19 @@
       if (r.status === 401) return signedOut();
       if (r.status === 200) {
         patchAll(d.id, function (x) { x.cmds = r.body.cmds; });
+        if (slot) note(slot, d.id, queuedText(d, cache[d.id + '|' + daysFor(route.sec)]), 'ok');
         redraw();
+        if (slot) return showNote(slot);
         m = $('cmdMsg');
         if (m) { m.textContent = t('sent_ok'); m.className = 'msg ok'; }
         return;
       }
-      if (m) { m.textContent = r.body.error === 'queue' ? t('q_full') : t('save_err'); m.className = 'msg err'; }
+      var why = r.body && r.body.error === 'queue' ? t('q_full') : r.body && r.body.error === 'fw' ? t('q_fw').replace('%V', r.body.need || '') : t('save_err');
+      if (slot) { note(slot, d.id, why, 'err'); return showNote(slot); }
+      if (m) { m.textContent = why; m.className = 'msg err'; }
+    }, function () {
+      btn.disabled = false;
+      if (slot) { note(slot, d.id, t('save_err'), 'err'); showNote(slot); }
     });
   }
 
@@ -898,7 +979,7 @@
     'sms.alert_level': intIn(0, 3), 'sms.alert_level_others': intIn(0, 3), 'sms.day_cap': intIn(5, 50, 5),
     'sys.name': function (v) { return typeof v === 'string' && v === v.trim() && new TextEncoder().encode(v).length <= 32 && !/[\u0000-\u001f\u007f]/.test(v); },
     'gnss.enabled': isB, 'geo.enabled': isB, 'geo.radius_m': intIn(10, 2000), 'pwr.mode': intIn(0, 2),
-    'cloud.sync_min': intIn(15, 1440), 'cloud.share_pos': isB
+    'cloud.sync_min': intIn(15, 1440), 'cloud.share_pos': isB, 'log.cloud_lvl': intIn(0, 4)
   };
   var LV = [[0, 'o_lvl0'], [1, 'o_lvl1'], [2, 'o_lvl2'], [3, 'o_lvl3']];
   var SYNC_OPTS = [15, 30, 60, 120, 240, 720, 1440];
@@ -1340,6 +1421,31 @@
     if (!fw || !fw.size || (c && c.a && fw.file !== c.a.f)) return null;
     return Math.min(100, Math.floor(fw.got * 100 / fw.size));
   }
+  /* (2026-12-15, owner: "hitrost prenosa, status bar in predviden čas do konca") The rate from
+     what this page saw in the last 5 min (seen: [[t, got]]), else the average since the start;
+     eta in s; stale = s since the last piece. */
+  var dlSeen = {};
+  function dlInfo(fw, now, seen) {
+    if (!fw || !fw.size) return null;
+    var rate = 0, pts = (seen || []).filter(function (x) { return x[0] >= (fw.t || now) - 300; });
+    if (pts.length > 1 && pts[pts.length - 1][0] - pts[0][0] >= 30) rate = (pts[pts.length - 1][1] - pts[0][1]) / (pts[pts.length - 1][0] - pts[0][0]);
+    if (!(rate > 0) && fw.t > fw.t0) rate = fw.got / (fw.t - fw.t0);
+    var left = Math.max(0, fw.size - fw.got);
+    return { pct: Math.min(100, Math.floor(fw.got * 100 / fw.size)), rate: rate > 0 ? rate : 0,
+             eta: rate > 0 ? Math.round(left / rate) : null, stale: fw.t ? Math.max(0, now - fw.t) : null };
+  }
+  function dlNote(fw) {
+    if (!fw || !fw.t) return;
+    var k = fw.file, h = dlSeen[k] = dlSeen[k] || [];
+    if (!h.length || h[h.length - 1][0] !== fw.t) h.push([fw.t, fw.got]);
+    if (h.length > 60) h.splice(0, h.length - 60);
+  }
+  function dur(sec) {
+    if (sec < 90) return t('u_s').replace('%N', Math.max(1, Math.round(sec)));
+    if (sec < 3600) return t('u_m').replace('%N', Math.round(sec / 60));
+    return t('u_h').replace('%H', Math.floor(sec / 3600)).replace('%M', Math.round((sec % 3600) / 60));
+  }
+  function bytesText(b) { return b >= 1048576 ? num(b / 1048576, 2) + ' MB' : b >= 1024 ? num(b / 1024, 1) + ' KB' : num(b) + ' B'; }
   /* "V živo": the newest live command decides. until = when it ends (0 = off), wait = not taken yet */
   function liveState(det, now) {
     var cs = (det.cmds || []).filter(function (c) { return c.c === 'live'; });
@@ -1366,19 +1472,132 @@
     });
     return out;
   }
-  var term = { dev: null, last: 0, rows: [], cut: 0, pre: null, busy: false };
+  var term = { dev: null, last: 0, rows: [], cut: 0, pre: null, busy: false, follow: true };
   function termFor(id) {
-    if (term.dev !== id) { term = { dev: id, last: 0, rows: [], cut: 0, pre: null, busy: false }; sessKnown = null; sessOpen = 0; }
+    if (term.dev !== id) { term = { dev: id, last: 0, rows: [], cut: 0, pre: null, busy: false, follow: true }; sessKnown = null; sessOpen = 0; sessView = null; }
     return term;
   }
+  /* ---- the topics a line belongs to (2026-12-15, owner: "dodaj opcije za izbiro signal,
+     omrežje, SMS, shramba ... to filtrira sporočila; lahko jih obkljukamo več. Kateri so
+     obkljukani je le filter na spletni strani") From its tag ([NET], [SMS] ...); a line with
+     none belongs with the line above it (a table, a reply that goes on). Faults and warnings
+     (❌ ⚠️ ⌛ 🚨) add a line to whatever else is ticked. Kept in this browser. */
+  var TERM_CATS = ['net', 'modem', 'sms', 'cloud', 'store', 'feed', 'power', 'gps', 'sys', 'bad'];
+  var TAG_CAT = {};
+  [['net', 'NET LTE TELEM NET_ICCID_LEN'], ['modem', 'SIM7070G ESP32 SIM URC'], ['sms', 'SMS'],
+   ['cloud', 'CLOUD OTA WEBUPD'], ['store', 'STORE LOGFS FLASH-LOG LOG'], ['feed', 'MOTOR FEED IR HOPPER'],
+   ['power', 'BATT SLEEP BROWNOUT SAFETY PWR'], ['gps', 'GNSS GEO']].forEach(function (x) {
+    x[1].split(' ').forEach(function (g) { TAG_CAT[g] = x[0]; });
+  });
+  var TAG_RX = /^\s*[^\s[]{0,8}\s*\[([A-Z][A-Z0-9_/-]*)/, BAD_RX = /❌|⚠|⌛|🚨|\[ERROR\]/;
+  /* each line: [topic, fault?]; a "── dnevnik · 12:40 ──" heading: ['hdr'] */
+  function lineCats(lines) {
+    var prev = 'sys';
+    return lines.map(function (l) {
+      if (/^── /.test(l)) { prev = 'sys'; return ['hdr', false]; }
+      var m = TAG_RX.exec(l), c = m ? TAG_CAT[m[1]] || 'sys' : /^\s*📍/.test(l) ? 'sys' : prev;
+      prev = c;
+      return [c, BAD_RX.test(l)];
+    });
+  }
+  /* the text through the filter: {txt, hid: lines hidden, n: {topic: lines}} */
+  function filterText(txt, off) {
+    var lines = String(txt || '').split('\n'), cats = lineCats(lines), hid = 0, n = {};
+    var vis = lines.map(function (l, i) {
+      var c = cats[i];
+      if (c[0] === 'hdr' || l === '') return true;
+      n[c[0]] = (n[c[0]] || 0) + 1;
+      if (c[1]) n.bad = (n.bad || 0) + 1;
+      var v = off.indexOf(c[0]) < 0 || (c[1] && off.indexOf('bad') < 0);
+      if (!v) hid++;
+      return v;
+    });
+    /* with a filter on, a heading whose piece shows nothing goes too */
+    for (var i = lines.length - 1, any = false; i >= 0; i--) {
+      if (cats[i][0] === 'hdr') { vis[i] = !off.length || any; any = false; }
+      else if (vis[i] && lines[i] !== '') any = true;
+    }
+    return { txt: lines.filter(function (l, j) { return vis[j]; }).join('\n'), hid: hid, n: n };
+  }
+  var catOff = (function () { try { var v = JSON.parse(localStorage.getItem('hf_tcat_off') || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; } })();
+  function setCatOff(list) { catOff = list; try { localStorage.setItem('hf_tcat_off', JSON.stringify(list)); } catch (e) { /* private mode */ } }
+  function catChips(onChange) {
+    var box = el('div', 'tcats');
+    box.setAttribute('role', 'group'); box.setAttribute('aria-label', t('ad_flt'));
+    box.appendChild(el('span', 'tlab', t('ad_flt')));
+    TERM_CATS.forEach(function (c) {
+      var lab = el('label', 'tcat' + (c === 'bad' ? ' bad' : '')), cb = el('input'), k = el('span', 'tcn');
+      cb.type = 'checkbox'; cb.checked = catOff.indexOf(c) < 0; cb.setAttribute('data-cat', c);
+      cb.addEventListener('change', function () {
+        setCatOff(catOff.filter(function (x) { return x !== c; }).concat(cb.checked ? [] : [c]));
+        onChange();
+      });
+      k.setAttribute('data-cat', c);
+      lab.appendChild(cb); lab.appendChild(el('span', '', t('ad_cat_' + c))); lab.appendChild(k);
+      box.appendChild(lab);
+    });
+    [['ad_flt_all', function () { return []; }], ['ad_flt_none', function () { return TERM_CATS.slice(); }]].forEach(function (x) {
+      var b = el('button', 'btn ghost sm', t(x[0]));
+      b.type = 'button';
+      b.addEventListener('click', function () {
+        setCatOff(x[1]());
+        box.querySelectorAll('input[data-cat]').forEach(function (cb) { cb.checked = catOff.indexOf(cb.getAttribute('data-cat')) < 0; });
+        onChange();
+      });
+      box.appendChild(b);
+    });
+    return box;
+  }
+  function paintCounts(box, n) {
+    if (box) box.querySelectorAll('.tcn').forEach(function (k) { var v = n[k.getAttribute('data-cat')] || 0; k.textContent = v ? num(v) : ''; });
+  }
+  /* (2026-12-15, owner: "terminal na vsake toliko časa skoči do konca gor, če ga berem ali
+     kopiram je to problematično") The page is drawn again every few seconds; the <pre> is
+     kept, its place remembered (top, follow) and put back, new text is added at the end
+     instead of replacing it, and nothing is touched while text in it is selected. */
+  function selIn(node) {
+    var s = window.getSelection ? window.getSelection() : null;
+    return !!(node && s && !s.isCollapsed && s.rangeCount && node.contains(s.getRangeAt(0).commonAncestorContainer));
+  }
+  function setText(pre, txt) {
+    var cur = pre.getAttribute('data-len') === null ? null : pre.textContent;
+    if (cur === txt) return;
+    if (cur && txt.length > cur.length && txt.slice(0, cur.length) === cur) pre.appendChild(document.createTextNode(txt.slice(cur.length)));
+    else pre.textContent = txt;
+    pre.setAttribute('data-len', String(txt.length));
+  }
+  function keepPlace(pre, st) {
+    pre.addEventListener('scroll', function () {
+      if (!pre.isConnected || !pre.clientHeight) return;
+      var atEnd = pre.scrollHeight - pre.scrollTop - pre.clientHeight < 24;
+      st.top = pre.scrollTop;
+      if (st.follow !== atEnd) { st.follow = atEnd; if (st.onFollow) st.onFollow(); }
+    });
+  }
+  function putPlace(pre, st) {
+    if (!pre || !pre.isConnected) return;
+    if (st.follow) pre.scrollTop = pre.scrollHeight;
+    else if (Math.abs(pre.scrollTop - (st.top || 0)) > 2) pre.scrollTop = st.top || 0;
+  }
+  var heldNow = false;
+  document.addEventListener('selectionchange', function () {
+    if (!heldNow || selIn(term.pre) || selIn(sessHost)) return;
+    heldNow = false;
+    if (advDirty) { advDirty = false; redraw(); } else { termPaint(); drawSessions(); }
+  });
+  function termShown() { return term.rows.filter(function (r) { return r.id > term.cut && r.k !== 'file'; }); }
   function termPaint() {
     var tm = term;
     if (!tm.pre) return;
-    var atEnd = tm.pre.scrollHeight - tm.pre.scrollTop - tm.pre.clientHeight < 40;
-    var shown = tm.rows.filter(function (r) { return r.id > tm.cut && r.k !== 'file'; });   /* sessions: drawSessions */
-    tm.pre.textContent = shown.length ? termText(shown) : t('ad_term_empty');
-    if (atEnd || !tm.painted) tm.pre.scrollTop = tm.pre.scrollHeight;
-    tm.painted = true;
+    if (selIn(tm.pre)) { heldNow = true; if (tm.ui) tm.ui.held.hidden = false; return; }
+    if (tm.ui) tm.ui.held.hidden = true;
+    var shown = termShown(), f = filterText(shown.length ? termText(shown) : '', catOff);
+    if (tm.ui) {
+      paintCounts(tm.ui.chips, f.n);
+      tm.ui.hid.textContent = f.hid ? t('ad_flt_hid').replace('%N', num(f.hid)) : '';
+    }
+    setText(tm.pre, shown.length ? f.txt : tm.cut ? t('ad_cleared').replace('%T', when(tm.cutT || nowS(), false)) : t('ad_term_empty'));
+    putPlace(tm.pre, tm);
   }
   /* reads what is new; up to 5 pages of 200 rows at once */
   function termFetch(id, pages) {
@@ -1398,7 +1617,7 @@
     return step(pages || 5).then(function (g) { tm.busy = false; if (g) { termPaint(); drawSessions(); } return g; },
                                   function () { tm.busy = false; return false; });
   }
-  var sessHost = null, sessDev = null, sessOpen = 0, sessKnown = null;
+  var sessHost = null, sessDev = null, sessOpen = 0, sessKnown = null, sessView = null;
   /* (2026-12-15, owner: "pričakoval sem, da se spodaj pojavi okno odpri sejo / prenesi sejo,
      z imenom napake") A saved session no longer pours into the terminal: its pieces (term rows
      k file) are put together here, named from its own header and first [ERROR] line, and open
@@ -1434,29 +1653,42 @@
     else if ((m = /^.*❌.*$/m.exec(body))) i.err = m[0].trim().slice(0, 80);
     return i;
   }
-  function sessSave(f, txt) {
-    var blob = new Blob(['﻿', txt], { type: 'application/octet-stream' });
+  function saveTxt(name, txt) {
+    /* as racun.html's export: octet-stream + BOM, so an iPhone saves a real .txt */
+    var blob = new Blob(['\ufeff', txt], { type: 'application/octet-stream' });
     var a = document.createElement('a');
-    a.href = URL.createObjectURL(blob); a.download = (sessDev ? sessDev.id + '_' : '') + 'seja_' + f + '.txt'; a.style.display = 'none';
+    a.href = URL.createObjectURL(blob); a.download = name; a.style.display = 'none';
     document.body.appendChild(a); a.click();
     setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 120000);
   }
+  function sessSave(f, txt) { saveTxt((sessDev ? sessDev.id + '_' : '') + 'seja_' + f + '.txt', txt); }
+  /* copies what a <pre> shows; where the browser refuses, selects it for Ctrl+C */
+  function copyPre(pre, slot, d) {
+    var txt = pre ? pre.textContent : '';
+    function sel() { var r = document.createRange(); r.selectNodeContents(pre); var s = window.getSelection(); s.removeAllRanges(); s.addRange(r); }
+    var done = function (ok) { if (!ok) sel(); note(slot, d.id, t(ok ? 'ad_copied' : 'ad_copy_err'), ok ? 'ok' : 'err'); showNote(slot); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(function () { done(true); }, function () { done(false); });
+    else done(false);
+  }
   function drawSessions() {
     if (!sessHost || !term.dev) return;
+    if (selIn(sessHost)) { heldNow = true; return; }
     var ls = null;
     for (var i = term.rows.length - 1; i >= 0; i--) if (term.rows[i].k === 'ls') { ls = term.rows[i]; break; }
+    /* the open session's box is kept across drawings (its <pre> keeps its place) */
+    if (sessView && sessView.box && sessView.box.parentNode) sessView.box.parentNode.removeChild(sessView.box);
     sessHost.textContent = '';
     var files = ls ? lsFiles(ls.txt) : [], have = {};
     term.rows.forEach(function (r) { if (r.k === 'file') have[r.f] = true; });
-    /* a session that just came opens by itself */
+    /* a session that just came opens by itself (a copy: the list below takes from `have`) */
     if (sessKnown) Object.keys(have).forEach(function (f) { if (!sessKnown[f]) sessOpen = Number(f); });
-    sessKnown = have;
+    sessKnown = Object.assign({}, have);
     files.forEach(function (x) { delete have[x.f]; });
     /* sessions that came but are no longer on the feeder's list stay viewable */
     Object.keys(have).forEach(function (f) { files.push({ f: Number(f), size: 0, fault: true, gone: true }); });
     files.sort(function (x, y) { return x.f - y.f; });
     sessHost.appendChild(el('h3', '', t('ad_sess')));
-    if (!files.length) { sessHost.appendChild(el('p', 'small', t('ad_sess_none'))); return; }
+    if (!files.length) { sessHost.appendChild(el('p', 'small', t('ad_sess_none'))); sessView = null; return; }
     if (ls) sessHost.appendChild(el('p', 'small', t('ad_sess_at').replace('%T', when(ls.t))));
     sessHost.appendChild(el('p', 'small', t('ad_sess_hint')));
     var det = sessDev ? cache[sessDev.id + '|' + daysFor('adv')] : null;
@@ -1486,44 +1718,51 @@
       b.type = 'button';
       if (ps.length) {
         b.textContent = sessOpen === x.f ? t('ad_sess_close') : t('ad_sess_open');
+        b.setAttribute('aria-expanded', String(sessOpen === x.f));
         b.addEventListener('click', function () { sessOpen = sessOpen === x.f ? 0 : x.f; drawSessions(); });
       } else if (waits[x.f]) {
         b.textContent = t('ad_sess_wait'); b.disabled = true;
       } else {
         b.textContent = t('ad_sess_get');
-        b.addEventListener('click', function () { cmd(sessDev, 'log.get', { k: 'file', f: x.f }, b); });
+        b.addEventListener('click', function () { cmd(sessDev, 'log.get', { k: 'file', f: x.f }, b, 'sess'); });
       }
       li.appendChild(b);
       ul.appendChild(li);
-      if (sessOpen === x.f && ps.length) view = { f: x.f, txt: txt, name: nm.textContent };
+      if (sessOpen === x.f && ps.length) view = { f: x.f, txt: txt, name: t('ad_sess_n').replace('%N', x.f) + (bits.length ? ' · ' + bits.join(' · ') : '') };
     });
     sessHost.appendChild(ul);
-    if (!view) return;
-    /* the open session, below the list */
-    var box = el('div', 'sessview');
-    box.appendChild(el('h3', '', view.name));
-    var va = el('div', 'acts'), sv = el('button', 'btn sm', t('ad_sess_save')), cl = el('button', 'btn ghost sm', t('ad_sess_close'));
-    sv.type = cl.type = 'button';
-    sv.addEventListener('click', function () { sessSave(view.f, view.txt); });
+    if (sessDev) sessHost.appendChild(noteEl('sess', sessDev));
+    if (!view) { sessView = null; return; }
+    /* the open session, below the list: the same box and <pre> while it stays open */
+    if (!sessView || sessView.f !== view.f) {
+      var box = el('div', 'sessview'), pre = el('pre', 'term');
+      pre.setAttribute('tabindex', '0');
+      sessView = { f: view.f, box: box, pre: pre, follow: false, top: 0 };
+      keepPlace(pre, sessView);
+    }
+    var sv0 = sessView, bx = sv0.box;
+    bx.textContent = '';
+    bx.appendChild(el('h3', '', view.name));
+    var va = el('div', 'acts'), sv = el('button', 'btn sm', t('ad_sess_save')), cp = el('button', 'btn ghost sm', t('ad_copy')),
+        cl = el('button', 'btn ghost sm', t('ad_sess_close'));
+    sv.type = cp.type = cl.type = 'button';
+    var fv = filterText(view.txt, catOff);
+    sv.addEventListener('click', function () { sessSave(view.f, fv.txt); });
+    cp.addEventListener('click', function () { copyPre(sv0.pre, 'sess', sessDev); });
     cl.addEventListener('click', function () { sessOpen = 0; drawSessions(); });
-    va.appendChild(sv); va.appendChild(cl);
-    box.appendChild(va);
-    var pre = el('pre', 'term');
-    pre.setAttribute('tabindex', '0');
-    pre.textContent = view.txt;
-    box.appendChild(pre);
-    sessHost.appendChild(box);
+    va.appendChild(sv); va.appendChild(cp); va.appendChild(cl);
+    bx.appendChild(va);
+    if (fv.hid) bx.appendChild(el('p', 'small', t('ad_flt_hid').replace('%N', num(fv.hid))));
+    setText(sv0.pre, fv.txt);
+    bx.appendChild(sv0.pre);
+    sessHost.appendChild(bx);
+    putPlace(sv0.pre, sv0);
   }
   function termSave(d) {
     var dt = new Date(), p2 = function (n) { return (n < 10 ? '0' : '') + n; };
     var name = d.id + '_terminal_' + dt.getFullYear() + '-' + p2(dt.getMonth() + 1) + '-' + p2(dt.getDate()) + '_' +
                p2(dt.getHours()) + p2(dt.getMinutes()) + '.txt';
-    /* as racun.html's export: octet-stream + BOM, so an iPhone saves a real .txt */
-    var blob = new Blob(['﻿', termText(term.rows.filter(function (r) { return r.id > term.cut && r.k !== 'file'; }))], { type: 'application/octet-stream' });
-    var a = document.createElement('a');
-    a.href = URL.createObjectURL(blob); a.download = name; a.style.display = 'none';
-    document.body.appendChild(a); a.click();
-    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 120000);
+    saveTxt(name, filterText(termText(termShown()), catOff).txt);
   }
   var latestFw = null;
   function loadLatest() {
@@ -1533,9 +1772,50 @@
     return latestFw;
   }
   function busyWith(det, c) { return (det.cmds || []).some(function (x) { return x.c === c && (x.status === 'wait' || x.status === 'sent'); }); }
+  function busyArg(det, c, k) {
+    return (det.cmds || []).some(function (x) { return x.c === c && x.a && x.a.k === k && (x.status === 'wait' || x.status === 'sent'); });
+  }
+  /* (firmware 3.2.4, owner: "low medium high extra high max kot slider, ta pove ploščici kako
+     detailno naj pošilja ... količina podatkov je plačljiva") log.cloud_lvl, stored on the
+     feeder; sent the moment the slider is let go (HuntersFeeder-V3 docs/cloud.md §12). */
+  function lvlBox(d, det) {
+    var box = el('div', 'fld lvlbox'), ok = fwAtLeast(d, '3.2.4'), cfg = det.cfg || {};
+    var v = cfgVal(det, 'log.cloud_lvl');
+    if (typeof v !== 'number' || v < 0 || v > 4) v = ok ? 1 : 4;
+    var head = el('div', 'sldhead'), lab = el('label', '', t('ad_lvl')), out = el('span', 'sldval'), r = el('input', 'sld');
+    lab.htmlFor = 'f_log_cloud_lvl';
+    head.appendChild(lab); head.appendChild(out);
+    box.appendChild(head);
+    r.type = 'range'; r.id = 'f_log_cloud_lvl'; r.min = 0; r.max = 4; r.step = 1; r.value = v; r.disabled = !ok || d.role !== 'owner';
+    var hint = el('div', 'hint');
+    var paint = function () { var n = Number(r.value); out.textContent = t('ad_lvl_' + n); hint.textContent = t('ad_lvl_h' + n); r.setAttribute('aria-valuetext', t('ad_lvl_' + n)); };
+    paint();
+    r.addEventListener('input', paint);
+    r.addEventListener('change', function () {
+      var n = Number(r.value);
+      r.disabled = true;
+      api('POST', '/api/device/' + d.id + '/cfg', { set: { 'log.cloud_lvl': n } }).then(function (res) {
+        r.disabled = false;
+        if (res.status === 401) return signedOut();
+        if (res.status === 200) { patchAll(d.id, function (x) { x.cfg = res.body.cfg; }); note('lvl', d.id, t('ad_lvl_sent'), 'ok'); redraw(); return showNote('lvl'); }
+        note('lvl', d.id, res.body && res.body.error === 'fw' ? t('q_fw').replace('%V', res.body.need || '3.2.4') : t('save_err'), 'err');
+        showNote('lvl');
+      }, function () { r.disabled = false; note('lvl', d.id, t('save_err'), 'err'); showNote('lvl'); });
+    });
+    box.appendChild(r);
+    var ends = el('div', 'sldends lvlends');
+    [0, 1, 2, 3, 4].forEach(function (n) { ends.appendChild(el('span', '', t('ad_lvl_' + n))); });
+    box.appendChild(ends);
+    box.appendChild(hint);
+    box.appendChild(el('div', 'hint', ok ? t('ad_lvl_p') : t('ad_lvl_old').replace('%V', d.fw || '?')));
+    if (cfg.pending && cfg.pending.indexOf('log.cloud_lvl') >= 0) { var w = el('div', 'st'); w.appendChild(el('span', 'chip warn', t('p_wait'))); box.appendChild(w); }
+    else if (cfg.ack && cfg.ack.bad && cfg.ack.bad['log.cloud_lvl']) { var bd = el('div', 'st'); bd.appendChild(el('span', 'chip bad', t('ad_lvl_bad').replace('%R', cfg.ack.bad['log.cloud_lvl']))); box.appendChild(bd); }
+    box.appendChild(noteEl('lvl', d));
+    return box;
+  }
   /* while Napredno is open: the terminal every 5 s when something is coming (V živo, a log
      asked for, an update), else every 30 s; the commands' state with it */
-  var advTimer = null, advN = 0;
+  var advTimer = null, advN = 0, advDirty = false;
   function advPoll(on) {
     if (!on) { if (advTimer) { clearInterval(advTimer); advTimer = null; } return; }
     if (advTimer) return;
@@ -1548,7 +1828,12 @@
       if (!hot && advN % 6) return;
       termFetch(id, 2);
       if (advN % 3 && hot) return;
-      load(id, daysFor('adv')).then(function (fresh) { if (fresh && active && route.dev === id && route.sec === 'adv') { devHead(devById(id), fresh); drawDev(devById(id), fresh); } });
+      load(id, daysFor('adv')).then(function (fresh) {
+        if (!fresh || !active || route.dev !== id || route.sec !== 'adv') return;
+        devHead(devById(id), fresh);
+        if (selIn(term.pre) || selIn(sessHost)) { advDirty = true; heldNow = true; return; }
+        drawDev(devById(id), fresh);
+      });
     }, 5000);
   }
   function drawAdv(p, d, det) {
@@ -1570,11 +1855,18 @@
     (det.cmds || []).some(function (c) { if (c.c === 'fw.update' && (c.status === 'wait' || c.status === 'sent')) { upCmd = c; return true; } return false; });
     if (upCmd) {
       var pc = upCmd.status === 'sent' ? fwPct(det.fwjob, upCmd) : null, bar = el('div', 'pbar'), fill = el('span');
+      if (pc !== null) dlNote(det.fwjob);
+      var di = pc !== null ? dlInfo(det.fwjob, nowS(), dlSeen[det.fwjob.file]) : null;
       fill.style.width = (pc || 0) + '%';
       bar.appendChild(fill);
+      bar.setAttribute('role', 'progressbar'); bar.setAttribute('aria-valuemin', '0'); bar.setAttribute('aria-valuemax', '100');
+      bar.setAttribute('aria-valuenow', String(pc || 0));
       up.appendChild(bar);
       up.appendChild(el('p', 'small', pc === null ? t('ad_dl_wait') :
-        t('ad_dl').replace('%P', pc).replace('%G', num(det.fwjob.got / 1048576, 2)).replace('%S', num(det.fwjob.size / 1048576, 2))));
+        t('ad_dl').replace('%P', pc).replace('%G', num(det.fwjob.got / 1048576, 2)).replace('%S', num(det.fwjob.size / 1048576, 2)) +
+        (di && di.rate ? ' · ' + t('ad_dl_rate').replace('%R', bytesText(di.rate)).replace('%E', di.eta !== null ? dur(di.eta) : '?') : '')));
+      if (di && det.fwjob.t0) up.appendChild(el('p', 'small', t('ad_dl_when').replace('%T', when(det.fwjob.t0, false)).replace('%A', ago(det.fwjob.t))));
+      if (di && di.stale !== null && di.stale > 180 && pc < 100) up.appendChild(alertBox('warn', t('ad_dl_stall').replace('%A', ago(det.fwjob.t))));
     } else if (ok32) {
       var info = el('p', 'small', t('load'));
       up.appendChild(info);
@@ -1591,37 +1883,43 @@
           if (!window.confirm(t('ad_upd_q').replace('%V', L.ver).replace('%S', mb))) return;
           var a = { v: L.ver, f: L.file, s: L.size };
           if (!newer) a.o = true;
-          cmd(d, 'fw.update', a, b);
+          cmd(d, 'fw.update', a, b, 'upd');
         });
         ua.appendChild(b);
       });
       up.appendChild(el('p', 'small', t('ad_upd_note')));
     }
+    up.appendChild(noteEl('upd', d));
     /* restart */
     tc.appendChild(el('h3', '', t('ad_boot')));
-    var ra = el('div', 'acts'), rb = el('button', 'btn ghost sm', t('ad_boot_go'));
-    rb.type = 'button'; rb.disabled = !ok32 || busyWith(det, 'sys.reboot');
-    rb.addEventListener('click', function () { if (window.confirm(t('ad_boot_q'))) cmd(d, 'sys.reboot', {}, rb); });
+    var bootWait = busyWith(det, 'sys.reboot');
+    var ra = el('div', 'acts'), rb = el('button', 'btn ghost sm', t(bootWait ? 'ad_boot_wait' : 'ad_boot_go'));
+    rb.type = 'button'; rb.disabled = !ok32 || bootWait;
+    rb.addEventListener('click', function () { if (window.confirm(t('ad_boot_q'))) cmd(d, 'sys.reboot', {}, rb, 'boot'); });
     ra.appendChild(rb);
     tc.appendChild(ra);
+    tc.appendChild(noteEl('boot', d));
     /* V živo */
     var lv = liveState(det);
     tc.appendChild(el('h3', '', t('ad_live')));
     tc.appendChild(el('p', 'small', lv.until ? t('ad_live_on').replace('%T', when(lv.until, false)) : lv.wait ? t('ad_live_wait') : t('ad_live_p')));
-    var la = el('div', 'acts');
+    var la = el('div', 'acts'), lc = (det.cmds || []).filter(function (c) { return c.c === 'live'; })[0];
+    var lm = (lv.until || lv.wait) && lc && lc.a ? lc.a.m : 0;
     [5, 15, 30].forEach(function (m) {
-      var b = el('button', 'btn ghost sm', t('ad_live_m').replace('%M', m));
+      var on = lm === m, b = el('button', on ? 'btn sm' : 'btn ghost sm', t(on ? (lv.wait ? 'ad_live_q' : 'ad_live_cur') : 'ad_live_m').replace('%M', m));
       b.type = 'button'; b.disabled = !ok32;
-      b.addEventListener('click', function () { cmd(d, 'live', { m: m }, b); });
+      b.setAttribute('aria-pressed', String(on));
+      b.addEventListener('click', function () { cmd(d, 'live', { m: m }, b, 'live'); });
       la.appendChild(b);
     });
     if (lv.until || lv.wait) {
-      var lo = el('button', 'btn sm', t('ad_live_off'));
+      var lo = el('button', 'btn ghost sm', t('ad_live_off'));
       lo.type = 'button';
-      lo.addEventListener('click', function () { cmd(d, 'live', { m: 0 }, lo); });
+      lo.addEventListener('click', function () { cmd(d, 'live', { m: 0 }, lo, 'live'); });
       la.appendChild(lo);
     }
     tc.appendChild(la);
+    tc.appendChild(noteEl('live', d));
     tc.appendChild(el('p', 'small', t('act_note').replace('%M', syncMin(det)) + (fwAtLeast(d, '3.1.3') ? ' ' + t('p_sms') : '')));
     tc.appendChild(msg);
     tc.appendChild(cmdRows(d, det));
@@ -1629,27 +1927,54 @@
     /* 2. the terminal */
     var tm = termFor(d.id), kc = el('div', 'card');
     kc.appendChild(el('h2', '', t('ad_term')));
+    kc.appendChild(lvlBox(d, det));
+    var logWait = busyArg(det, 'log.get', 'ram'), lsWait = busyArg(det, 'log.get', 'ls');
     var ka = el('div', 'acts');
-    [['ad_get', function (b) { cmd(d, 'log.get', { k: 'ram' }, b); }, 'btn sm'],
-     ['ad_ls', function (b) { cmd(d, 'log.get', { k: 'ls' }, b); }, 'btn ghost sm'],
-     ['ad_save', function () { termSave(d); }, 'btn ghost sm'],
-     ['ad_clear', function () { term.cut = term.last; termPaint(); }, 'btn ghost sm']].forEach(function (x, i) {
+    [[logWait ? 'ad_get_wait' : 'ad_get', function (b) { cmd(d, 'log.get', { k: 'ram' }, b, 'term'); }, 'btn sm', !ok32 || logWait],
+     [lsWait ? 'ad_ls_wait' : 'ad_ls', function (b) { cmd(d, 'log.get', { k: 'ls' }, b, 'term'); }, 'btn ghost sm', !ok32 || lsWait],
+     ['ad_copy', function () { copyPre(tm.pre, 'term', d); }, 'btn ghost sm', false],
+     ['ad_save', function () { termSave(d); }, 'btn ghost sm', false],
+     [tm.cut ? 'ad_showall' : 'ad_clear', function () {
+       if (tm.cut) tm.cut = 0; else { tm.cut = tm.last; tm.cutT = nowS(); }
+       redraw();
+     }, 'btn ghost sm', false]].forEach(function (x) {
       var b = el('button', x[2], t(x[0]));
       b.type = 'button';
-      if (i < 2) b.disabled = !ok32;
+      b.disabled = x[3];
       b.addEventListener('click', function () { x[1](b); });
       ka.appendChild(b);
     });
     kc.appendChild(ka);
+    kc.appendChild(noteEl('term', d));
     kc.appendChild(el('p', 'small', t('ad_budi')));
-    if (busyWith(det, 'log.get')) kc.appendChild(el('p', 'small', t('ad_term_wait')));
-    if (!tm.pre) { tm.pre = el('pre', 'term'); tm.pre.setAttribute('tabindex', '0'); tm.pre.setAttribute('aria-label', t('ad_term')); }
+    if (logWait || lsWait) kc.appendChild(el('p', 'small', t('ad_term_wait')));
+    /* the filters, "follow the end", the <pre> kept from the last drawing */
+    if (!tm.pre) {
+      tm.pre = el('pre', 'term'); tm.pre.setAttribute('tabindex', '0'); tm.pre.setAttribute('aria-label', t('ad_term'));
+      keepPlace(tm.pre, tm);
+    }
+    var chips = catChips(function () { termPaint(); drawSessions(); });
+    kc.appendChild(chips);
+    kc.appendChild(el('p', 'small', t('ad_flt_p')));
+    var fr = el('div', 'tfollow'), fl = el('label', 'sw'), fc = el('input'), te = el('button', 'btn ghost sm', t('ad_toend'));
+    fc.type = 'checkbox'; fc.checked = tm.follow;
+    fl.appendChild(fc); fl.appendChild(el('span', '', t('ad_follow')));
+    te.type = 'button'; te.hidden = tm.follow;
+    fc.addEventListener('change', function () { tm.follow = fc.checked; te.hidden = tm.follow; putPlace(tm.pre, tm); });
+    te.addEventListener('click', function () { tm.follow = true; fc.checked = true; te.hidden = true; putPlace(tm.pre, tm); });
+    tm.onFollow = function () { fc.checked = tm.follow; te.hidden = tm.follow; };
+    var hid = el('span', 'small'), held = el('p', 'msg', t('ad_held'));
+    held.hidden = true;
+    fr.appendChild(fl); fr.appendChild(te); fr.appendChild(hid);
+    kc.appendChild(fr);
+    kc.appendChild(held);
+    tm.ui = { chips: chips, hid: hid, held: held };
     kc.appendChild(tm.pre);
-    termPaint();
     sessHost = el('div', 'sess'); sessDev = d;
     kc.appendChild(sessHost);
-    drawSessions();
     p.appendChild(kc);
+    termPaint();
+    drawSessions();
     if (!tm.last && !tm.fetched) { tm.fetched = true; termFetch(d.id, 5); }
     /* 3. diagnostics: every key the feeder sent */
     var dc = el('div', 'card');
@@ -1735,6 +2060,7 @@
     cmdState: cmdState,           /* for tools/test-accounts.mjs */
     cmdName: cmdName, liveState: liveState, fwPct: fwPct, termText: termText, lsFiles: lsFiles,
     cfgVal: cfgVal, fwAtLeast: fwAtLeast, nextCall: nextCall,
+    lineCats: lineCats, filterText: filterText, dlInfo: dlInfo, dur: dur, sessInfo: sessInfo, sessText: sessText,
     init: function (o) { api = o.api; signedOut = o.signedOut; },
     lang: function (l) {
       lang = l;

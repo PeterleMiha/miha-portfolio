@@ -1335,8 +1335,19 @@ const CLOUD_CFG = {
   "geo.radius_m": intIn(10, 2000),
   "pwr.mode": intIn(0, 2),
   "cloud.sync_min": intIn(15, 1440),
-  "cloud.share_pos": isBool
+  "cloud.share_pos": isBool,
+  /* (firmware 3.2.4, owner: "količina podatkov je plačljiva") how much of its log the feeder
+     sends: 0 low, 1 medium, 2 high, 3 extra high, 4 max (HuntersFeeder-V3 docs/cloud.md §12) */
+  "log.cloud_lvl": intIn(0, 4)
 };
+/* A setting an older feeder does not know: it would never take it, and the key would wait
+   (pending) forever. Refused here until the feeder runs this version. */
+const CFG_MIN_FW = { "log.cloud_lvl": "3.2.4" };
+function fwAtLeast(fw, v) {
+  const a = String(fw || "").split(/[.+-]/), b = v.split(".");
+  for (let i = 0; i < 3; i++) { const x = Number(a[i]) || 0, y = Number(b[i]) || 0; if (x !== y) return x > y; }
+  return true;
+}
 const isObj = v => !!v && typeof v === "object" && !Array.isArray(v);
 
 async function deviceSync(request, env) {
@@ -2065,6 +2076,11 @@ async function saveCfg(request, d, s, id, now) {
   if (!b || !isObj(b.set) || !Object.keys(b.set).length) return json({ error: "bad request" }, 400);
   for (const [k, v] of Object.entries(b.set))
     if (!has(CLOUD_CFG, k) || !CLOUD_CFG[k](v)) return json({ error: "value", key: k }, 400);
+  const newer = Object.keys(b.set).filter(k => has(CFG_MIN_FW, k));
+  if (newer.length) {
+    const dev = await d.prepare("SELECT fw FROM devices WHERE id = ?").bind(id).first();
+    for (const k of newer) if (!fwAtLeast(dev && dev.fw, CFG_MIN_FW[k])) return json({ error: "fw", key: k, need: CFG_MIN_FW[k] }, 400);
+  }
   const nowS = Math.floor(now / 1000);
   for (let i = 0; i < 3; i++) {
     const row = await d.prepare("SELECT rev, want FROM device_cfg WHERE device_id = ?").bind(id).first();

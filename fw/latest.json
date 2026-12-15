@@ -1,13 +1,13 @@
 {
   "product": "HuntersFeeder",
-  "ver": "3.2.0",
-  "file": "HuntersFeeder-3.2.0.hfu",
-  "size": 1340953,
-  "sha256": "74187d62577be3ae00314df893fb2953e53f34c287186ce657ad4ecc99551edd",
+  "ver": "3.2.1",
+  "file": "HuntersFeeder-3.2.1.hfu",
+  "size": 1341001,
+  "sha256": "0a3c4c0288c42b8921e1752582521885984b190fcb2ecb85d6bd820d09e20f49",
   "date": "2026-12-15",
   "key": 1,
   "notes": {
-    "sl": "Portal lahko krmilnik ponovno zažene, prebere dnevnik, ga drži V živo in ga posodobi prek mobilnih podatkov. SMS takoj prevzame spremembe s portala.",
-    "en": "The portal can restart the feeder, read its log, keep it live and update it over mobile data. An SMS makes the feeder take portal changes at once."
+    "sl": "Android: izbira datoteke za posodobitev odpre Datoteke, ne slik. Pošiljanje SMS med odprto aplikacijo ne more več ponovno zagnati krmilnika.",
+    "en": "Android: choosing the update file opens Files, not photos. Sending an SMS while the app is open can no longer restart the feeder."
   }
 }

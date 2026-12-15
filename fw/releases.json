@@ -1,6 +1,19 @@
 [
   {
     "product": "HuntersFeeder",
+    "ver": "3.2.1",
+    "file": "HuntersFeeder-3.2.1.hfu",
+    "size": 1341001,
+    "sha256": "0a3c4c0288c42b8921e1752582521885984b190fcb2ecb85d6bd820d09e20f49",
+    "date": "2026-12-15",
+    "key": 1,
+    "notes": {
+      "sl": "Android: izbira datoteke za posodobitev odpre Datoteke, ne slik. Pošiljanje SMS med odprto aplikacijo ne more več ponovno zagnati krmilnika.",
+      "en": "Android: choosing the update file opens Files, not photos. Sending an SMS while the app is open can no longer restart the feeder."
+    }
+  },
+  {
+    "product": "HuntersFeeder",
     "ver": "3.2.0",
     "file": "HuntersFeeder-3.2.0.hfu",
     "size": 1340953,
@@ -62,7 +75,8 @@
     "notes": {
       "sl": "Motorja ni treba več kalibrirati: krmilnik se ga uči sam. Rumen ! pove, če motor ne dobi dovolj napetosti. Preprostejša stran Kalibracija, iskanje WiFi v živo, jasnejša imena polj.",
       "en": "The motor no longer needs calibrating: the feeder learns it. A yellow ! says when it gets too little voltage. Simpler Calibration page, live WiFi scan, clearer field names."
-    }
+    },
+    "gone": true
   },
   {
     "product": "HuntersFeeder",

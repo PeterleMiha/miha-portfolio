@@ -4,7 +4,7 @@
    ...), the chosen part in the middle, no page scrolling, friendly on a phone;
    feeding history, corn thrown out, battery over time, where the feeders are.
 
-   Routes (location.hash):  #/<HF-xxxxxx>/over | feed | dev     (#/preview/... before any feeder)
+   Routes (location.hash):  #/<HF-xxxxxx>/over | feed | dev | adv   (#/preview/... before any feeder)
                             #/acct/pair | profile | data
    Owner (2026-12-06, "simpler and more useful"): three sections per feeder -
      Pregled   battery, signal, status on top; commands; charts; events
@@ -12,6 +12,10 @@
                the moon after), run time, motor speed, grams in 10 s
      Naprava   name, location, theft protection, SMS alerts, battery and calls,
                more users (soon)
+     Napredno  (firmware 3.2, owner only; plan/oddaljeno-upravljanje-3.2 §3) the 3.2 trials on
+               top (update over mobile data, restart, V živo), the terminal (the feeder's
+               log through GET /api/device/<id>/term), diagnostics. In the sidebar under
+               each feeder; on a phone a link at the bottom of Naprava.
    On a phone: those three and Račun as the bottom tabs, nothing else.
    The account parts are racun.html's own cards (data-sec="pair|profile|data"); the
    feeder parts are drawn here into #devPane.
@@ -106,7 +110,31 @@
       dg_users_p: 'Krmilnik boš lahko delil z drugimi lovci – samo ogled ali tudi upravljanje. Vsak se prijavi s svojim računom.',
       g_name: 'Moj krmilnik', g_chip: 'brez podatkov', g_sub: 'še ni povezan',
       g_note: 'Tako bo videti tvoj krmilnik. Vse je sivo, dokler ga ne povežeš in ne pošlje prvih podatkov.', g_go: 'Poveži napravo',
-      g_wait: 'Krmilnik je povezan in potrjen – upravljaš ga lahko že zdaj. Ukaze in nastavitve prevzame ob prvem stiku: s programom 3.1 se po potrditvi oglasi v nekaj minutah, sicer ob naslednjem rednem javljanju. Stanje, baterija in zgodovina se pokažejo po prvem stiku.'
+      g_wait: 'Krmilnik je povezan in potrjen – upravljaš ga lahko že zdaj. Ukaze in nastavitve prevzame ob prvem stiku: s programom 3.1 se po potrditvi oglasi v nekaj minutah, sicer ob naslednjem rednem javljanju. Stanje, baterija in zgodovina se pokažejo po prvem stiku.',
+      s_adv: 'Napredno', ad_tag: 'Preizkus', ad_try: 'Preizkusi (3.2)',
+      ad_old: 'Napredno upravljanje potrebuje program 3.2.0 ali novejši (krmilnik ima %V). Posodobi ga najprej prek domačega WiFi (Posodobitev programa).',
+      ad_upd: 'Posodobi prek mobilnih podatkov', ad_has: 'Na krmilniku: %V', ad_latest: 'Najnovejši: %V (%S MB)',
+      ad_upd_go: 'Posodobi na %V', ad_upd_again: 'Namesti %V znova', ad_upd_same: 'Krmilnik ima najnovejši program.',
+      ad_upd_q: 'Krmilnik bo prek mobilnih podatkov prenesel program %V (%S MB, okoli 10 min), se ponovno zagnal in preveril novo različico. Če preverjanje ne uspe, se vrne na sedanjo. Nadaljujem?',
+      ad_upd_note: 'Baterija mora imeti vsaj 30 %. Med prenosom krmilnik hrani po urniku in sprejema SMS.',
+      ad_upd_nolatest: 'Podatkov o najnovejši različici ni bilo mogoče naložiti.',
+      ad_dl: 'Prenos %P % (%G od %S MB)', ad_dl_wait: 'Čaka na krmilnik, da začne prenos.',
+      ad_boot: 'Ponovni zagon', ad_boot_go: 'Zaženi znova', ad_boot_q: 'Krmilnik se bo ob naslednjem stiku ponovno zagnal (hranjenje, ki teče, se prej konča). Nadaljujem?',
+      ad_live: 'V živo', ad_live_p: 'Krmilnik ostane buden in se javlja vsakih 10 s; dnevnik se osvežuje sproti. Porabi več baterije.',
+      ad_live_m: '%M min', ad_live_off: 'Ustavi', ad_live_on: 'V živo do %T', ad_live_wait: 'V živo čaka na krmilnik.',
+      ad_term: 'Terminal', ad_get: 'Pridobi dnevnik', ad_ls: 'Shranjene seje', ad_save: 'Shrani .txt', ad_clear: 'Počisti zaslon',
+      ad_term_empty: 'Še ni dnevnika. Pritisni Pridobi dnevnik: krmilnik ga pošlje ob naslednjem stiku.',
+      ad_term_wait: 'Dnevnik čaka na krmilnik …', ad_sess: 'Shranjene seje na krmilniku', ad_sess_get: 'Pridobi',
+      ad_k_ram: 'dnevnik', ad_k_ls: 'seznam sej', ad_k_file: 'seja %F',
+      ad_diag: 'Diagnostika', ad_syncs: 'Stikov s portalom', ad_seen: 'Zadnji stik', ad_none: 'Krmilnik še ni poslal stanja.',
+      ad_more: 'Napredno: posodobitev, ponovni zagon, terminal',
+      c_boot: 'Ponovni zagon', c_upd: 'Posodobitev na %V', c_log: 'Dnevnik', c_ls: 'Seznam sej', c_file: 'Seja %F',
+      c_live: 'V živo %M min', c_liveoff: 'V živo izklop', cs_dl: 'prenos %P %',
+      w_older: 'Krmilnik ima že to ali novejšo različico.', w_rolled: 'Nova različica ni prestala preverjanja; krmilnik se je vrnil na prejšnjo.',
+      w_stall: 'Prenos se je ustavil (slab signal) pri %P.', w_selftest: 'Krmilnik je ravno preverjal novo različico.',
+      w_update: 'Na krmilniku že teče posodobitev.', w_failedbefore: 'Ta različica na tem krmilniku že ni prestala preverjanja.',
+      w_app: 'Posodobitev je bila med prenosom zagnana v aplikaciji (WiFi ima prednost).', w_nofile: 'Datoteke ni na strani.',
+      w_slow: 'Prenos je trajal predolgo (40 min).', w_bigfw: 'Datoteka je prevelika za krmilnik.'
     },
     en: {
       load: 'Loading …', err: 'Could not load the data. Please try again.', retry: 'Try again', refresh: 'Refresh',
@@ -181,10 +209,36 @@
       dg_users_p: 'You will be able to share the feeder with other hunters – view only, or control too. Each signs in with their own account.',
       g_name: 'My feeder', g_chip: 'no data', g_sub: 'not linked yet',
       g_note: 'This is how your feeder will look. Everything stays grey until you link it and it sends its first data.', g_go: 'Link a device',
-      g_wait: 'The feeder is linked and confirmed - you can control it now. It takes commands and settings at its first contact: with software 3.1 it calls within a few minutes of your confirmation, otherwise at its next regular call. Its status, battery and history appear after that first contact.'
+      g_wait: 'The feeder is linked and confirmed - you can control it now. It takes commands and settings at its first contact: with software 3.1 it calls within a few minutes of your confirmation, otherwise at its next regular call. Its status, battery and history appear after that first contact.',
+      s_adv: 'Advanced', ad_tag: 'Trial', ad_try: 'Trials (3.2)',
+      ad_old: 'Advanced control needs software 3.2.0 or newer (the feeder has %V). Update it over your home WiFi first (Software update).',
+      ad_upd: 'Update over mobile data', ad_has: 'On the feeder: %V', ad_latest: 'Newest: %V (%S MB)',
+      ad_upd_go: 'Update to %V', ad_upd_again: 'Install %V again', ad_upd_same: 'The feeder has the newest software.',
+      ad_upd_q: 'The feeder will download software %V over mobile data (%S MB, about 10 min), restart and check the new version. If the check fails, it goes back to the current one. Go on?',
+      ad_upd_note: 'The battery needs at least 30 %. While downloading, the feeder keeps its schedule and takes SMS.',
+      ad_upd_nolatest: 'Could not load the newest version.',
+      ad_dl: 'Downloading %P % (%G of %S MB)', ad_dl_wait: 'Waiting for the feeder to start the download.',
+      ad_boot: 'Restart', ad_boot_go: 'Restart now', ad_boot_q: 'The feeder restarts at its next contact (a running feeding ends first). Go on?',
+      ad_live: 'Live', ad_live_p: 'The feeder stays awake and calls every 10 s; the log refreshes as it goes. Uses more battery.',
+      ad_live_m: '%M min', ad_live_off: 'Stop', ad_live_on: 'Live until %T', ad_live_wait: 'Live is waiting for the feeder.',
+      ad_term: 'Terminal', ad_get: 'Get the log', ad_ls: 'Saved sessions', ad_save: 'Save .txt', ad_clear: 'Clear the screen',
+      ad_term_empty: 'No log yet. Press Get the log: the feeder sends it at its next contact.',
+      ad_term_wait: 'The log is waiting for the feeder …', ad_sess: 'Sessions saved on the feeder', ad_sess_get: 'Get',
+      ad_k_ram: 'log', ad_k_ls: 'session list', ad_k_file: 'session %F',
+      ad_diag: 'Diagnostics', ad_syncs: 'Contacts with the portal', ad_seen: 'Last contact', ad_none: 'The feeder has not sent its status yet.',
+      ad_more: 'Advanced: update, restart, terminal',
+      c_boot: 'Restart', c_upd: 'Update to %V', c_log: 'Log', c_ls: 'Session list', c_file: 'Session %F',
+      c_live: 'Live %M min', c_liveoff: 'Live off', cs_dl: 'downloading %P %',
+      w_older: 'The feeder already has this or a newer version.', w_rolled: 'The new version failed its check; the feeder went back to the previous one.',
+      w_stall: 'The download stopped (weak signal) at %P.', w_selftest: 'The feeder was checking a new version.',
+      w_update: 'An update is already running on the feeder.', w_failedbefore: 'This version already failed its check on this feeder.',
+      w_app: 'An update was started in the app during the download (WiFi wins).', w_nofile: 'The file is not on the website.',
+      w_slow: 'The download took too long (40 min).', w_bigfw: 'The file is too big for the feeder.'
     }
   };
   var SECS = ['over', 'feed', 'dev'], ACCT = ['pair', 'profile', 'data'];
+  /* Napredno (firmware 3.2): a feeder's fourth part, not one of the phone's bottom tabs */
+  function secsOf(d) { return d && !d.ghost && d.role === 'owner' ? SECS.concat('adv') : SECS; }
   /* links from before the three sections (2026-12-06) still land in the right one */
   var OLD_SECS = { feeds: 'over', batt: 'over', set: 'feed', map: 'dev' };
   var ICON = {
@@ -196,6 +250,7 @@
     set: '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
     batt: '<rect x="3" y="7" width="16" height="10" rx="2"/><path d="M21 10v4M6 10v4M9 10v4"/>',
     map: '<path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
+    adv: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M13 15h4"/>',
     pair: '<path d="M12 5v14M5 12h14"/>', profile: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
     data: '<path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/>', more: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
     menu: '<path d="M4 7h16M4 12h16M4 17h16"/>', refresh: '<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>',
@@ -271,7 +326,7 @@
     if (m && OLD_SECS[m[2]]) m[2] = OLD_SECS[m[2]];
     if (m && m[1] === 'acct' && ACCT.indexOf(m[2]) >= 0) return { dev: null, sec: m[2] };
     if (m && m[1] === 'preview' && SECS.indexOf(m[2]) >= 0 && !devs.length) return { dev: 'preview', sec: m[2] };
-    if (m && SECS.indexOf(m[2]) >= 0 && devById(m[1])) return { dev: m[1], sec: m[2] };
+    if (m && devById(m[1]) && secsOf(devById(m[1])).indexOf(m[2]) >= 0) return { dev: m[1], sec: m[2] };
     return devs.length ? { dev: devs[0].id, sec: 'over' } : { dev: null, sec: 'pair' };
   }
   function href(dev, sec) { return '#/' + (dev || 'acct') + '/' + sec; }
@@ -322,7 +377,7 @@
       box.appendChild(a);      /* its sub-link carries aria-current, never the feeder's own line too */
       /* the whole menu shows: a lone feeder (or the grey preview) always open, several
          feeders open the chosen one (owner, 2026-12-06) */
-      if (on || list.length === 1) SECS.forEach(function (s) { box.appendChild(navLink(href(d.id, s), t('s_' + s), s, 'sub' + (grey(d) ? ' ghost' : ''), on && route.sec === s)); });
+      if (on || list.length === 1) secsOf(d).forEach(function (s) { box.appendChild(navLink(href(d.id, s), t('s_' + s), s, 'sub' + (grey(d) ? ' ghost' : ''), on && route.sec === s)); });
     });
     /* until a feeder is linked, Poveži napravo is the one lit item */
     var pl = $('nv_pair');
@@ -344,7 +399,7 @@
       a.href = href(dev, s);
       a.appendChild(icon(s));
       a.appendChild(el('span', '', t('s_' + s)));
-      if (route.dev && route.sec === s) a.setAttribute('aria-current', 'page');
+      if (route.dev && (route.sec === s || (route.sec === 'adv' && s === 'dev'))) a.setAttribute('aria-current', 'page');
       bar.appendChild(a);
     });
     var ac = el('a', devs.length ? '' : 'lit');
@@ -378,7 +433,7 @@
     route = parse();
     $('app').classList.remove('menu');
     if (!route.dev) lastAcct = route.sec;
-    drawNav(); drawTabs(); acctSeg();
+    drawNav(); drawTabs(); acctSeg(); advPoll(route.dev && route.sec === 'adv');
     var acct = !route.dev;
     document.querySelectorAll('#pbody > [data-sec]').forEach(function (s) {
       s.hidden = acct ? s.getAttribute('data-sec') !== route.sec : s.getAttribute('data-sec') !== 'dev';
@@ -442,7 +497,7 @@
   function drawDev(d, det) {
     var p = $('devPane');
     p.textContent = '';
-    ({ over: drawOver, feed: drawFeed, dev: drawDevice })[route.sec](p, d, det);
+    ({ over: drawOver, feed: drawFeed, dev: drawDevice, adv: drawAdv })[route.sec](p, d, det);
     if (grey(d)) ghostify(p, d);
     else if (!d.seen) {                       /* linked, not heard from yet: live, with a word on top */
       var note = el('div', 'card lit ghostnote');
@@ -615,7 +670,11 @@
   }
   function cmdName(c) {
     if (c.c === 'feed.now') return c.a && c.a.s ? t('c_feed').replace('%S', c.a.s) : t('c_feednow');
-    return t({ 'feed.stop': 'c_stop', 'gnss.fix': 'c_fix', sync: 'c_sync' }[c.c] || c.c);
+    var a = c.a || {};
+    if (c.c === 'fw.update') return t('c_upd').replace('%V', a.v || '');
+    if (c.c === 'log.get') return a.k === 'ls' ? t('c_ls') : a.k === 'file' ? t('c_file').replace('%F', a.f) : t('c_log');
+    if (c.c === 'live') return a.m ? t('c_live').replace('%M', a.m) : t('c_liveoff');
+    return t({ 'feed.stop': 'c_stop', 'gnss.fix': 'c_fix', sync: 'c_sync', 'sys.reboot': 'c_boot' }[c.c] || c.c);
   }
   /* (2026-12-14, owner: "Nahrani 3 s - NI USPELO", with nothing to say why) The feeder sends
      why in done (firmware 3.1 cloud.cpp addDone, at most 23 characters, English) and the
@@ -623,22 +682,31 @@
      "motor is flagged JAMMED": every feeding is refused until the jam flag is cleared. */
   var CMD_WHY = [[/^motor is flagged jam/i, 'w_jam'], [/^battery/i, 'w_batt'], [/^(motor is already|another feed)/i, 'w_busy'],
                  [/^motor driver/i, 'w_driver'], [/^expired/i, 'w_expired'], [/^no end of the run/i, 'w_noend'],
-                 [/^gnss_off/i, 'w_gnss'], [/^busy/i, 'w_busy2'], [/^unknown/i, 'w_unknown'], [/^refused/i, 'w_refused']];
+                 [/^gnss_off/i, 'w_gnss'], [/^busy/i, 'w_busy2'], [/^unknown/i, 'w_unknown'], [/^refused/i, 'w_refused'],
+                 /* firmware 3.2 (cloud.cpp fwStart/fwFail/fwBootReport): the update over mobile data */
+                 [/^older/i, 'w_older'], [/^rolled back/i, 'w_rolled'], [/^dl stall/i, 'w_stall'], [/^self-test running/i, 'w_selftest'],
+                 [/^an update runs/i, 'w_update'], [/^failed its test before/i, 'w_failedbefore'], [/^update in the app/i, 'w_app'],
+                 [/^no file/i, 'w_nofile'], [/^too slow/i, 'w_slow'], [/^too big/i, 'w_bigfw']];
   /* a command's status chip and the reason under it: ČAKA / POSLANO / IZVEDENO / POTEKLO / NAPAKA */
-  function cmdState(c) {
+  /* fwjob (optional): the detail's fwjob - an update the feeder is downloading shows how far */
+  function cmdState(c, fwjob) {
     var r = typeof c.result === 'string' ? c.result.trim() : '', why = '';
     if (c.status === 'fail') {
       why = r ? r : t('w_none');
-      for (var i = 0; i < CMD_WHY.length; i++) if (CMD_WHY[i][0].test(r)) { why = t(CMD_WHY[i][1]); break; }
+      for (var i = 0; i < CMD_WHY.length; i++) if (CMD_WHY[i][0].test(r)) { why = t(CMD_WHY[i][1]).replace('%P', (/\d+%/.exec(r) || [''])[0]); break; }
     } else if (c.status === 'expired') why = r ? t('w_expired') : t('w_late');
     var label = t('cs_' + c.status);
     if (c.status === 'ok' && /^\d+ s$/.test(r)) label += ' · ' + r;
+    /* 3.2: now 3.2.1, 12 KB -> 3 KB, live 15 min, restarting - the feeder's own words */
+    else if (c.status === 'ok' && r && /^(fw\.update|log\.get|live|sys\.reboot)$/.test(c.c)) label += ' · ' + r;
+    var dl = c.c === 'fw.update' && c.status === 'sent' ? fwPct(fwjob, c) : null;
+    if (dl !== null) label = t('cs_dl').replace('%P', dl);
     return { label: label, cls: { ok: 'ok', fail: 'bad', expired: 'warn', wait: 'warn', sent: 'warn' }[c.status] || '', why: why };
   }
   function cmdRows(d, det) {
     var ul = el('ul', 'rows');
     (det.cmds || []).slice(0, 5).forEach(function (c) {
-      var li = el('li'), st = cmdState(c), nm = el('span', 'grow', cmdName(c));
+      var li = el('li'), st = cmdState(c, det.fwjob), nm = el('span', 'grow', cmdName(c));
       li.appendChild(el('span', 'when', when(c.created)));
       if (st.why) nm.appendChild(el('small', 'why', st.why));
       li.appendChild(nm);
@@ -1236,6 +1304,250 @@
         ['cloud.sync_min', 'steps', { opts: SYNC_OPTS, def: 1, fmt: syncText, ends: [syncText(15), syncText(1440)] }]] },
       { h: 'dg_users', soon: true, p: 'dg_users_p' }
     ]);
+    /* Napredno has no bottom tab on a phone: its link at the end of Naprava */
+    if (d.role === 'owner' && !d.ghost) {
+      var al = navLink(href(d.id, 'adv'), t('ad_more'), 'adv', 'card advlink');
+      p.appendChild(al);
+    }
+  }
+
+  /* ---------- Napredno (firmware 3.2): trials, terminal, diagnostics ----------
+     plan/oddaljeno-upravljanje-3.2-2026-12-15.md §3. Owner only (worker.js refuses the
+     commands and the terminal to anyone else). What is ready for a trial goes first. */
+  /* how far the feeder's update is, in %: only the file this command asked for */
+  function fwPct(fw, c) {
+    if (!fw || !fw.size || (c && c.a && fw.file !== c.a.f)) return null;
+    return Math.min(100, Math.floor(fw.got * 100 / fw.size));
+  }
+  /* "V živo": the newest live command decides. until = when it ends (0 = off), wait = not taken yet */
+  function liveState(det, now) {
+    var cs = (det.cmds || []).filter(function (c) { return c.c === 'live'; });
+    var c = cs[0];                                    /* the Worker lists the newest first */
+    if (!c || !c.a || !c.a.m) return { until: 0, wait: false };
+    if (c.status === 'wait' || c.status === 'sent') return { until: 0, wait: true };
+    var u = c.status === 'ok' && c.done ? c.done + c.a.m * 60 : 0;
+    return { until: u > (now || nowS()) ? u : 0, wait: false };
+  }
+  /* the terminal's text: each piece the feeder sent under a line saying what and when */
+  function termText(rows) {
+    return rows.map(function (r) {
+      var k = r.k === 'ls' ? t('ad_k_ls') : r.k === 'file' ? t('ad_k_file').replace('%F', r.f) : t('ad_k_ram');
+      var txt = String(r.txt || '');
+      return '── ' + k + ' · ' + when(r.t) + ' ──\n' + txt + (txt && txt.slice(-1) !== '\n' ? '\n' : '');
+    }).join('');
+  }
+  /* the saved sessions in an "ls" answer: "f000123.txt 31022 F" -> [{f: 123, name, size}] */
+  function lsFiles(txt) {
+    var out = [];
+    String(txt || '').split('\n').forEach(function (l) {
+      var m = /^f0*(\d+)\.txt\s+(\d+)/.exec(l.trim());
+      if (m) out.push({ f: Number(m[1]), name: 'f' + m[1] + '.txt', size: Number(m[2]) });
+    });
+    return out;
+  }
+  var term = { dev: null, last: 0, rows: [], cut: 0, pre: null, busy: false };
+  function termFor(id) {
+    if (term.dev !== id) term = { dev: id, last: 0, rows: [], cut: 0, pre: null, busy: false };
+    return term;
+  }
+  function termPaint() {
+    var tm = term;
+    if (!tm.pre) return;
+    var atEnd = tm.pre.scrollHeight - tm.pre.scrollTop - tm.pre.clientHeight < 40;
+    var shown = tm.rows.filter(function (r) { return r.id > tm.cut; });
+    tm.pre.textContent = shown.length ? termText(shown) : t('ad_term_empty');
+    if (atEnd || !tm.painted) tm.pre.scrollTop = tm.pre.scrollHeight;
+    tm.painted = true;
+  }
+  /* reads what is new; up to 5 pages of 200 rows at once */
+  function termFetch(id, pages) {
+    var tm = termFor(id);
+    if (tm.busy) return Promise.resolve(false);
+    tm.busy = true;
+    var got = false;
+    function step(n) {
+      return api('GET', '/api/device/' + id + '/term?after=' + tm.last).then(function (r) {
+        if (term !== tm) return got;
+        if (r.status === 401) { signedOut(); return got; }
+        if (r.status !== 200 || !r.body || !r.body.rows) return got;
+        if (r.body.rows.length) { tm.rows = tm.rows.concat(r.body.rows); tm.last = r.body.last; got = true; }
+        return r.body.rows.length >= 200 && n > 1 ? step(n - 1) : got;
+      });
+    }
+    return step(pages || 5).then(function (g) { tm.busy = false; if (g) { termPaint(); drawSessions(); } return g; },
+                                  function () { tm.busy = false; return false; });
+  }
+  var sessHost = null, sessDev = null;
+  function drawSessions() {
+    if (!sessHost || !term.dev) return;
+    var ls = null;
+    for (var i = term.rows.length - 1; i >= 0; i--) if (term.rows[i].k === 'ls') { ls = term.rows[i]; break; }
+    sessHost.textContent = '';
+    var files = ls ? lsFiles(ls.txt) : [];
+    if (!files.length) return;
+    sessHost.appendChild(el('h3', '', t('ad_sess')));
+    var ul = el('ul', 'rows');
+    files.forEach(function (x) {
+      var li = el('li'), b = el('button', 'btn ghost sm', t('ad_sess_get'));
+      li.appendChild(el('span', 'grow', x.name));
+      li.appendChild(el('span', 'when', num(Math.round(x.size / 1024)) + ' KB'));
+      b.type = 'button';
+      b.addEventListener('click', function () { cmd(sessDev, 'log.get', { k: 'file', f: x.f }, b); });
+      li.appendChild(b);
+      ul.appendChild(li);
+    });
+    sessHost.appendChild(ul);
+  }
+  function termSave(d) {
+    var dt = new Date(), p2 = function (n) { return (n < 10 ? '0' : '') + n; };
+    var name = d.id + '_terminal_' + dt.getFullYear() + '-' + p2(dt.getMonth() + 1) + '-' + p2(dt.getDate()) + '_' +
+               p2(dt.getHours()) + p2(dt.getMinutes()) + '.txt';
+    /* as racun.html's export: octet-stream + BOM, so an iPhone saves a real .txt */
+    var blob = new Blob(['\uFEFF', termText(term.rows.filter(function (r) { return r.id > term.cut; }))], { type: 'application/octet-stream' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = name; a.style.display = 'none';
+    document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 120000);
+  }
+  var latestFw = null;
+  function loadLatest() {
+    if (!latestFw) latestFw = fetch('fw/latest.json', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) { if (!j || typeof j.ver !== 'string') latestFw = null; return j && typeof j.ver === 'string' ? j : null; },
+            function () { latestFw = null; return null; });
+    return latestFw;
+  }
+  function busyWith(det, c) { return (det.cmds || []).some(function (x) { return x.c === c && (x.status === 'wait' || x.status === 'sent'); }); }
+  /* while Napredno is open: the terminal every 5 s when something is coming (V živo, a log
+     asked for, an update), else every 30 s; the commands' state with it */
+  var advTimer = null, advN = 0;
+  function advPoll(on) {
+    if (!on) { if (advTimer) { clearInterval(advTimer); advTimer = null; } return; }
+    if (advTimer) return;
+    advN = 0;
+    advTimer = setInterval(function () {
+      if (!active || document.hidden || route.sec !== 'adv' || !route.dev) return;
+      var id = route.dev, det = cache[id + '|' + daysFor('adv')];
+      var hot = det && (liveState(det).until || liveState(det).wait || busyWith(det, 'log.get') || busyWith(det, 'fw.update') || busyWith(det, 'sys.reboot'));
+      advN++;
+      if (!hot && advN % 6) return;
+      termFetch(id, 2);
+      if (advN % 3 && hot) return;
+      load(id, daysFor('adv')).then(function (fresh) { if (fresh && active && route.dev === id && route.sec === 'adv') { devHead(devById(id), fresh); drawDev(devById(id), fresh); } });
+    }, 5000);
+  }
+  function drawAdv(p, d, det) {
+    if (d.role !== 'owner') { p.appendChild(el('p', 'small', t('act_member'))); return; }
+    var ok32 = fwAtLeast(d, '3.2.0'), s = det.state || {};
+    if (!ok32) p.appendChild(alertBox('warn', t('ad_old').replace('%V', d.fw || '?')));
+    var msg = el('p', 'msg');
+    msg.id = 'cmdMsg'; msg.setAttribute('role', 'status');
+    /* 1. the 3.2 trials */
+    var tc = el('div', 'card'), h = el('h2', '', t('ad_try') + ' ');
+    h.appendChild(el('span', 'tag', t('ad_tag')));
+    tc.appendChild(h);
+    /* the update over mobile data */
+    tc.appendChild(el('h3', '', t('ad_upd')));
+    var up = el('div', 'advupd');
+    up.appendChild(el('p', 'small', t('ad_has').replace('%V', d.fw || '?')));
+    tc.appendChild(up);
+    var upCmd = null;
+    (det.cmds || []).some(function (c) { if (c.c === 'fw.update' && (c.status === 'wait' || c.status === 'sent')) { upCmd = c; return true; } return false; });
+    if (upCmd) {
+      var pc = upCmd.status === 'sent' ? fwPct(det.fwjob, upCmd) : null, bar = el('div', 'pbar'), fill = el('span');
+      fill.style.width = (pc || 0) + '%';
+      bar.appendChild(fill);
+      up.appendChild(bar);
+      up.appendChild(el('p', 'small', pc === null ? t('ad_dl_wait') :
+        t('ad_dl').replace('%P', pc).replace('%G', num(det.fwjob.got / 1048576, 2)).replace('%S', num(det.fwjob.size / 1048576, 2))));
+    } else if (ok32) {
+      var info = el('p', 'small', t('load'));
+      up.appendChild(info);
+      var ua = el('div', 'acts');
+      up.appendChild(ua);
+      loadLatest().then(function (L) {
+        if (!info.isConnected) return;
+        if (!L) { info.textContent = t('ad_upd_nolatest'); return; }
+        var mb = num(L.size / 1048576, 2), newer = !fwAtLeast(d, L.ver) ;
+        info.textContent = t('ad_latest').replace('%V', L.ver).replace('%S', mb) + (newer ? '' : ' · ' + t('ad_upd_same'));
+        var b = el('button', newer ? 'btn sm' : 'btn ghost sm', t(newer ? 'ad_upd_go' : 'ad_upd_again').replace('%V', L.ver));
+        b.type = 'button';
+        b.addEventListener('click', function () {
+          if (!window.confirm(t('ad_upd_q').replace('%V', L.ver).replace('%S', mb))) return;
+          var a = { v: L.ver, f: L.file, s: L.size };
+          if (!newer) a.o = true;
+          cmd(d, 'fw.update', a, b);
+        });
+        ua.appendChild(b);
+      });
+      up.appendChild(el('p', 'small', t('ad_upd_note')));
+    }
+    /* restart */
+    tc.appendChild(el('h3', '', t('ad_boot')));
+    var ra = el('div', 'acts'), rb = el('button', 'btn ghost sm', t('ad_boot_go'));
+    rb.type = 'button'; rb.disabled = !ok32 || busyWith(det, 'sys.reboot');
+    rb.addEventListener('click', function () { if (window.confirm(t('ad_boot_q'))) cmd(d, 'sys.reboot', {}, rb); });
+    ra.appendChild(rb);
+    tc.appendChild(ra);
+    /* V živo */
+    var lv = liveState(det);
+    tc.appendChild(el('h3', '', t('ad_live')));
+    tc.appendChild(el('p', 'small', lv.until ? t('ad_live_on').replace('%T', when(lv.until, false)) : lv.wait ? t('ad_live_wait') : t('ad_live_p')));
+    var la = el('div', 'acts');
+    [5, 15, 30].forEach(function (m) {
+      var b = el('button', 'btn ghost sm', t('ad_live_m').replace('%M', m));
+      b.type = 'button'; b.disabled = !ok32;
+      b.addEventListener('click', function () { cmd(d, 'live', { m: m }, b); });
+      la.appendChild(b);
+    });
+    if (lv.until || lv.wait) {
+      var lo = el('button', 'btn sm', t('ad_live_off'));
+      lo.type = 'button';
+      lo.addEventListener('click', function () { cmd(d, 'live', { m: 0 }, lo); });
+      la.appendChild(lo);
+    }
+    tc.appendChild(la);
+    tc.appendChild(el('p', 'small', t('act_note').replace('%M', syncMin(det)) + (fwAtLeast(d, '3.1.3') ? ' ' + t('p_sms') : '')));
+    tc.appendChild(msg);
+    tc.appendChild(cmdRows(d, det));
+    p.appendChild(tc);
+    /* 2. the terminal */
+    var tm = termFor(d.id), kc = el('div', 'card');
+    kc.appendChild(el('h2', '', t('ad_term')));
+    var ka = el('div', 'acts');
+    [['ad_get', function (b) { cmd(d, 'log.get', { k: 'ram' }, b); }, 'btn sm'],
+     ['ad_ls', function (b) { cmd(d, 'log.get', { k: 'ls' }, b); }, 'btn ghost sm'],
+     ['ad_save', function () { termSave(d); }, 'btn ghost sm'],
+     ['ad_clear', function () { term.cut = term.last; termPaint(); }, 'btn ghost sm']].forEach(function (x, i) {
+      var b = el('button', x[2], t(x[0]));
+      b.type = 'button';
+      if (i < 2) b.disabled = !ok32;
+      b.addEventListener('click', function () { x[1](b); });
+      ka.appendChild(b);
+    });
+    kc.appendChild(ka);
+    if (busyWith(det, 'log.get')) kc.appendChild(el('p', 'small', t('ad_term_wait')));
+    if (!tm.pre) { tm.pre = el('pre', 'term'); tm.pre.setAttribute('tabindex', '0'); tm.pre.setAttribute('aria-label', t('ad_term')); }
+    kc.appendChild(tm.pre);
+    termPaint();
+    sessHost = el('div', 'sess'); sessDev = d;
+    kc.appendChild(sessHost);
+    drawSessions();
+    p.appendChild(kc);
+    if (!tm.last && !tm.fetched) { tm.fetched = true; termFetch(d.id, 5); }
+    /* 3. diagnostics: every key the feeder sent */
+    var dc = el('div', 'card');
+    dc.appendChild(el('h2', '', t('ad_diag')));
+    var ul = el('ul', 'rows diag'), keys = Object.keys(s).sort();
+    [[t('ad_seen'), d.seen ? when(d.seen) + ' (' + ago(d.seen) + ')' : t('never')], [t('ad_syncs'), num(det.syncs || 0)]].concat(
+      keys.map(function (k) { var v = s[k]; return [k, typeof v === 'string' ? v : JSON.stringify(v)]; })).forEach(function (x) {
+      var li = el('li');
+      li.appendChild(el('span', 'when', x[0]));
+      li.appendChild(el('span', 'grow', x[1]));
+      ul.appendChild(li);
+    });
+    dc.appendChild(ul);
+    if (!keys.length) dc.appendChild(el('p', 'small', t('ad_none')));
+    p.appendChild(dc);
   }
 
   /* ---------- Lokacija (Leaflet + OpenStreetMap, loaded on first use) ---------- */
@@ -1304,6 +1616,7 @@
   }
   window.HFPortal = {
     cmdState: cmdState,           /* for tools/test-accounts.mjs */
+    cmdName: cmdName, liveState: liveState, fwPct: fwPct, termText: termText, lsFiles: lsFiles,
     cfgVal: cfgVal, fwAtLeast: fwAtLeast, nextCall: nextCall,
     init: function (o) { api = o.api; signedOut = o.signedOut; },
     lang: function (l) {

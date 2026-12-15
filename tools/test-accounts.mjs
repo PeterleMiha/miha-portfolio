@@ -1302,6 +1302,16 @@ console.log("firmware 3.2: terminal, restart and update over mobile data, partia
     const by = new Uint8Array(await res.arrayBuffer());
     ok(res.status === 200 && by.length === 104 && same(by.subarray(0, 100), img.subarray(100, 200)),
        "X-HF-Q (3.2.2): the signed query from the header is used when the URL's does not sign", res.status);
+    /* (2026-12-15, bench, the terminal's note) the SIM7070G appends the last AT+SHBOD body to the
+       GET as a second "?...": 3.2.0 / 3.2.1 (no X-HF-Q) are served from what comes before it */
+    const q3 = "f=HuntersFeeder-9.9.9.hfu&o=200&n=100";
+    const s3 = Buffer.from(await crypto.subtle.sign("HMAC", k, te("0\n" + q3))).toString("hex");
+    const junk = "?{%22v%22:1,%22id%22:%22" + fd.id + "%22,%22fw%22:%223.2.0%22,%22seq%22:72,%22part%22:1,%22state%22:{%22batt.pct%22:53}}";
+    const r3 = await worker.fetch(new Request("https://w.test/device/fw?" + q3 + junk, { method: "GET",
+      headers: { "X-HF-Id": fd.id, "X-HF-T": "0", "X-HF-Sig": s3, "CF-Connecting-IP": ip } }), env, ctx);
+    const b3 = new Uint8Array(await r3.arrayBuffer());
+    ok(r3.status === 200 && b3.length === 104 && same(b3.subarray(0, 100), img.subarray(200, 300)),
+       "the modem's last body appended as a second \"?\" (3.2.0 on the bench): served from the signed part before it", r3.status);
   }
   fwOrigin = "down";
   g = await fwGet(f, "f=HuntersFeeder-9.9.9.hfu&o=0&n=100");

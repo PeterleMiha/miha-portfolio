@@ -1762,6 +1762,11 @@ function crc32(p) {
 function fwQueryAlts(q) {
   const out = [];
   const add = x => { if (x !== q && x && !out.includes(x)) out.push(x); };
+  /* (2026-12-15, bench, seen in the terminal) the SIM7070G appends the body of the last
+     AT+SHBOD to a GET as a second "?..." ("...&n=3072?{%22v%22:1,..."): the signed query is
+     what comes before it. First, as it is the usual case on 3.2.0 and 3.2.1. */
+  const cut = q.indexOf("?");
+  if (cut > 0) { add(q.slice(0, cut)); add(q.slice(0, cut).replace(/[&\s]+$/, "")); }
   let dec = q;
   try { dec = decodeURIComponent(q.replace(/\+/g, "%20")); } catch (e) { /* keep q */ }
   add(dec);

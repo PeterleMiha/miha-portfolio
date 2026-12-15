@@ -56,12 +56,16 @@ jobs:
 
       - name: Smoke test (contact-form fix mode answers with JSON)
         run: |
-          sleep 5
           url="https://huntersfeeder.miha-peterlea.workers.dev"
-          code=$(curl -s -o out.json -w '%{http_code}' -X POST "$url" \
-            -H 'Content-Type: application/json' -H 'Origin: https://huntersfeeder.com' \
-            -d '{"mode":"fix","lang":"sl","name":"janez novak","message":"a je testn kos se na volo"}')
-          echo "HTTP $code"; cat out.json; echo
+          # up to 3 tries: right after a deploy, or with Gemini busy, the first one can fail
+          for i in 1 2 3; do
+            sleep $((i * 10))
+            code=$(curl -s -o out.json -w '%{http_code}' -X POST "$url" \
+              -H 'Content-Type: application/json' -H 'Origin: https://huntersfeeder.com' \
+              -d '{"mode":"fix","lang":"sl","name":"janez novak","message":"a je testn kos se na volo"}')
+            echo "try $i: HTTP $code"; cat out.json; echo
+            if [ "$code" = "200" ] && grep -q '"name"' out.json; then break; fi
+          done
           if [ "$code" != "200" ] || ! grep -q '"name"' out.json; then
             echo "::error::Worker deployed but the fix mode did not answer (HTTP $code). If the body says 'busy' it is the Gemini per-minute limit — re-run in a minute. Otherwise check that GEMINI_API_KEY is still set in Cloudflare."
             exit 1

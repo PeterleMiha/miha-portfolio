@@ -1268,7 +1268,7 @@ function forgetDevice(d, id) {
    Firmware 3.2 (HuntersFeeder-V3 plan/oddaljeno-upravljanje-3.2-2026-12-15.md §1.4):
      request "part": 1   state = only the keys changed since the last state taken, a key
                          gone = null; merged here. Without part a state replaces the kept one.
-     request "live": 1   the owner's "live" command holds: LIVE_SYNCS_PER_HOUR, not 30.
+     request "live": 1   the owner's "live" command holds: LIVE_SYNCS_PER_HOUR, not SYNCS_PER_HOUR.
      answer "caps": ["part","log","fw"]  always; "full": 1 when no whole state is kept here.
    Refusals, plain text and unsigned (the feeder logs them, applies nothing):
      400 id | time | json | version | seq | fw | state | ev | ack | done
@@ -1283,7 +1283,7 @@ function forgetDevice(d, id) {
    exchange (device_samples: battery, hopper, signal - the portal's charts), the events
    (device_log, idempotent on n) and the fate of settings and commands, for 400 days. */
 const SYNC_MAX_BYTES = 16384;
-const SYNCS_PER_HOUR = 30;                // per feeder: every 2 min at most (a loop, or a copied key)
+const SYNCS_PER_HOUR = 90;                // per feeder (a loop, or a copied key); 3.2.2 looks every 2 min while awake (was 30)
 const SYNC_CLOCK_S = 600;
 const SYNC_MAX_EVENTS = 100;
 const SYNC_MAX_CMDS = 10;                 // per answer; done[] may report twice as many
@@ -1804,6 +1804,9 @@ async function deviceFw(request, env) {
   try {
     const enc = x => new TextEncoder().encode(x);
     const alts = fwQueryAlts(rawQ);
+    /* firmware 3.2.2 sends the signed query again in X-HF-Q: tried after the URL's own */
+    const hq = (request.headers.get("X-HF-Q") || "").trim();
+    if (hq && hq !== rawQ && hq.length <= 200 && !alts.includes(hq)) alts.push(hq);
     const au = await deviceAuth(request, env, enc(rawQ), alts.map(enc),
                                 (d, bid, key, joined) => fwSigDiag(request, d, bid, key, joined, rawQ, alts, nowS));
     if (au instanceof Response) return au;

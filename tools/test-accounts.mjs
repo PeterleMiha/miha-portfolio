@@ -882,12 +882,12 @@ console.log("a paired feeder syncs");
   ok(r.status === 200 && DEV_TABLES.every(t => env.DB.q("SELECT COUNT(*) AS n FROM " + t + " WHERE device_id = ?", g.id)[0].n === 0),
      "deleting the account deletes its feeders' data");
 
-  /* a loop: 30 an hour */
+  /* a loop: 90 an hour (30 until 3.2.2, which looks every 2 min while awake) */
   const h = feeder("HF-0000C2", "5");
   ok((await pairOk(h, nov.token)).status === 204, "(a third feeder)");
   const codes = [];
-  for (let i = 0; i < 31; i++) codes.push((await sync(h)).status);
-  ok(codes.slice(0, 30).every(c => c === 200) && codes[30] === 429, "31st sync in an hour: 429", codes.slice(-2));
+  for (let i = 0; i < 91; i++) codes.push((await sync(h)).status);
+  ok(codes.slice(0, 90).every(c => c === 200) && codes[90] === 429, "91st sync in an hour: 429", codes.slice(-2));
   r = await sync(h, {}, { raw: "" });
   ok(r.status === 413, "empty body: 413");
   r = await call("GET", "/device/sync");
@@ -1293,6 +1293,15 @@ console.log("firmware 3.2: terminal, restart and update over mobile data, partia
        "a refused piece while an update is asked for: the terminal shows what came (never the signature itself)", rows);
     g = await fwGet(fd, "f=HuntersFeeder-9.9.9.hfu&o=0&n=100", { sig: "ab".repeat(32) });
     ok(srvRows(fd.id).length === 1, "at most one such note a minute", srvRows(fd.id).length);
+    /* 3.2.2: the signed query again in X-HF-Q - served even when the URL's came mangled */
+    const plainQ = "f=HuntersFeeder-9.9.9.hfu&o=100&n=100";
+    const k = await hmacOf(fd.key);
+    const s2 = Buffer.from(await crypto.subtle.sign("HMAC", k, te("0\n" + plainQ))).toString("hex");
+    const res = await worker.fetch(new Request("https://w.test/device/fw?f=HuntersFeeder-9.9.9.hfu&o=100&n=100&junk=1", { method: "GET",
+      headers: { "X-HF-Id": fd.id, "X-HF-T": "0", "X-HF-Sig": s2, "X-HF-Q": plainQ, "CF-Connecting-IP": ip } }), env, ctx);
+    const by = new Uint8Array(await res.arrayBuffer());
+    ok(res.status === 200 && by.length === 104 && same(by.subarray(0, 100), img.subarray(100, 200)),
+       "X-HF-Q (3.2.2): the signed query from the header is used when the URL's does not sign", res.status);
   }
   fwOrigin = "down";
   g = await fwGet(f, "f=HuntersFeeder-9.9.9.hfu&o=0&n=100");
@@ -1319,7 +1328,7 @@ console.log("firmware 3.2: terminal, restart and update over mobile data, partia
   ok(r.status === 400 && r.text.trim() === "part", "part other than 1: 400 part", r.text);
   /* "V živo": a feeder its owner put live may call every 10 s */
   let codes = [];
-  for (let i = 0; i < 31; i++) codes.push((await sync(h, { fw: "3.2.0", live: 1 })).status);
+  for (let i = 0; i < 91; i++) codes.push((await sync(h, { fw: "3.2.0", live: 1 })).status);
   ok(codes[codes.length - 1] === 429, "live without the owner's command: counted as usual (429)", codes.slice(-2));
   const lv = feeder("HF-0032A4", "a");
   ok((await pairOk(lv, own.token)).status === 204 && (await api("POST", "/api/device/" + lv.id + "/cmd", { c: "live", a: { m: 5 } })).status === 200,

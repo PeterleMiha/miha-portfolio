@@ -90,6 +90,7 @@ body.app-on .acct{max-width:none;padding:0;min-height:0}
 .rows .when{color:var(--ink3);min-width:150px}
 .rows .grow{flex:1 1 140px;color:var(--ink2)}
 .rows .grow .why{display:block;margin-top:3px;font-size:14px;line-height:1.35;color:var(--bad)}
+.rows .grow .why.soft{color:var(--ink3)}
 .seg{display:inline-grid;grid-auto-flow:column;gap:4px;padding:4px;background:#0E1510;border:1px solid var(--line);border-radius:14px;margin:0 0 14px}
 .seg button{font:inherit;font-weight:700;font-size:16px;color:var(--ink3);background:transparent;border:0;border-radius:10px;min-height:42px;padding:0 14px;cursor:pointer}
 .seg button[aria-pressed=true]{background:var(--panel2);color:var(--ink);box-shadow:inset 0 0 0 1px rgba(233,195,123,.35)}

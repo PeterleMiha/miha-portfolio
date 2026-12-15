@@ -43,7 +43,7 @@
       s_over: 'Pregled', s_feeds: 'Hranjenja', s_set: 'Nastavitve', s_batt: 'Baterija', s_map: 'Lokacija',
       h_pair: 'Poveži napravo', h_profile: 'Osebni podatki', h_data: 'Prijava in podatki',
       fw: 'program %V', seen: 'zadnji stik %R', never: 'še brez stika',
-      st_ok: 'V stiku', st_late: 'Ni stika', st_new: 'Čaka na prvi stik', member: 'deljen z mano',
+      st_ok: 'Redno se javlja', st_live: 'V živo', st_late: 'Ni stika', st_new: 'Čaka na prvi stik', member: 'deljen z mano',
       a_new: 'Krmilnik je povezan, a se še ni oglasil. Ukaze in nastavitve lahko pošlješ že zdaj – prevzame jih ob prvem stiku. Stanje in zgodovina se pokažeta takrat.',
       a_old: 'Krmilnik nima programa 3.1, zato portalu ne pošilja stanja. Posodobi ga prek domačega WiFi (Posodobitev programa).',
       a_jam: 'Motor je zagozden. Preveri izmetalnik in ga sprosti.',
@@ -55,16 +55,18 @@
       t_feed: 'Hrana', t_batt: 'Baterija', t_sig: 'Signal', t_next: 'Naslednje hranjenje', t_last: 'Zadnje hranjenje',
       next_off: 'urnik izklopljen', next_dusk: 'ob mraku %O', next_fixed: 'vsak dan ob %T', none: '—',
       act_h: 'Ukazi', act_feed: 'Nahrani zdaj', act_send: 'Pošlji', act_sync: 'Oglasi se', act_fix: 'Določi položaj',
-      act_note: 'Krmilnik ukaz izvede ob naslednjem stiku (vsakih %M min). Ukaz velja eno uro.',
+      act_note: 'Krmilnik ni ves čas povezan: oglasi se vsakih %M min in takrat izvede ukaz. Ukaz velja eno uro.',
+      nx_call: 'naslednji do %T', wt_next: 'Krmilnik ga prevzame ob naslednjem stiku, predvidoma do %T.', wt_next0: 'Krmilnik ga prevzame ob naslednjem stiku (vsakih %M min).',
+      wt_live: 'Krmilnik je v živo in ga prevzame v nekaj sekundah.', wt_sent: 'Krmilnik ga je prevzel, izida še ni sporočil.',
       act_member: 'Ukaze daje lastnik krmilnika.',
       c_feed: 'Nahrani %S s', c_feednow: 'Nahrani zdaj', c_stop: 'Ustavi hranjenje', c_fix: 'Določi položaj', c_sync: 'Oglasi se',
       cs_wait: 'čaka', cs_sent: 'poslano', cs_ok: 'izvedeno', cs_fail: 'napaka', cs_expired: 'poteklo', cs_cancelled: 'preklicano',
-      w_jam: 'Motor je označen kot zagozden, zato krmilnik ne hrani. Napako počisti na krmilniku (aplikacija: rdeči klicaj → Počisti napako).',
+      w_jam: 'Motor je označen kot zagozden, zato krmilnik ne hrani. Z glavnega telefona mu pošlji SMS KALIBRIRAJ (preizkusi motor in napako počisti, če se vrti) ali jo počisti v aplikaciji krmilnika (rdeči klicaj → Počisti napako).',
       w_batt: 'Baterija je preprazna za motor.', w_busy: 'Motor je ravno tekel (drugo hranjenje).', w_driver: 'Motor se ni zagnal.',
       w_expired: 'Ukaz je potekel, preden ga je krmilnik prevzel.', w_noend: 'Krmilnik ni zaznal konca hranjenja.',
       w_gnss: 'GPS je na krmilniku izklopljen.', w_busy2: 'Krmilnik je bil zaseden.', w_unknown: 'Krmilnik tega ukaza ne pozna (starejši program).',
       w_refused: 'Krmilnik je ukaz zavrnil.', w_none: 'Krmilnik ni sporočil razloga.', w_late: 'Krmilnik se v eni uri ni javil.',
-      act_jam: 'Motor je zagozden: krmilnik bo hranjenje zavrnil, dokler napake ne počistiš na krmilniku.',
+      act_jam: 'Motor je zagozden: krmilnik bo hranjenje zavrnil, dokler napaka ni počiščena. Z glavnega telefona mu pošlji SMS KALIBRIRAJ ali jo počisti v aplikaciji krmilnika.',
       b_cancel: 'Prekliči', sent_ok: 'Poslano. Krmilnik ga prevzame ob naslednjem stiku.', q_full: 'Čaka že 5 ukazov. Počakaj na krmilnik.',
       ev_h: 'Zadnji dogodki', ev_none: 'Ni dogodkov.',
       e_feed: 'Hranjenje', e_jam: 'Motor zagozden', e_short: 'Premalo napetosti', e_empty: 'Prazen zalogovnik', e_refill: 'Zalogovnik napolnjen',
@@ -174,7 +176,7 @@
       s_over: 'Overview', s_feeds: 'Feedings', s_set: 'Settings', s_batt: 'Battery', s_map: 'Location',
       h_pair: 'Link a device', h_profile: 'Personal details', h_data: 'Sign-in and data',
       fw: 'software %V', seen: 'last contact %R', never: 'no contact yet',
-      st_ok: 'In contact', st_late: 'No contact', st_new: 'Waiting for first contact', member: 'shared with me',
+      st_ok: 'Calls in regularly', st_live: 'Live', st_late: 'No contact', st_new: 'Waiting for first contact', member: 'shared with me',
       a_new: 'The feeder is linked but has not called in yet. You can send commands and settings now - it takes them at its first contact. Its status and history appear then.',
       a_old: 'This feeder does not run software 3.1, so it sends nothing to the portal. Update it over your home WiFi (Software update).',
       a_jam: 'The motor is jammed. Check the spinner and free it.',
@@ -186,16 +188,18 @@
       t_feed: 'Feed', t_batt: 'Battery', t_sig: 'Signal', t_next: 'Next feeding', t_last: 'Last feeding',
       next_off: 'schedule off', next_dusk: 'at dusk %O', next_fixed: 'daily at %T', none: '—',
       act_h: 'Commands', act_feed: 'Feed now', act_send: 'Send', act_sync: 'Call in', act_fix: 'Find position',
-      act_note: 'The feeder carries a command out at its next contact (every %M min). A command lives one hour.',
+      act_note: 'The feeder is not connected all the time: it calls every %M min and carries the command out then. A command lives one hour.',
+      nx_call: 'next by %T', wt_next: 'The feeder takes it at its next contact, expected by %T.', wt_next0: 'The feeder takes it at its next contact (every %M min).',
+      wt_live: 'The feeder is live and takes it within seconds.', wt_sent: 'The feeder took it and has not reported the result yet.',
       act_member: 'Commands are given by the feeder’s owner.',
       c_feed: 'Feed %S s', c_feednow: 'Feed now', c_stop: 'Stop feeding', c_fix: 'Find position', c_sync: 'Call in',
       cs_wait: 'waiting', cs_sent: 'sent', cs_ok: 'done', cs_fail: 'error', cs_expired: 'expired', cs_cancelled: 'cancelled',
-      w_jam: 'The motor is flagged as jammed, so the feeder does not feed. Clear it on the feeder (app: the red ! → Clear the error).',
+      w_jam: 'The motor is flagged as jammed, so the feeder does not feed. Send it the SMS CALIBRATE from the master phone (it tests the motor and clears the error if it turns) or clear it in the feeder app (the red ! → Clear the error).',
       w_batt: 'The battery is too low for the motor.', w_busy: 'The motor was running (another feeding).', w_driver: 'The motor did not start.',
       w_expired: 'The command expired before the feeder took it.', w_noend: 'The feeder did not see the feeding end.',
       w_gnss: 'GPS is switched off on the feeder.', w_busy2: 'The feeder was busy.', w_unknown: 'The feeder does not know this command (older software).',
       w_refused: 'The feeder refused the command.', w_none: 'The feeder gave no reason.', w_late: 'The feeder did not call in within an hour.',
-      act_jam: 'The motor is jammed: the feeder will refuse to feed until the error is cleared on the feeder.',
+      act_jam: 'The motor is jammed: the feeder will refuse to feed until the error is cleared. Send it the SMS CALIBRATE from the master phone or clear it in the feeder app.',
       b_cancel: 'Cancel', sent_ok: 'Sent. The feeder takes it at its next contact.', q_full: '5 commands are waiting already. Wait for the feeder.',
       ev_h: 'Latest events', ev_none: 'No events.',
       e_feed: 'Feeding', e_jam: 'Motor jammed', e_short: 'Low motor voltage', e_empty: 'Hopper empty', e_refill: 'Hopper refilled',
@@ -383,6 +387,17 @@
     if (!d.seen) return 'new';
     return nowS() - d.seen <= syncMin(det) * 60 * 2.5 + 300 ? 'ok' : 'late';
   }
+  /* what the chip says: live now, or how regularly the feeder calls. Never "connected" (2026-12-15:
+     the owner took "V stiku" for a connection that is open now - the feeder calls and is gone again) */
+  function standing(d, det) { return det && d.seen && nowS() - d.seen <= 60 && liveState(det).until ? 'live' : contact(d, det); }
+  /* a command on its way: when the feeder should take it */
+  function waitText(c, d, det) {
+    if (c.status === 'sent') return t('wt_sent');
+    if (c.status !== 'wait') return '';
+    if (standing(d, det) === 'live') return t('wt_live');
+    var nc = nextCall(d, det);
+    return nc ? t('wt_next').replace('%T', when(nc, false)) : t('wt_next0').replace('%M', syncMin(det));
+  }
 
   /* ---------- routing ---------- */
   function parse() {
@@ -544,12 +559,12 @@
       $('pRefresh').hidden = true;
       return;
     }
-    var c = contact(d, det), bits = [d.id];
+    var c = standing(d, det), bits = [d.id];
     if (d.fw) bits.push(t('fw').replace('%V', d.fw));
     bits.push(d.seen ? t('seen').replace('%R', ago(d.seen)) : t('never'));
     if (d.role !== 'owner') bits.push(t('member'));
     head(devName(d) + (route.sec === 'over' ? '' : ' · ' + t('s_' + route.sec)), bits.join(' · '),
-         [t('st_' + c), c === 'ok' ? 'ok' : c === 'late' ? 'warn' : '']);
+         [t('st_' + c), c === 'ok' || c === 'live' ? 'ok' : c === 'late' ? 'warn' : '']);
   }
   function failed() {
     var p = $('devPane'), b = el('button', 'btn ghost sm', t('retry'));
@@ -612,12 +627,13 @@
   function drawOver(p, d, det) {
     var s = det.state || {}, v = function (k) { return typeof s[k] === 'number' ? s[k] : null; };
     /* 1. at a glance (owner: "first and on top: battery, signal, status") */
-    var c = d.ghost ? 'new' : contact(d, det), tl = el('div', 'tiles2'), last = lastOf(det, 'feed'), next = t('none');
+    var c = d.ghost ? 'new' : standing(d, det), nc = nextCall(d, det), tl = el('div', 'tiles2'), last = lastOf(det, 'feed'), next = t('none');
     if (s['sched.enabled'] === false) next = t('next_off');
     else if (v('next.at')) next = when(v('next.at'));
     else if (s['sched.mode'] === 'dusk') next = t('next_dusk').replace('%O', duskText(v('sched.dusk_offset_min') || 0));
     else if (typeof s['sched.time_local'] === 'string') next = t('next_fixed').replace('%T', s['sched.time_local']);
-    tl.appendChild(tile(t('t_state'), t('st_' + c), '', d.seen ? t('seen').replace('%R', ago(d.seen)) : t('never'), null, true));
+    tl.appendChild(tile(t('t_state'), t('st_' + c), '', !d.seen ? t('never') : t('seen').replace('%R', ago(d.seen)) +
+                        (nc && c !== 'live' ? ' · ' + t('nx_call').replace('%T', when(nc, false)) : ''), null, true));
     tl.appendChild(tile(t('t_batt'), v('batt.pct') !== null ? num(v('batt.pct')) : t('none'), v('batt.pct') !== null ? '%' : '',
                         v('batt.v') !== null ? t('b_v').replace('%V', num(v('batt.v'), 2)) : '', v('batt.pct')));
     tl.appendChild(tile(t('t_sig'), v('sig.pct') !== null ? num(v('sig.pct')) : t('none'), v('sig.pct') !== null ? '%' : '',
@@ -782,7 +798,8 @@
     (det.cmds || []).slice(0, 5).forEach(function (c) {
       var li = el('li'), st = cmdState(c, det.fwjob, d.fw), nm = el('span', 'grow', cmdName(c));
       li.appendChild(el('span', 'when', when(c.created)));
-      if (st.why) nm.appendChild(el('small', 'why', st.why));
+      var why = st.why || waitText(c, d, det);
+      if (why) nm.appendChild(el('small', 'why' + (c.status === 'wait' || c.status === 'sent' ? ' soft' : ''), why));
       li.appendChild(nm);
       li.appendChild(el('span', 'chip ' + st.cls, st.label));
       if (d.role === 'owner' && (c.status === 'wait' || c.status === 'sent')) {
@@ -1400,7 +1417,7 @@
       { h: 'dg_theft', p: 'dg_theft_p', fields: [['geo.enabled', 'sw'],
         ['geo.radius_m', 'slider', { min: 10, max: 2000, step: 10, def: 100, fmt: function (x) { return num(x) + ' m'; }, ends: ['10 m', '2 km'] },
          function (v) { return v('geo.enabled') === true; }]] },
-      { h: 'dg_sms', fields: [['sms.alert_level', 'seg', { opts: LV }], ['sms.alert_level_others', 'seg', { opts: LV }],
+      { h: 'dg_sms', p: 'set_note', fields: [['sms.alert_level', 'seg', { opts: LV }], ['sms.alert_level_others', 'seg', { opts: LV }],
         ['sms.day_cap', 'slider', { min: 5, max: 50, step: 5, def: 20, fmt: function (x) { return num(x); }, ends: ['5', '50'] }]] },
       { h: 'dg_power', fields: [['pwr.mode', 'seg', { opts: [[0, 'o_pwr0'], [1, 'o_pwr1'], [2, 'o_pwr2']] }],
         ['cloud.sync_min', 'steps', { opts: SYNC_OPTS, def: 1, fmt: syncText, ends: [syncText(15), syncText(1440)] }]] },
@@ -1467,8 +1484,8 @@
   function lsFiles(txt) {
     var out = [];
     String(txt || '').split('\n').forEach(function (l) {
-      var m = /^f0*(\d+)\.txt\s+(\d+)/.exec(l.trim());
-      if (m) out.push({ f: Number(m[1]), name: 'f' + m[1] + '.txt', size: Number(m[2]), fault: /\sF\s*$/.test(l.trim()) });
+      var m = /^([fs])0*(\d+)\.txt\s+(\d+)/.exec(l.trim());      /* s = a session without a fault (faultfs.cpp) */
+      if (m) out.push({ f: Number(m[2]), name: m[1] + m[2] + '.txt', size: Number(m[3]), fault: /\sF\s*$/.test(l.trim()) });
     });
     return out;
   }
@@ -2057,6 +2074,7 @@
     });
   }
   window.HFPortal = {
+    standing: standing, waitText: waitText,
     cmdState: cmdState,           /* for tools/test-accounts.mjs */
     cmdName: cmdName, liveState: liveState, fwPct: fwPct, termText: termText, lsFiles: lsFiles,
     cfgVal: cfgVal, fwAtLeast: fwAtLeast, nextCall: nextCall,

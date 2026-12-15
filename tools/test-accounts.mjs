@@ -1074,7 +1074,7 @@ console.log("the simulator does what firmware 3.1 must (tools/hf-sim.mjs)");
   ok(jc && jc.status === "fail" && jc.result === JAM_WHY && dt.state["calib.motor_stuck"] === true,
      "the portal reads status fail, the reason, and the jam in the state", jc);
   const shown = portalCmdState(jc);
-  ok(shown.label === "napaka" && shown.cls === "bad" && /zagozden/.test(shown.why) && /Počisti napako/.test(shown.why),
+  ok(shown.label === "napaka" && shown.cls === "bad" && /zagozden/.test(shown.why) && /Počisti napako/.test(shown.why) && /SMS KALIBRIRAJ/.test(shown.why),
      "the portal shows NAPAKA with the reason (it showed only 'ni uspelo')", shown);
   f.s.jam = false;
   ok((await api("POST", P + "/cmd", { c: "feed.now", a: { s: 3 } })).status === 200, "(the jam cleared, Nahrani 3 s again)");
@@ -1139,6 +1139,17 @@ console.log("the simulator does what firmware 3.1 must (tools/hf-sim.mjs)");
      lv([{ c: "live", a: { m: 0 }, status: "wait" }, { c: "live", a: { m: 15 }, status: "ok", done: 1000 }], 1500).until === 0 &&
      lv([{ c: "live", a: { m: 5 }, status: "sent" }], 1500).wait === true && lv([], 1).until === 0,
      "V živo: the newest live command decides; it ends by itself");
+  const clean = hp.lsFiles("s000124.txt 900\nf000123.txt 31022 F\n");
+  ok(clean.length === 2 && clean[0].f === 124 && clean[0].name === "s124.txt" && !clean[0].fault && clean[1].fault, "a session without a fault (s000124.txt) is in the list too", clean);
+  {
+    const n = Math.floor(Date.now() / 1000), st = { state: { "cloud.sync_min": 15 }, cmds: [] }, dv = { seen: n - 30 };
+    const lv = { state: st.state, cmds: [{ c: "live", a: { m: 5 }, status: "ok", done: n - 40 }] };
+    ok(hp.standing(dv, st) === "ok" && hp.standing(dv, lv) === "live" && hp.standing({ seen: n - 200 }, lv) === "ok" && hp.standing({ seen: n - 9000 }, lv) === "late" && hp.standing({}, st) === "new",
+       "the chip: live only while it really is, else how regularly the feeder calls");
+    ok(/predvidoma do \d/.test(hp.waitText({ status: "wait" }, dv, st)) && /vsakih 15 min/.test(hp.waitText({ status: "wait" }, { seen: n - 4000 }, st)) &&
+       /v živo/.test(hp.waitText({ status: "wait" }, dv, lv)) && /prevzel/.test(hp.waitText({ status: "sent" }, dv, st)) && hp.waitText({ status: "ok" }, dv, st) === "",
+       "a waiting command says when the feeder takes it");
+  }
   const ls = hp.lsFiles("f000123.txt 31022 F\nf000122.txt 8120 F\nrubbish\n");
   ok(ls.length === 2 && ls[0].f === 123 && ls[0].size === 31022 && ls[1].name === "f122.txt", "the saved sessions are read from an ls answer", ls);
   const tt = hp.termText([{ k: "ram", t: 1, txt: "a\nb" }, { k: "file", f: 7, t: 1, txt: "c\n" }]);

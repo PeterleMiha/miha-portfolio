@@ -22,6 +22,10 @@
      by e-mail (a code), Google optional, profile, settings, the pairing code
      (see "customer accounts").
    - POST /device/pair: a feeder joins an account with that code.
+   - POST /device/sync: a paired feeder (firmware 3.1) exchanges its state, events,
+     settings and commands with its account.
+   - POST /device/log, GET /device/fw (firmware 3.2): its log for the portal's terminal,
+     and its update over mobile data in pieces.
 ========================================================= */
 
 /* Knowledge is read from the live site. The new domain first; the old GitHub
@@ -62,6 +66,8 @@ export default {
     if (path === "/device/report") return deviceReport(request, env, ctx);
     if (path === "/device/pair") return devicePair(request, env);
     if (path === "/device/sync") return deviceSync(request, env);
+    if (path === "/device/log") return deviceLog(request, env);
+    if (path === "/device/fw") return deviceFw(request, env);
     if (path.startsWith("/auth/") || path.startsWith("/api/")) return cors(await account(request, env, path), request);
     return cors(await handle(request, env, ctx), request);
   }
@@ -632,9 +638,11 @@ function allow(map, key, now, perHour) {
   return true;
 }
 
+const REFUSED_AS = { "/device/pair": "device_pair_refused", "/device/sync": "device_sync_refused",
+                     "/device/log": "device_log_refused", "/device/fw": "device_fw_refused" };
 function refuse(status, why, request, id) {
   const p = new URL(request.url).pathname;
-  const what = p === "/device/pair" ? "device_pair_refused" : p === "/device/sync" ? "device_sync_refused" : "device_report_refused";
+  const what = REFUSED_AS[p] || "device_report_refused";
   logLine(what, { status, why, id: typeof id === "string" ? id.slice(0, 16) : null,
                                      ip: request.headers.get("CF-Connecting-IP") || null });
   return plain(status, why);
@@ -700,6 +708,8 @@ function plain(status, text) {
                                            only; lives CMD_TTL_S; at most 5 waiting
      POST /api/device/<id>/cancel         {id}: a command not yet done
      POST /api/device/<id>/prefs          {g_per_10s} - portal-only, per account
+     GET  /api/device/<id>/term?after=<n> what the feeder's log sent (firmware 3.2,
+                                           /device/log) after row n: {rows, last}; owner only
    A feeder the account cannot see answers 404 {error: "device"}, like one that does
    not exist; a member's write 403 {error: "role"}.                                    */
 const GOOGLE_ISS = ["accounts.google.com", "https://accounts.google.com"];
@@ -753,7 +763,7 @@ async function accountRoute(request, env, path) {
     if (m === "POST" && path === "/api/me/unpair") return await unpair(request, d, s, now);
     if (m === "POST" && path === "/api/me/delete") return await deleteAccount(request, d, s);
     if (m === "GET" && path === "/api/devices") return json(await deviceList(d, s, now));
-    const dm = /^\/api\/device\/(HF-[0-9A-F]{6})(?:\/(cfg|cmd|cancel|prefs))?$/.exec(path);
+    const dm = /^\/api\/device\/(HF-[0-9A-F]{6})(?:\/(cfg|cmd|cancel|prefs|term))?$/.exec(path);
     if (dm) return await deviceRoute(request, d, s, m, dm[1], dm[2] || "", now);
     return json({ error: "not found" }, 404);
   } catch (e) {
@@ -1214,7 +1224,8 @@ function pairCodeOf(s) {
 /* What stays behind when a feeder leaves an account (removed, or paired to another
    account): its history, settings, commands, portal notes and who could see it. The
    key row (device_keys) is the caller's business. */
-const DEVICE_DATA = ["device_access", "device_state", "device_samples", "device_log", "device_cfg", "device_cmds", "device_prefs"];
+const DEVICE_DATA = ["device_access", "device_state", "device_samples", "device_log", "device_cfg", "device_cmds", "device_prefs",
+                     "device_term", "device_fw"];
 function forgetDevice(d, id) {
   return DEVICE_DATA.map(t => d.prepare("DELETE FROM " + t + " WHERE device_id = ?").bind(id));
 }
@@ -1254,6 +1265,11 @@ function forgetDevice(d, id) {
    the rev the feeder last acknowledged; it applies them as /api/config would and sends
    ack next time. cmd: until the feeder reports it in done (it skips an id it ran
    already) or until exp. t: the Worker's clock, for a feeder that has none yet.
+   Firmware 3.2 (HuntersFeeder-V3 plan/oddaljeno-upravljanje-3.2-2026-12-15.md §1.4):
+     request "part": 1   state = only the keys changed since the last state taken, a key
+                         gone = null; merged here. Without part a state replaces the kept one.
+     request "live": 1   the owner's "live" command holds: LIVE_SYNCS_PER_HOUR, not 30.
+     answer "caps": ["part","log","fw"]  always; "full": 1 when no whole state is kept here.
    Refusals, plain text and unsigned (the feeder logs them, applies nothing):
      400 id | time | json | version | seq | fw | state | ev | ack | done
      401 signature, or time (X-HF-T more than 10 min off: send 0 until the clock is good)
@@ -1273,7 +1289,10 @@ const SYNC_MAX_EVENTS = 100;
 const SYNC_MAX_CMDS = 10;                 // per answer; done[] may report twice as many
 const SYNC_NEXT_S = 1800;
 const SYNC_KEEP_DAYS = 400;
+const SYNC_CAPS = ["part", "log", "fw"];
+const LIVE_SYNCS_PER_HOUR = 400;          // "V živo": a request every 10 s for at most 30 min
 const syncHits = new Map();
+const liveHits = new Map();
 
 /* Never kept, whatever a feeder sends (it should not send them at all): people, phone
    numbers, PIN, WiFi, the home position, developer internals. */
@@ -1313,29 +1332,13 @@ async function deviceSync(request, env) {
   if (request.method !== "POST") return plain(405, "POST only");
   const bytes = new Uint8Array(await request.arrayBuffer());
   if (bytes.length === 0 || bytes.length > SYNC_MAX_BYTES) return refuse(413, "size", request);
-  const id = (request.headers.get("X-HF-Id") || "").trim();
-  if (!/^HF-[0-9A-F]{6}$/.test(id)) return refuse(400, "id", request);
-  const tHead = (request.headers.get("X-HF-T") || "").trim();
-  if (!/^\d{1,10}$/.test(tHead)) return refuse(400, "time", request, id);
-  const wrap = await wrapKey(env);
-  if (!wrap) {
-    if (wrap === null) logLine("config_error", { what: "DEVICE_KEY_WRAP is not set: /device/sync is off" });
-    return plain(503, "config");
-  }
   const now = Date.now(), nowS = Math.floor(now / 1000);
+  let id = null;
   try {
-    const d = await db(env);
-    if (!d || !accountsReady) return plain(503, "off");
-    const row = await d.prepare("SELECT key_enc, pending FROM device_keys WHERE device_id = ?").bind(id).first();
-    const key = row && row.key_enc ? await unwrapDeviceKey(wrap, id, row.key_enc) : null;
-    if (!key) return refuse(403, "pair", request, id);
-    if (row.pending === 1) return refuse(403, "confirm", request, id);
-    const te = new TextEncoder().encode(tHead + "\n");
-    const signed = new Uint8Array(te.length + bytes.length);
-    signed.set(te); signed.set(bytes, te.length);
-    if (!(await hmacOk(key, request.headers.get("X-HF-Sig"), signed))) return refuse(401, "signature", request, id);
-    const t = +tHead;
-    if (t !== 0 && Math.abs(t - nowS) > SYNC_CLOCK_S) return refuse(401, "time", request, id);
+    const au = await deviceAuth(request, env, bytes);
+    if (au instanceof Response) return au;
+    const { d, key } = au;
+    id = au.id;
     let r;
     try { r = JSON.parse(new TextDecoder().decode(bytes)); } catch (e) { return refuse(400, "json", request, id); }
     const bad = syncProblem(r, id);
@@ -1346,12 +1349,53 @@ async function deviceSync(request, env) {
       logLine("device_sync_refused", { status: 409, why: "seq", id, seq: r.seq, last: prev.seq });
       return signedJson(key, r.seq, { v: 1, seq: prev.seq }, 409, sigIn);
     }
-    if (!allow(syncHits, id, now, SYNCS_PER_HOUR)) return refuse(429, "rate", request, id);
+    /* "V živo" (firmware 3.2): a request marked live counts against LIVE_SYNCS_PER_HOUR, but
+       only while the owner's live command holds; otherwise as any other. */
+    const live = r.live === 1 && await liveOn(d, id, nowS);
+    if (!allow(live ? liveHits : syncHits, id, now, live ? LIVE_SYNCS_PER_HOUR : SYNCS_PER_HOUR)) return refuse(429, "rate", request, id);
     return await syncTake(d, key, id, r, prev, now, nowS, sigIn);
   } catch (e) {
     logLine("sync_error", { id, msg: errText(e) });
     return plain(500, "server");
   }
+}
+
+/* The check /device/sync, /device/log and /device/fw share: X-HF-Id, X-HF-T and X-HF-Sig =
+   HMAC(the feeder's own key, X-HF-T + "\n" + tail); tail = the body, or for /device/fw the
+   query. {d, key, id}, or the refusal to send (a Response). */
+async function deviceAuth(request, env, tail) {
+  const id = (request.headers.get("X-HF-Id") || "").trim();
+  if (!/^HF-[0-9A-F]{6}$/.test(id)) return refuse(400, "id", request);
+  const tHead = (request.headers.get("X-HF-T") || "").trim();
+  if (!/^\d{1,10}$/.test(tHead)) return refuse(400, "time", request, id);
+  const wrap = await wrapKey(env);
+  if (!wrap) {
+    if (wrap === null) logLine("config_error", { what: "DEVICE_KEY_WRAP is not set: /device/sync, /device/log, /device/fw are off" });
+    return plain(503, "config");
+  }
+  const d = await db(env);
+  if (!d || !accountsReady) return plain(503, "off");
+  const row = await d.prepare("SELECT key_enc, pending FROM device_keys WHERE device_id = ?").bind(id).first();
+  const key = row && row.key_enc ? await unwrapDeviceKey(wrap, id, row.key_enc) : null;
+  if (!key) return refuse(403, "pair", request, id);
+  if (row.pending === 1) return refuse(403, "confirm", request, id);
+  const te = new TextEncoder().encode(tHead + "\n");
+  const signed = new Uint8Array(te.length + tail.length);
+  signed.set(te); signed.set(tail, te.length);
+  if (!(await hmacOk(key, request.headers.get("X-HF-Sig"), signed))) return refuse(401, "signature", request, id);
+  const t = +tHead;
+  if (t !== 0 && Math.abs(t - Math.floor(Date.now() / 1000)) > SYNC_CLOCK_S) return refuse(401, "time", request, id);
+  return { d, key, id };
+}
+
+/* The owner's last "live" command reached the feeder and still holds (m minutes from when
+   it was sent, two more for the feeder's own clock and its last exchange). */
+async function liveOn(d, id, nowS) {
+  const c = await d.prepare("SELECT args, sent FROM device_cmds WHERE device_id = ? AND cmd = 'live' AND sent IS NOT NULL " +
+                            "ORDER BY id DESC LIMIT 1").bind(id).first();
+  if (!c) return false;
+  const m = JSON.parse(c.args || "{}").m;
+  return Number.isInteger(m) && m > 0 && c.sent + m * 60 + 120 >= nowS;
 }
 
 /* "" when the sync body is well-formed, else the first part that is not. */
@@ -1362,6 +1406,8 @@ function syncProblem(r, id) {
   if (!Number.isInteger(r.seq) || r.seq < 1 || r.seq > 2147483647) return "seq";
   if (typeof r.fw !== "string" || !/^[0-9A-Za-z.+-]{1,16}$/.test(r.fw)) return "fw";
   if (r.state !== undefined && !isObj(r.state)) return "state";
+  if (r.part !== undefined && r.part !== 1) return "part";
+  if (r.live !== undefined && r.live !== 1) return "live";
   if (r.ev !== undefined && !(Array.isArray(r.ev) && r.ev.length <= SYNC_MAX_EVENTS)) return "ev";
   if (r.ack !== undefined && !(isObj(r.ack) && Number.isInteger(r.ack.rev))) return "ack";
   if (r.done !== undefined && !(Array.isArray(r.done) && r.done.length <= 2 * SYNC_MAX_CMDS)) return "done";
@@ -1371,7 +1417,27 @@ function syncProblem(r, id) {
 /* The request is the feeder's and new: keep what it sent, answer what waits for it. */
 async function syncTake(d, key, id, r, prev, now, nowS, sigIn) {
   const before = prev ? JSON.parse(prev.state) : {};
-  const state = r.state ? cleanState(r.state) : before;
+  let state = r.state ? cleanState(r.state) : before;
+  /* Firmware 3.2 sends only what changed ("part": 1): merged into the kept state, null
+     removes a key. Without part the state replaces the kept one, as from firmware 3.1. */
+  if (r.state && r.part === 1) {
+    const part = state;
+    state = Object.assign({}, before);
+    for (const [k, v] of Object.entries(part)) { if (v === null) delete state[k]; else state[k] = v; }
+  }
+  /* (2026-12-15) An ack without a state: firmware up to 3.1.2 sends its state in a session's
+     first request only and the ack in the next, so the state kept here is from BEFORE it
+     took the settings - and once nothing was pending the portal showed the old values
+     again until the next exchange (the owner's feeding time 16:27, 2026-12-15). What it
+     confirmed goes into the kept state; its next state replaces it anyway. */
+  if (!r.state && r.ack && Array.isArray(r.ack.ok) && r.ack.ok.length) {
+    const g = await d.prepare("SELECT want FROM device_cfg WHERE device_id = ?").bind(id).first();
+    const want = g ? JSON.parse(g.want || "{}") : {};
+    for (const k of r.ack.ok) {
+      const w = want[k];
+      if (Object.prototype.hasOwnProperty.call(CLOUD_CFG, k) && Array.isArray(w) && w[1] <= r.ack.rev && CLOUD_CFG[k](w[0])) state[k] = w[0];
+    }
+  }
   const share = state["cloud.share_pos"] === true;
   if (!share) for (const k of Object.keys(state)) if (STATE_POSITION.test(k)) delete state[k];
 
@@ -1433,7 +1499,11 @@ async function syncTake(d, key, id, r, prev, now, nowS, sigIn) {
   }
   await d.batch(stmts);
 
-  const out = { v: 1, t: nowS, seq: r.seq, ev_ok: evOk };
+  /* caps: what this Worker takes from firmware 3.2 (a feeder sends parts and uses
+     /device/log and /device/fw only after it saw them); full: no whole state is kept here
+     (never had one, or the feeder was paired again), so the feeder sends all of it next. */
+  const out = { v: 1, t: nowS, seq: r.seq, ev_ok: evOk, caps: SYNC_CAPS };
+  if (!(r.state && r.part !== 1) && Object.keys(before).length === 0) out.full = 1;
   const cfg = await d.prepare("SELECT rev, want, acked_rev FROM device_cfg WHERE device_id = ?").bind(id).first();
   if (cfg && cfg.rev > cfg.acked_rev) {
     const set = {};
@@ -1530,6 +1600,208 @@ async function signedJson(key, seq, obj, status = 200, inBody = false) {
                                            "Cache-Control": "no-store", "X-HF-Sig": hex } });
 }
 
+/* ---------- firmware 3.2: the terminal (POST /device/log), the update over mobile data
+   (GET /device/fw) ----------
+   HuntersFeeder-V3 plan/oddaljeno-upravljanje-3.2-2026-12-15.md §1.2-1.3. Signed as
+   /device/sync is (deviceAuth), with no seq: a log piece that comes twice is kept once,
+   and a piece of the update is a public file anyway - the feeder checks the whole
+   image's ECDSA signature before it starts it.
+
+   POST /device/log: one JSON line, "\n", then the text (raw deflate when z is 1):
+     {"v":1, "id":"HF-2C19E4", "k":"ram"|"ls"|"file", "f":123, "a":0, "b":9000, "t":..., "z":1}
+   k ram: the feeder's log from its position a to b; ls: its saved sessions, one per line;
+   file: saved session f (a, b its bytes). Kept in device_term, at most TERM_KEEP_BYTES per
+   feeder (the oldest go), for the portal's terminal (Napredno). Phone numbers are masked
+   here as well; the feeder masks them before sending.
+   Answers, plain text: 200 ok | 400 id | time | json | version | kind | range | file | z |
+   inflate (the feeder sends the same piece again with z 0) | 401 signature | time |
+   403 pair | confirm | 405 | 413 size (more than LOG_MAX_BYTES, or LOG_MAX_TEXT inflated) |
+   429 rate | 503 config | off | 500 server.
+
+   GET /device/fw?f=<file>&o=<offset>&n=<length>, exactly in this order; X-HF-Sig signs
+   X-HF-T + "\n" + that query. The Worker reads those bytes of FW_ORIGIN + file (Range;
+   GitHub Pages answers 206, an origin that answers 200 is cut here) and sends them as they
+   are (application/octet-stream), at most FW_PIECE_MAX, followed by their CRC-32 (4 bytes,
+   little-endian, zlib's crc32 - the feeder's hfzip.cpp hfCrc32): a piece that came damaged
+   is asked for again instead of failing the whole image at its signature. device_fw keeps
+   how far the last download got, for the portal. Answers: 200 bytes + CRC | 400 query |
+   file | 401 | 403 | 404 file | 405 | 416 range (offset past the end) | 429 rate |
+   502 origin | 503.                                                                        */
+const LOG_MAX_BYTES = 4608;               // a piece: the JSON line and at most 4.5 KB (the feeder sends 3 KB)
+const LOG_MAX_TEXT = 65536;               // inflated
+const LOG_POSTS_PER_HOUR = 240;           // per feeder
+const TERM_KEEP_BYTES = 262144;           // per feeder
+const LOG_DUP_S = 600;                    // the same piece again within this: kept once
+const FW_ORIGIN = "https://huntersfeeder.com/fw/";
+const FW_PIECE_MAX = 4096;
+const FW_SIZE_MAX = 2000000;
+const FW_PIECES_PER_HOUR = 3000;          // per feeder: 1.3 MB is about 440 pieces of 3 KB
+const logHits = new Map();
+const fwHits = new Map();
+
+async function deviceLog(request, env) {
+  if (request.method !== "POST") return plain(405, "POST only");
+  const bytes = new Uint8Array(await request.arrayBuffer());
+  if (bytes.length === 0 || bytes.length > LOG_MAX_BYTES) return refuse(413, "size", request);
+  const now = Date.now(), nowS = Math.floor(now / 1000);
+  let id = null;
+  try {
+    const au = await deviceAuth(request, env, bytes);
+    if (au instanceof Response) return au;
+    const d = au.d;
+    id = au.id;
+    const cut = bytes.indexOf(10);
+    let h;
+    try { h = JSON.parse(new TextDecoder().decode(cut < 0 ? bytes : bytes.subarray(0, cut))); }
+    catch (e) { return refuse(400, "json", request, id); }
+    const bad = logProblem(h, id);
+    if (bad) return refuse(400, bad, request, id);
+    if (!allow(logHits, id, now, LOG_POSTS_PER_HOUR)) return refuse(429, "rate", request, id);
+    let raw = cut < 0 ? new Uint8Array(0) : bytes.subarray(cut + 1);
+    if (h.z === 1) {
+      raw = await inflateRaw(raw, LOG_MAX_TEXT);
+      if (raw === null) return refuse(400, "inflate", request, id);
+      if (raw === false) return refuse(413, "size", request, id);
+    }
+    const txt = maskPhones(new TextDecoder().decode(raw)).replace(/\r\n?/g, "\n").replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, "");
+    const f = h.k === "file" ? h.f : null;
+    const ins = h.k === "ls"
+      ? d.prepare("INSERT INTO device_term (device_id, t, k, f, a, b, txt) VALUES (?,?,?,?,?,?,?)").bind(id, nowS, h.k, f, h.a, h.b, txt)
+      : d.prepare("INSERT INTO device_term (device_id, t, k, f, a, b, txt) SELECT ?,?,?,?,?,?,? WHERE NOT EXISTS " +
+                  "(SELECT 1 FROM device_term WHERE device_id = ? AND k = ? AND f IS ? AND a = ? AND b = ? AND t >= ?)")
+          .bind(id, nowS, h.k, f, h.a, h.b, txt, id, h.k, f, h.a, h.b, nowS - LOG_DUP_S);
+    /* the oldest rows go once the feeder's rows hold more than TERM_KEEP_BYTES */
+    const prune = d.prepare("DELETE FROM device_term WHERE device_id = ? AND id <= (SELECT id FROM (SELECT id, SUM(LENGTH(txt)) " +
+                            "OVER (ORDER BY id DESC) AS run FROM device_term WHERE device_id = ?) WHERE run > ? ORDER BY id DESC LIMIT 1)")
+      .bind(id, id, TERM_KEEP_BYTES);
+    await d.batch([ins, prune]);
+    logLine("device_log", { id, k: h.k, f, chars: txt.length, z: h.z, sent: bytes.length });
+    return plain(200, "ok");
+  } catch (e) {
+    logLine("log_error", { id, msg: errText(e) });
+    return plain(500, "server");
+  }
+}
+
+/* "" when a log piece's JSON line is well-formed, else the first part that is not. */
+function logProblem(h, id) {
+  if (!isObj(h)) return "json";
+  if (h.v !== 1) return "version";
+  if (h.id !== id) return "id";
+  if (!["ram", "ls", "file"].includes(h.k)) return "kind";
+  const n = v => Number.isInteger(v) && v >= 0 && v <= 4294967295;
+  if (h.k === "file" ? !n(h.f) : h.f !== undefined) return "file";
+  if (!n(h.a) || !n(h.b) || h.b < h.a) return "range";
+  if (h.t !== undefined && !n(h.t)) return "time";
+  if (h.z !== 0 && h.z !== 1) return "z";
+  return "";
+}
+
+/* Raw deflate (RFC 1951, no zlib header), as the feeder's hfzip writes it: the bytes;
+   null when it is not valid deflate; false when it inflates past max. */
+async function inflateRaw(data, max) {
+  try {
+    const ds = new DecompressionStream("deflate-raw");
+    const w = ds.writable.getWriter();
+    w.write(data).catch(() => {});
+    w.close().catch(() => {});
+    const r = ds.readable.getReader();
+    const parts = [];
+    let n = 0;
+    for (;;) {
+      const { done, value } = await r.read();
+      if (done) break;
+      n += value.length;
+      if (n > max) { r.cancel().catch(() => {}); return false; }
+      parts.push(value);
+    }
+    const out = new Uint8Array(n);
+    let o = 0;
+    for (const p of parts) { out.set(p, o); o += p.length; }
+    return out;
+  } catch (e) { return null; }
+}
+
+/* Phone numbers in a log: +38641234567 -> +386*****567, 041234567 -> 0412**567. The same
+   rule as the feeder's (hfzip.cpp hfMaskPhones; the V3 repo's tools/test_hfzip.py checks
+   they agree), whose log has the numbers SMS came from and went to. */
+function maskPhones(s) {
+  return s.replace(/(^|[^0-9A-Za-z_.*])(\+\d{8,15}|0\d{8,14}|[1-9]\d{10,14})(?![0-9A-Za-z_])/g,
+                   (m, pre, num) => pre + num.slice(0, 4) + "*".repeat(num.length - 7) + num.slice(-3));
+}
+
+/* zlib's crc32 (the reflected polynomial 0xEDB88320), as the feeder's hfCrc32 */
+const CRC_TABLE = (() => {
+  const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1;
+    t[n] = c >>> 0;
+  }
+  return t;
+})();
+function crc32(p) {
+  let c = 0xFFFFFFFF;
+  for (let i = 0; i < p.length; i++) c = CRC_TABLE[(c ^ p[i]) & 255] ^ (c >>> 8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+
+async function deviceFw(request, env) {
+  if (request.method !== "GET") return plain(405, "GET only");
+  const q = new URL(request.url).search.slice(1);
+  const now = Date.now(), nowS = Math.floor(now / 1000);
+  let id = null;
+  try {
+    const au = await deviceAuth(request, env, new TextEncoder().encode(q));
+    if (au instanceof Response) return au;
+    const d = au.d;
+    id = au.id;
+    const m = /^f=([^&]{1,64})&o=(\d{1,7})&n=(\d{1,4})$/.exec(q);
+    if (!m) return refuse(400, "query", request, id);
+    const file = m[1], off = +m[2], n = +m[3];
+    if (!FW_FILE_RE.test(file)) return refuse(400, "file", request, id);
+    if (n < 1 || n > FW_PIECE_MAX || off >= FW_SIZE_MAX) return refuse(400, "query", request, id);
+    if (!allow(fwHits, id, now, FW_PIECES_PER_HOUR)) return refuse(429, "rate", request, id);
+    let res;
+    try { res = await fetch(FW_ORIGIN + file, { headers: { Range: "bytes=" + off + "-" + (off + n - 1) } }); }
+    catch (e) { logLine("device_fw_origin", { id, file, msg: errText(e) }); return plain(502, "origin"); }
+    if (res.status === 404) return refuse(404, "file", request, id);
+    if (res.status === 416) return refuse(416, "range", request, id);
+    let size, piece;
+    if (res.status === 206) {
+      const cr = /^bytes (\d+)-(\d+)\/(\d+)$/.exec(res.headers.get("Content-Range") || "");
+      piece = new Uint8Array(await res.arrayBuffer());
+      if (!cr || +cr[1] !== off) { logLine("device_fw_origin", { id, file, range: res.headers.get("Content-Range") }); return plain(502, "origin"); }
+      size = +cr[3];
+    } else if (res.status === 200) {
+      const all = new Uint8Array(await res.arrayBuffer());
+      size = all.length;
+      if (off >= size) return refuse(416, "range", request, id);
+      piece = all.subarray(off, off + n);
+    } else {
+      logLine("device_fw_origin", { id, file, status: res.status });
+      return plain(502, "origin");
+    }
+    if (piece.length > n) piece = piece.subarray(0, n);
+    /* how far it got, for the portal: written when the per cent changes */
+    const got = off + piece.length, pct = x => Math.floor(x * 100 / Math.max(size, 1));
+    const row = await d.prepare("SELECT file, got, t0 FROM device_fw WHERE device_id = ?").bind(id).first();
+    const fresh = !row || row.file !== file || off === 0;
+    if (fresh || pct(got) !== pct(row.got) || got >= size)
+      await d.prepare("INSERT INTO device_fw (device_id, file, size, got, t0, t) VALUES (?,?,?,?,?,?) ON CONFLICT(device_id) DO UPDATE SET " +
+                      "file = excluded.file, size = excluded.size, got = excluded.got, t0 = excluded.t0, t = excluded.t")
+        .bind(id, file, size, got, fresh ? nowS : row.t0, nowS).run();
+    if (off === 0 || got >= size) logLine("device_fw", { id, file, off, got, size });
+    const out = new Uint8Array(piece.length + 4);
+    out.set(piece);
+    new DataView(out.buffer).setUint32(piece.length, crc32(piece), true);
+    return new Response(out, { status: 200, headers: { "Content-Type": "application/octet-stream", "Cache-Control": "no-store" } });
+  } catch (e) {
+    logLine("fw_error", { id, msg: errText(e) });
+    return plain(500, "server");
+  }
+}
+
 /* ---------- the portal's side of a feeder (/api/devices, /api/device/<id>/...) ----------
    Routes in the account section's comment. Reads go to whoever device_access lets see
    the feeder; settings and commands only to its owner (members, when sharing comes,
@@ -1540,14 +1812,33 @@ const CMDS_PER_HOUR = 30;                 // per account
 const CFG_SAVES_PER_HOUR = 120;           // per account (the portal saves as you change)
 const cmdHits = new Map();
 const cfgHits = new Map();
-/* Commands the portal may give, each with the arguments it may carry. */
+/* Commands the portal may give, each with the arguments it may carry. Firmware 3.2
+   (plan/oddaljeno-upravljanje-3.2-2026-12-15.md §1.1) adds:
+     sys.reboot {}               the feeder starts again once its done went out ("restarting")
+     fw.update {v, f, s, o?}     the update f (version v, s bytes) from /device/fw in pieces;
+                                 o: true installs an older or the same version too
+     log.get {k, f?}             its log to the terminal: ram (what is new), ls (the saved
+                                 sessions), file (saved session f)
+     live {m}                    "V živo" for m minutes (0 = off): an exchange every 10 s
+   Never a raw AT command: the modem stays the firmware's own. */
 const noArgs = a => Object.keys(a).length === 0;
+const onlyKeys = (a, keys) => Object.keys(a).every(k => keys.includes(k));
+const FW_FILE_RE = /^HuntersFeeder-[0-9A-Za-z.+-]{1,24}\.hfu$/;
 const CLOUD_CMDS = {
   "feed.now": a => Object.keys(a).every(k => k === "s") && (a.s === undefined || intIn(1, 20)(a.s)),
   "feed.stop": noArgs,
   "gnss.fix": noArgs,
-  "sync": noArgs
+  "sync": noArgs,
+  "sys.reboot": noArgs,
+  "fw.update": a => onlyKeys(a, ["v", "f", "s", "o"]) && typeof a.v === "string" && /^[0-9A-Za-z.+-]{1,16}$/.test(a.v) &&
+                    typeof a.f === "string" && FW_FILE_RE.test(a.f) && intIn(1024, 2000000)(a.s) && (a.o === undefined || isBool(a.o)),
+  "log.get": a => onlyKeys(a, ["k", "f"]) && ["ram", "ls", "file"].includes(a.k) &&
+                  (a.k === "file" ? intIn(0, 99999999)(a.f) : a.f === undefined),
+  "live": a => onlyKeys(a, ["m"]) && intIn(0, 30)(a.m)
 };
+/* How long a command waits for its feeder; an update longer: its feeder reports it done
+   only after the download, a restart and the new version's self-test. */
+const CMD_TTL = { "fw.update": 3 * 3600 };
 /* What only the portal keeps, per account and feeder: grams the feeder throws in 10 s
    at full speed (weighed once), for corn in kg. null removes it. */
 const PORTAL_PREFS = {
@@ -1583,7 +1874,12 @@ async function deviceRoute(request, d, s, m, id, what, now) {
     const days = Math.min(Math.max(Number.isFinite(asked) ? asked : 30, 1), SYNC_KEEP_DAYS);
     return json(await deviceDetail(d, s, id, acc, days, nowS));
   }
-  if (m !== "POST" || !what) return json({ error: "not found" }, 404);
+  if (m === "GET" && what === "term") {
+    if (acc.role !== "owner") return json({ error: "role" }, 403);
+    const after = parseInt(new URL(request.url).searchParams.get("after") || "0", 10);
+    return json(await termRows(d, id, Number.isFinite(after) && after > 0 ? after : 0));
+  }
+  if (m !== "POST" || !what || what === "term") return json({ error: "not found" }, 404);
   if (what === "prefs") return await savePrefs(request, d, s, id);
   if (acc.role !== "owner") return json({ error: "role" }, 403);
   if (what === "cfg") return await saveCfg(request, d, s, id, now);
@@ -1603,6 +1899,9 @@ async function deviceDetail(d, s, id, acc, days, nowS) {
                                "ROUND(AVG(sig_pct)) AS g FROM device_samples WHERE device_id = ? AND t >= ? GROUP BY CAST(t / ? AS INTEGER) ORDER BY 1")
     .bind(id, from, bucket).all()).results || [];
   const pr = await d.prepare("SELECT prefs FROM device_prefs WHERE device_id = ? AND account_id = ?").bind(id, s.account_id).first();
+  const fw = await d.prepare("SELECT file, size, got, t0, t FROM device_fw WHERE device_id = ?").bind(id).first();
+  const tm = acc.role === "owner"
+    ? await d.prepare("SELECT MAX(id) AS last, COUNT(*) AS n FROM device_term WHERE device_id = ?").bind(id).first() : null;
   return {
     id, role: acc.role, paired: acc.since, now: nowS, days,
     fw: (st && st.fw) || (dv && dv.fw) || null, seen: st ? st.seen : null, syncs: st ? st.syncs : 0,
@@ -1612,8 +1911,17 @@ async function deviceDetail(d, s, id, acc, days, nowS) {
     log: log.reverse().map(r => ({ n: r.n, t: r.t, k: r.k, d: r.d ? JSON.parse(r.d) : {} })),
     samples: smp.map(r => [r.t, r.b, r.mv, r.f, r.g]),
     prefs: pr ? JSON.parse(pr.prefs) : {},
-    writable: Object.keys(CLOUD_CFG), commands: Object.keys(CLOUD_CMDS)
+    writable: Object.keys(CLOUD_CFG), commands: Object.keys(CLOUD_CMDS),
+    /* firmware 3.2: the last update over mobile data (how far it got), the terminal's rows */
+    fwjob: fw ? { file: fw.file, size: fw.size, got: fw.got, t0: fw.t0, t: fw.t } : null,
+    term: tm ? { last: tm.last || 0, n: tm.n } : null
   };
+}
+
+async function termRows(d, id, after) {
+  const rows = (await d.prepare("SELECT id, t, k, f, a, b, txt FROM device_term WHERE device_id = ? AND id > ? ORDER BY id LIMIT 200")
+    .bind(id, after).all()).results || [];
+  return { rows, last: rows.length ? rows[rows.length - 1].id : after };
 }
 
 /* What the portal shows of the wanted settings: the values, and which of them the
@@ -1675,7 +1983,7 @@ async function sendCmd(request, d, s, id, now) {
     .bind(id, nowS).first();
   if (q.n >= CMDS_WAITING_MAX) return json({ error: "queue" }, 429);
   const row = await d.prepare("INSERT INTO device_cmds (device_id, cmd, args, made_by, created, expires) VALUES (?,?,?,?,?,?) RETURNING id")
-    .bind(id, b.c, JSON.stringify(a), s.account_id, nowS, nowS + CMD_TTL_S).first();
+    .bind(id, b.c, JSON.stringify(a), s.account_id, nowS, nowS + (CMD_TTL[b.c] || CMD_TTL_S)).first();
   logLine("device_cmd", { id, cmd: b.c, cmd_id: row.id, account: s.account_id });
   return json({ cmds: await cmdList(d, id) });
 }
@@ -1857,6 +2165,15 @@ const SCHEMA = [
   "CREATE INDEX IF NOT EXISTS device_cmds_by_device ON device_cmds (device_id, status)",
   "CREATE TABLE IF NOT EXISTS device_prefs (device_id TEXT NOT NULL, account_id INTEGER NOT NULL REFERENCES accounts(id), " +
     "prefs TEXT NOT NULL DEFAULT '{}', PRIMARY KEY (device_id, account_id))",
+  /* Firmware 3.2 (plan/oddaljeno-upravljanje-3.2-2026-12-15.md): device_term, what the
+     feeder's log sent for the portal's terminal (k ram | ls | file; a, b its own log
+     positions or the file's bytes), at most TERM_KEEP_BYTES per feeder; device_fw, how
+     far its last update over mobile data got. */
+  "CREATE TABLE IF NOT EXISTS device_term (id INTEGER PRIMARY KEY AUTOINCREMENT, device_id TEXT NOT NULL, t INTEGER NOT NULL, " +
+    "k TEXT NOT NULL, f INTEGER, a INTEGER NOT NULL, b INTEGER NOT NULL, txt TEXT NOT NULL)",
+  "CREATE INDEX IF NOT EXISTS device_term_by_device ON device_term (device_id, id)",
+  "CREATE TABLE IF NOT EXISTS device_fw (device_id TEXT PRIMARY KEY, file TEXT NOT NULL, size INTEGER NOT NULL, " +
+    "got INTEGER NOT NULL, t0 INTEGER NOT NULL, t INTEGER NOT NULL)",
   "INSERT OR IGNORE INTO device_access (device_id, account_id, role, since) " +
     "SELECT device_id, account_id, 'owner', created FROM device_keys WHERE pending = 0"
 ];

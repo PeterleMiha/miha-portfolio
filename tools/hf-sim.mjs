@@ -18,13 +18,32 @@
      - a signed 409 -> goes on from the cloud's last seq + 1;
      - cfg: every key checked as the feeder's own /api/config would; ack {rev, ok, bad}
        goes out with the next exchange;
-     - commands: runs each id once (keeps the last one run), reports done next time.
+     - (2026-12-15) a session is up to 3 requests and only the FIRST carries the state, as
+       cloud.cpp runSync does (session()); 3.1.3 sends it again after taking settings;
+     - commands: runs each id once (keeps the last one run), reports done next time - with
+       the firmware's own words in r: "3 s" after a feeding, and (2026-12-14) a jammed feeder
+       (calib.motor_stuck, "jam on") refuses feed.now with "motor is flagged JAMMED", exactly
+       as firmware 3.1 does (cloud.cpp addDone keeps 23 characters of the safety gate's reason).
+   Firmware 3.2 (fw "3.2.0" and newer; HuntersFeeder-V3 plan/oddaljeno-upravljanje-3.2-2026-12-15.md):
+     - once an answer said caps ["part", ...], a state carries only the keys that changed since
+       the last one the cloud took ("part": 1, a key gone = null); the whole state after a start,
+       when the answer says "full": 1, and while live;
+     - sys.reboot: done "restarting" goes out, then the feeder starts again;
+     - fw.update {v, f, s, o}: refuses an older or the same version (without o) and a battery
+       under 30 %, else fetches f from GET /device/fw in pieces of FW_PIECE bytes (each signed:
+       X-HF-T + "\n" + the query; each answer ends with the piece's CRC-32, a piece that does
+       not check is asked for again, 4 tries), takes it and reports "now <v>" (the firmware:
+       after its self-test, from the new version);
+     - log.get {k: ram | ls | file, f}: POST /device/log, one JSON line + raw deflate of the
+       text (phone numbers masked); 400 inflate -> the same piece plain (z 0);
+     - live {m}: m minutes "V živo" (0 = off), every request says "live": 1.
 
-   Use (Node 20 or newer):
+   Use (Node 22 or newer: zlib.crc32):
      node tools/hf-sim.mjs pair K7Q2-M9XD      a new simulated feeder joins the account with this code
-     node tools/hf-sim.mjs sync                 one exchange, prints what came back
+     node tools/hf-sim.mjs sync                 one session (up to 3 requests), prints what came back
      node tools/hf-sim.mjs run [--every 120]    keeps exchanging (Ctrl+C stops)
      node tools/hf-sim.mjs feed [--s 3]         a feeding as if from the app; goes out with the next exchange
+     node tools/hf-sim.mjs jam on|off           its jam flag: a jammed feeder refuses every feeding
      node tools/hf-sim.mjs show                 its state (never the key)
      node tools/hf-sim.mjs forget               deletes the simulated feeder here
    Options: --id HF-XXXXXX when there is more than one, --url <Worker> (default: the live one).
@@ -36,10 +55,11 @@
    waits in Moj račun -> Poveži napravo until you confirm it (compare the check number
    printed here), then shows like a real one; remove it there when done (Moji krmilniki
    -> Odstrani), then "forget" it here.                                                  */
-import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHmac, createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import zlib from "node:zlib";
 import { fileURLToPath } from "node:url";
 
 export const LIVE = "https://huntersfeeder.miha-peterlea.workers.dev";
@@ -75,6 +95,35 @@ const DEFAULTS = {
   "gnss.enabled": true, "geo.enabled": false, "geo.radius_m": 200, "pwr.mode": 1, "cloud.sync_min": 30, "cloud.share_pos": false
 };
 const EVENTS_KEPT = 200;                  // the feeder's ring: the oldest unsent go first when it is full
+/* firmware 3.1: safetyCanFeed()'s reason for a jammed motor, cut to CLOUD_DONE_R_LEN - 1 */
+export const JAM_WHY = "motor is flagged JAMMED";
+/* firmware 3.2 (config.h): a piece of the update is what one answer holds (CLOUD_BODY_MAX);
+   a log piece starts from at most CLOUD_LOG_RAW_MAX bytes of text; OTA_MIN_BATT_PCT */
+export const FW_PIECE = 3072;
+const LOG_RAW_MAX = 12288, LOG_BODY_MAX = 3072, LOG_LINES_KEPT = 400, MIN_BATT_PCT = 30;
+
+/* "3.1.10" > "3.1.9"; a part that is not a number counts as 0 */
+export function verCmp(a, b) {
+  const x = String(a).split("."), y = String(b).split(".");
+  for (let i = 0; i < Math.max(x.length, y.length); i++) {
+    const d = (parseInt(x[i], 10) || 0) - (parseInt(y[i], 10) || 0);
+    if (d) return d < 0 ? -1 : 1;
+  }
+  return 0;
+}
+/* A piece of an update as GET /device/fw sends it: the bytes, then their CRC-32 (4 bytes,
+   little-endian, zlib's crc32 = the firmware's hfCrc32). The bytes, or null when they do not check. */
+export function fwPiece(bytes) {
+  if (!bytes || bytes.length < 5) return null;
+  const b = Buffer.from(bytes), n = b.length - 4;
+  return b.readUInt32LE(n) === zlib.crc32(b.subarray(0, n)) ? b.subarray(0, n) : null;
+}
+
+/* Phone numbers never leave the feeder: +38641234567 -> +386*****567 (hfzip.cpp hfMaskPhones, the same rule) */
+export function maskPhones(s) {
+  return String(s).replace(/(^|[^0-9A-Za-z_.*])(\+\d{8,15}|0\d{8,14}|[1-9]\d{10,14})(?![0-9A-Za-z_])/g,
+                           (m, pre, num) => pre + num.slice(0, 4) + "*".repeat(num.length - 7) + num.slice(-3));
+}
 
 /* A feeder as it is kept between runs (JSON). */
 export function newFeeder(id) {
@@ -82,17 +131,33 @@ export function newFeeder(id) {
     id: id || "HF-" + randomBytes(3).toString("hex").toUpperCase(),
     key: randomBytes(32).toString("hex"),
     paired: false, seq: 0, n: -1, ev: [], cfg: Object.assign({}, DEFAULTS), rev: 0, ack: null, lastCmd: 0, done: [],
-    clock: false, skew: 0, batt: 92, feed: 70, pos: [45.64 + Math.random() * 0.05, 14.84 + Math.random() * 0.05], at: 0
+    clock: false, skew: 0, batt: 92, feed: 70, pos: [45.64 + Math.random() * 0.05, 14.84 + Math.random() * 0.05], at: 0,
+    jam: false,
+    /* firmware 3.2 */
+    caps: false, sent: null, needFull: true, boots: 1, rebootAfter: 0, liveUntil: 0,
+    log: [], logBase: 0, logSent: 0, zipFails: 0, image: null, pieces: 0,
+    files: [{ num: 3, size: 0, txt: "08:00:00 [BOOT] saved session 3\n08:00:05 [MOTOR] jam: motor stalled\n" }]
   };
 }
 
 export class SimFeeder {
-  /* s: the kept state (newFeeder); send(path, headers, body) -> {status, text, sig}; save(s) after every change. */
+  /* s: the kept state (newFeeder); send(path, headers, body, method = "POST") -> {status, text, sig, bytes};
+     save(s) after every change. */
   constructor(s, send, { save = () => {}, fw = "3.1.0" } = {}) {
-    this.s = s; this.send = send; this.keep = save; this.fw = fw;
+    this.s = s; this.send = send; this.keep = save; this.fw = s.fw || fw;
+    this.badZip = false;                              // a test: the next log piece goes out as broken deflate
+    this.damage = 0;                                  // a test: this many update pieces arrive with a bit flipped
   }
   save() { this.keep(this.s); }
   now() { return Math.floor(Date.now() / 1000) + this.s.skew; }
+  v32() { return verCmp(this.fw, "3.2.0") >= 0; }
+  live() { return this.v32() && this.s.liveUntil > this.now(); }
+  logLine(text) {
+    const s = this.s, d = new Date(this.now() * 1000), p = n => String(n).padStart(2, "0");
+    if (!s.log) Object.assign(s, { log: [], logBase: 0, logSent: 0 });
+    s.log.push(p(d.getHours()) + ":" + p(d.getMinutes()) + ":" + p(d.getSeconds()) + " " + text);
+    if (s.log.length > LOG_LINES_KEPT) { const k = s.log.length - LOG_LINES_KEPT; s.log.splice(0, k); s.logBase += k; }
+  }
 
   event(k, d = {}) {
     const s = this.s;
@@ -135,6 +200,7 @@ export class SimFeeder {
     st["sig.pct"] = 52 + Math.floor(Math.random() * 12);
     st["sig.op"] = "A1 SI";
     st["next.at"] = s.clock ? this.nextFeed(this.now()) : null;
+    st["calib.motor_stuck"] = !!s.jam;
     if (s.cfg["cloud.share_pos"]) { st["gnss.lat"] = s.pos[0]; st["gnss.lon"] = s.pos[1]; }
     return st;
   }
@@ -155,12 +221,41 @@ export class SimFeeder {
     return String(m.readUInt32BE(0) % 1000000).padStart(6, "0");
   }
 
-  /* One exchange. retry: how many times a 409 or a 401 "time" may be put right at once. */
-  async sync(retry = 2) {
+  /* One session as the firmware runs it (cloud.cpp runSync): up to 3 requests on one
+     connection while an ack or a done waits, the state in the FIRST only. Firmware 3.1.3
+     sends it again in the request right after it took portal settings (stateAfterCfg),
+     so the portal sees the values it applied. Returns every request's result. */
+  async session(stateAfterCfg = false) {
+    const out = [];
+    let withState = true;
+    for (let i = 0; i < 3; i++) {
+      const r = await this.sync(2, withState);
+      out.push(r);
+      if (!r.ok || !r.again) break;
+      withState = (stateAfterCfg && !!r.cfg) || (this.v32() && (!!r.full || this.s.needFull));
+    }
+    return out;
+  }
+
+  /* One exchange. retry: how many times a 409 or a 401 "time" may be put right at once;
+     withState false: a session's later request, which carries no state. */
+  async sync(retry = 2, withState = true) {
     const s = this.s;
     s.seq += 1;
     this.save();                                       // before the request leaves: never the same seq twice
-    const body = { v: 1, id: s.id, fw: this.fw, seq: s.seq, state: this.state() };
+    const body = { v: 1, id: s.id, fw: this.fw, seq: s.seq };
+    let st = null;
+    if (withState) {
+      st = this.state();
+      if (this.v32() && s.caps && s.sent && !s.needFull && !this.live()) {
+        const part = {};                               // 3.2: only what changed since the last state the cloud took
+        for (const [k, v] of Object.entries(st)) if (JSON.stringify(v) !== JSON.stringify(s.sent[k])) part[k] = v;
+        for (const k of Object.keys(s.sent)) if (!(k in st)) part[k] = null;
+        body.part = 1;
+        body.state = part;
+      } else body.state = st;
+    }
+    if (this.live()) body.live = 1;
     if (s.ev.length) body.ev = s.ev.slice(0, 100);
     if (s.ack) body.ack = s.ack;
     if (s.done.length) body.done = s.done.slice(0, 20);
@@ -174,12 +269,12 @@ export class SimFeeder {
     if (r.status === 409 && signed) {                  // the cloud took a higher seq once (an NVS restore, a copy)
       s.seq = JSON.parse(r.text).seq;
       this.save();
-      return retry ? this.sync(retry - 1) : { ok: false, status: 409, why: "seq" };
+      return retry ? this.sync(retry - 1, withState) : { ok: false, status: 409, why: "seq" };
     }
     if (r.status === 401 && r.text.trim() === "time" && s.clock) {
       s.clock = false;                                 // the clock is off: 0 until the cloud's answer sets it
       this.save();
-      return retry ? this.sync(retry - 1) : { ok: false, status: 401, why: "time" };
+      return retry ? this.sync(retry - 1, withState) : { ok: false, status: 401, why: "time" };
     }
     if (r.status !== 200) {
       const why = r.text.trim().slice(0, 40);
@@ -193,6 +288,13 @@ export class SimFeeder {
     s.ev = s.ev.filter(e => e.n > a.ev_ok);
     if (body.ack) s.ack = null;
     if (body.done) s.done = s.done.slice(body.done.length);
+    if (this.v32()) {
+      s.caps = Array.isArray(a.caps) && a.caps.includes("part");
+      if (st) { s.sent = st; s.needFull = false; }
+      if (a.full === 1) s.needFull = true;             // the cloud keeps no state of ours: the whole one next
+    }
+    this.logLine("☁️ [CLOUD] exchange " + s.seq + ": 200" + (body.part ? " (part, " + Object.keys(body.state).length + " keys)" : ""));
+    const restart = s.rebootAfter && body.done && body.done.some(d => d.id === s.rebootAfter);
 
     let cfg = null;
     if (a.cfg && a.cfg.rev > s.rev) {
@@ -209,18 +311,34 @@ export class SimFeeder {
     for (const c of a.cmd || []) {
       if (c.id <= s.lastCmd) continue;                 // ran already; its done may still be on the way
       s.lastCmd = c.id;
-      const res = c.exp <= this.now() ? { ok: false, r: "expired" } : this.run(c);
+      this.logLine("☁️ [CLOUD] command #" + c.id + " " + c.c);
+      const res = c.exp <= this.now() ? { ok: false, r: "expired" } : await this.run(c);
       s.done.push(Object.assign({ id: c.id }, res));
       ran.push(Object.assign({ c: c.c }, res));
     }
+    if (restart) this.restart("cloud");
     this.save();
-    return { ok: true, status: 200, seq: s.seq, ev_ok: a.ev_ok, cfg, cmd: ran, next_s: a.next_s,
-             again: !!(s.ack || s.done.length) || ran.some(x => x.c === "sync") };
+    return { ok: true, status: 200, seq: s.seq, ev_ok: a.ev_ok, cfg, cmd: ran, next_s: a.next_s, full: this.v32() && a.full === 1,
+             part: !!body.part, keys: body.state ? Object.keys(body.state).length : 0, live: !!body.live,
+             again: !!(s.ack || s.done.length) || ran.some(x => x.c === "sync") || (this.v32() && a.full === 1) };
   }
 
-  run(c) {
+  /* The feeder starts again: the whole state next, not live, a new log session. */
+  restart(why) {
+    const s = this.s;
+    s.boots = (s.boots || 0) + 1;
+    s.needFull = true; s.liveUntil = 0; s.rebootAfter = 0;
+    this.logLine("🔄 [BOOT] start " + s.boots + " (" + why + ") fw " + this.fw);
+  }
+
+  async run(c) {
     const s = this.s, a = c.a || {};
-    if (c.c === "feed.now") { this.feed(a.s ? a.s * 1000 : s.cfg["sched.run_ms"], "cloud"); return { ok: true }; }
+    if (c.c === "feed.now") {
+      if (s.jam) return { ok: false, r: JAM_WHY };
+      const ms = a.s ? a.s * 1000 : s.cfg["sched.run_ms"];
+      this.feed(ms, "cloud");
+      return { ok: true, r: Math.round(ms / 1000) + " s" };
+    }
     if (c.c === "feed.stop") return { ok: true, r: "idle" };
     if (c.c === "sync") return { ok: true };
     if (c.c === "gnss.fix") {
@@ -229,7 +347,88 @@ export class SimFeeder {
       if (s.cfg["cloud.share_pos"]) this.event("pos", { lat: s.pos[0], lon: s.pos[1], acc: 8 });
       return { ok: true };
     }
+    if (!this.v32()) return { ok: false, r: "unknown" };
+    if (c.c === "sys.reboot") { s.rebootAfter = c.id; return { ok: true, r: "restarting" }; }
+    if (c.c === "live") {
+      s.liveUntil = a.m ? this.now() + a.m * 60 : 0;
+      return { ok: true, r: a.m ? "live " + a.m + " min" : "off" };
+    }
+    if (c.c === "log.get") return this.sendLog(a);
+    if (c.c === "fw.update") return this.update(a);
     return { ok: false, r: "unknown" };
+  }
+
+  /* fw.update: the gates the firmware has, then the file in pieces from GET /device/fw. */
+  async update(a) {
+    const s = this.s;
+    if (!/^HuntersFeeder-[0-9A-Za-z.+-]{1,24}\.hfu$/.test(a.f || "") || !(a.s >= 1024)) return { ok: false, r: "bad args" };
+    if (!a.o && verCmp(a.v, this.fw) <= 0) return { ok: false, r: "older" };
+    if (s.batt < MIN_BATT_PCT) return { ok: false, r: "battery " + Math.round(s.batt) + "%" };
+    const parts = [];
+    let got = 0, pieces = 0;
+    s.badPieces = 0;
+    while (got < a.s) {
+      const want = Math.min(FW_PIECE, a.s - got);
+      const q = "f=" + a.f + "&o=" + got + "&n=" + want, T = s.clock ? this.now() : 0;
+      let piece = null;
+      for (let i = 0; i < 4 && !piece; i++) {
+        let r = null;
+        try { r = await this.send("/device/fw?" + q, { "X-HF-Id": s.id, "X-HF-T": String(T), "X-HF-Sig": hmac(s.key, T + "\n" + q) }, undefined, "GET"); }
+        catch (e) { r = null; }
+        if (!r || r.status !== 200 || !r.bytes) continue;
+        let bytes = Buffer.from(r.bytes);
+        if (this.damage > 0) { this.damage--; bytes[bytes.length >> 1] ^= 0x10; }
+        piece = fwPiece(bytes);
+        if (piece && piece.length !== want) piece = null;  // the firmware: a short piece is asked for again
+        if (!piece) s.badPieces++;
+      }
+      if (!piece) return { ok: false, r: "dl stall " + Math.floor(got * 100 / a.s) + "%" };
+      parts.push(piece);
+      got += piece.length;
+      pieces++;
+    }
+    const all = Buffer.concat(parts);
+    if (all.length !== a.s) return { ok: false, r: "size" };
+    s.image = createHash("sha256").update(all).digest("hex");
+    s.pieces = pieces;
+    this.fw = s.fw = a.v;                              // the firmware: the image's signature, a restart, the self-test, then done
+    this.restart("update");
+    return { ok: true, r: "now " + a.v };
+  }
+
+  /* log.get: the text in pieces (one JSON line + raw deflate), done says how much it saved */
+  async sendLog(a) {
+    const s = this.s;
+    let text, head;
+    if (a.k === "ram") {
+      const from = Math.max(s.logSent, s.logBase), lines = s.log.slice(from - s.logBase);
+      text = lines.length ? lines.join("\n") + "\n" : "";
+      head = { k: "ram", a: from, b: s.logBase + s.log.length };
+    } else if (a.k === "ls") {
+      text = s.files.map(x => "f" + String(x.num).padStart(6, "0") + ".txt " + Buffer.byteLength(x.txt) + " F").join("\n") + "\n";
+      head = { k: "ls", a: 0, b: 0 };
+    } else {
+      const x = s.files.find(y => y.num === a.f);
+      if (!x) return { ok: false, r: "no file" };
+      text = x.txt;
+      head = { k: "file", f: x.num, a: 0, b: Buffer.byteLength(x.txt) };
+    }
+    text = maskPhones(text).slice(0, LOG_RAW_MAX);
+    const raw = Buffer.from(text);
+    let z = zlib.deflateRawSync(raw);
+    if (this.badZip) z = Buffer.from("this is not deflate");
+    const post = async (zz, payload) => {
+      const body = Buffer.concat([Buffer.from(JSON.stringify(Object.assign({ v: 1, id: s.id }, head, { z: zz })) + "\n"), payload]);
+      const T = s.clock ? this.now() : 0;
+      const sig = createHmac("sha256", Buffer.from(s.key, "hex")).update(Buffer.from(T + "\n")).update(body).digest("hex");
+      return this.send("/device/log", { "X-HF-Id": s.id, "X-HF-T": String(T), "X-HF-Sig": sig }, body);
+    };
+    if (z.length > LOG_BODY_MAX) return { ok: false, r: "too big" };
+    let r = await post(1, z);
+    if (r.status === 400 && r.text.trim() === "inflate") { s.zipFails = (s.zipFails || 0) + 1; r = await post(0, raw); }
+    if (r.status !== 200) return { ok: false, r: "log " + r.status };
+    if (a.k === "ram") s.logSent = head.b;
+    return { ok: true, r: raw.length + " B -> " + z.length + " B" };
   }
 }
 
@@ -246,10 +445,12 @@ async function main() {
   const { cmd, arg, opt } = cli(process.argv.slice(2));
   const dir = path.join(os.homedir(), ".hf-sim"), url = String(opt.url || process.env.HF_URL || LIVE).replace(/\/+$/, "");
   const fileOf = id => path.join(dir, id + ".json");
-  const send = async (p, headers, body) => {
-    const res = await fetch(url + p, { method: "POST", headers, body });
-    return { status: res.status, text: await res.text(), sig: res.headers.get("X-HF-Sig") };
+  const send = async (p, headers, body, method = "POST") => {
+    const res = await fetch(url + p, { method, headers, body });
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    return { status: res.status, text: new TextDecoder().decode(bytes), bytes, sig: res.headers.get("X-HF-Sig") };
   };
+  const fw = String(opt.fw || "3.2.0");
   const save = s => { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(fileOf(s.id), JSON.stringify(s, null, 1)); };
   const open = () => {
     let id = opt.id;
@@ -260,7 +461,7 @@ async function main() {
       id = all[0].slice(0, 9);
     }
     if (!fs.existsSync(fileOf(id))) throw new Error("no simulated feeder " + id);
-    return new SimFeeder(JSON.parse(fs.readFileSync(fileOf(id), "utf8")), send, { save });
+    return new SimFeeder(JSON.parse(fs.readFileSync(fileOf(id), "utf8")), send, { save, fw });
   };
   const print = (label, r) => console.log(label + " " + JSON.stringify(r));
 
@@ -269,7 +470,7 @@ async function main() {
     const key = process.env.HF_REPORT_KEY || "";
     if (key && !/^[0-9a-f]{64}$/i.test(key)) throw new Error("HF_REPORT_KEY is not 64 hex digits");
     if (opt.id && fs.existsSync(fileOf(opt.id))) throw new Error(opt.id + " exists here already");
-    const f = new SimFeeder(newFeeder(opt.id), send, { save });
+    const f = new SimFeeder(Object.assign(newFeeder(opt.id), { fw }), send, { save });
     const r = await f.pair(arg, key.toLowerCase());
     if (r.ok) {
       console.log("paired " + f.s.id + " (kept in " + fileOf(f.s.id) + ")");
@@ -279,13 +480,13 @@ async function main() {
     else print("not paired", r.status === 401 ? Object.assign(r, { hint: "set HF_REPORT_KEY (see the top of this file)" }) : r);
     return;
   }
-  if (cmd === "sync") { const f = open(); f.tick(); print("sync", await f.sync()); return; }
+  if (cmd === "sync") { const f = open(); f.tick(); print("session", await f.session(true)); return; }
   if (cmd === "run") {
     const f = open(), every = opt.every ? Math.max(120, Number(opt.every) || 0) : 0;   // the cloud takes 30 an hour
     for (;;) {
       f.tick();
-      const r = await f.sync();
-      print(new Date().toLocaleTimeString() + " sync", r);
+      const all = await f.session(true), r = all[all.length - 1];
+      print(new Date().toLocaleTimeString() + " session", all);
       if (r.pairAgain) return;
       const wait = r.again ? 30 : every || (r.next_s || 1800);
       await new Promise(ok => setTimeout(ok, wait * 1000));
@@ -298,6 +499,13 @@ async function main() {
     console.log("fed " + Math.round(s) + " s; goes out with the next sync");
     return;
   }
+  if (cmd === "jam") {
+    const f = open();
+    f.s.jam = arg === "on";
+    f.save();
+    console.log(f.s.id + ": jam flag " + (f.s.jam ? "SET - every feeding is refused" : "clear"));
+    return;
+  }
   if (cmd === "show") { const f = open(), s = Object.assign({}, f.s); delete s.key; console.log(JSON.stringify(s, null, 1)); return; }
   if (cmd === "forget") {
     const f = open();
@@ -305,7 +513,7 @@ async function main() {
     console.log("forgot " + f.s.id + " here; remove it in the portal too (Moj račun -> Poveži napravo -> Upravljanje)");
     return;
   }
-  console.log("node tools/hf-sim.mjs pair <code> | sync | run [--every s] | feed [--s n] | show | forget   [--id HF-XXXXXX] [--url ...]");
+  console.log("node tools/hf-sim.mjs pair <code> | sync | run [--every s] | feed [--s n] | jam on|off | show | forget   [--id HF-XXXXXX] [--url ...]");
 }
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url))
   main().catch(e => { console.error("hf-sim: " + e.message); process.exit(1); });

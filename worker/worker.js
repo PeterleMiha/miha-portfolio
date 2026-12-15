@@ -1765,15 +1765,23 @@ function fwQueryAlts(q) {
   /* (2026-12-15, bench, seen in the terminal) the SIM7070G appends the body of the last
      AT+SHBOD to a GET as a second "?..." ("...&n=3072?{%22v%22:1,..."): the signed query is
      what comes before it. First, as it is the usual case on 3.2.0 and 3.2.1. */
+  add(fwSignedPart(q));
   const cut = q.indexOf("?");
   if (cut > 0) { add(q.slice(0, cut)); add(q.slice(0, cut).replace(/[&\s]+$/, "")); }
   let dec = q;
   try { dec = decodeURIComponent(q.replace(/\+/g, "%20")); } catch (e) { /* keep q */ }
+  add(fwSignedPart(dec));
   add(dec);
   add(q.replace(/[&?\s]+$/, ""));
   add(dec.replace(/[&?\s]+$/, ""));
   add(q.replace(/&amp;/g, "&"));
   return out;
+}
+/* (2026-12-15, second bench try) whatever the modem made of the URL, the feeder signed exactly
+   "f=<file>&o=<n>&n=<n>": found anywhere in it (also after %26 for "&"), that is the spelling. */
+function fwSignedPart(q) {
+  const m = /f=([A-Za-z0-9._-]{1,64})(?:&|%26)o=(\d{1,7})(?:&|%26)n=(\d{1,4})/i.exec(q || "");
+  return m ? "f=" + m[1] + "&o=" + m[2] + "&n=" + m[3] : "";
 }
 const fwDiagAt = new Map();
 async function fwTermNote(d, id, nowS, txt) {
@@ -1798,7 +1806,9 @@ async function fwSigDiag(request, d, id, key, joined, rawQ, alts, nowS) {
     "  headers: " + names.join(", ").slice(0, 300) + "\n" +
     "  X-HF-T: " + JSON.stringify((request.headers.get("X-HF-T") || "").slice(0, 20)) + ", X-HF-Sig: " + sig.length + " chars, body: " +
     (request.headers.get("Content-Length") || "none") + "\n" +
-    "  signed as: " + (hits.length ? hits.join(" | ") : "none of " + tries.length + " spellings"));
+    "  signed as: " + (hits.length ? hits.join(" | ") : "none of " + tries.length + " spellings") + "\n" +
+    "  query: " + rawQ.length + " chars, signed part found: " + JSON.stringify(fwSignedPart(rawQ) || "-") +
+    ", X-HF-Q: " + JSON.stringify((request.headers.get("X-HF-Q") || "-").slice(0, 60)) + ", worker 2026-12-15c");
 }
 
 async function deviceFw(request, env) {

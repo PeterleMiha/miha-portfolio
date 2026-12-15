@@ -1312,6 +1312,15 @@ console.log("firmware 3.2: terminal, restart and update over mobile data, partia
     const b3 = new Uint8Array(await r3.arrayBuffer());
     ok(r3.status === 200 && b3.length === 104 && same(b3.subarray(0, 100), img.subarray(200, 300)),
        "the modem's last body appended as a second \"?\" (3.2.0 on the bench): served from the signed part before it", r3.status);
+    /* a terminal piece (deflate) as the last body: newline, "&", "?" and "#" in it, the query's own "&" encoded */
+    const q4 = "f=HuntersFeeder-9.9.9.hfu&o=300&n=100";
+    const s4 = Buffer.from(await crypto.subtle.sign("HMAC", k, te("0\n" + q4))).toString("hex");
+    const url4 = "https://w.test/device/fw?" + q4.replace(/&/g, "%26") + "?{%22k%22:%22ram%22}%0A%01%FF&x=1?y#z";
+    const r4 = await worker.fetch(new Request(url4, { method: "GET",
+      headers: { "X-HF-Id": fd.id, "X-HF-T": "0", "X-HF-Sig": s4, "CF-Connecting-IP": ip } }), env, ctx);
+    const b4 = new Uint8Array(await r4.arrayBuffer());
+    ok(r4.status === 200 && b4.length === 104 && same(b4.subarray(0, 100), img.subarray(300, 400)),
+       "a deflated terminal piece appended, the query's \"&\" encoded: the signed part is found anyway", r4.status);
   }
   fwOrigin = "down";
   g = await fwGet(f, "f=HuntersFeeder-9.9.9.hfu&o=0&n=100");

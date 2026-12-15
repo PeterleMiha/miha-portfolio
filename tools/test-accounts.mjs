@@ -1267,6 +1267,33 @@ console.log("firmware 3.2: terminal, restart and update over mobile data, partia
      fr.map(x => x.status + " " + x.text.trim()));
   g = await fwGet(f, "f=HuntersFeeder-9.9.9.hfu&o=0&n=100", { sig: "00".repeat(32) });
   ok(g.status === 401, "a wrong signature: 401", g.text);
+  const srvRows = id => env.DB.q("SELECT txt FROM device_term WHERE device_id = ? AND k = 'srv' ORDER BY id", id).map(x => x.txt);
+  ok(srvRows(f.id).length === 0, "a wrong signature with no update asked for: nothing written to the terminal");
+  /* (2026-12-15, bench: "HTTP 401 signature" on the first piece) a modem that sends the query
+     percent-encoded: the feeder signed the plain one, the Worker accepts that spelling and says so */
+  {
+    const plainQ = "f=HuntersFeeder-9.9.9.hfu&o=0&n=100";
+    const k = await hmacOf(f.key);
+    const s = Buffer.from(await crypto.subtle.sign("HMAC", k, te("0\n" + plainQ))).toString("hex");
+    const res = await worker.fetch(new Request("https://w.test/device/fw?" + plainQ.replace(/&/g, "%26"), { method: "GET",
+      headers: { "X-HF-Id": f.id, "X-HF-T": "0", "X-HF-Sig": s, "CF-Connecting-IP": ip } }), env, ctx);
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    ok(res.status === 200 && bytes.length === 104 && srvRows(f.id).length === 1 && /accepted/.test(srvRows(f.id)[0]),
+       "a query that came percent-encoded but was signed plain: served, and the terminal says how it came", { status: res.status, rows: srvRows(f.id) });
+  }
+  {
+    const fd = feeder("HF-0032A5", "b");
+    ok((await pairOk(fd, own.token)).status === 204 &&
+       (await api("POST", "/api/device/" + fd.id + "/cmd", { c: "fw.update", a: { v: "9.9.9", f: "HuntersFeeder-9.9.9.hfu", s: 10000 } })).status === 200,
+       "(a feeder whose owner asked for an update)");
+    g = await fwGet(fd, "f=HuntersFeeder-9.9.9.hfu&o=0&n=100", { sig: "ab".repeat(32) });
+    const rows = srvRows(fd.id);
+    ok(g.status === 401 && rows.length === 1 && /update refused \(401 signature\)/.test(rows[0]) && /GET \/device\/fw\?f=HuntersFeeder-9\.9\.9\.hfu&o=0&n=100/.test(rows[0]) &&
+       /x-hf-sig/i.test(rows[0]) && /signed as: none of/.test(rows[0]) && !/(ab){32}/.test(rows[0]),
+       "a refused piece while an update is asked for: the terminal shows what came (never the signature itself)", rows);
+    g = await fwGet(fd, "f=HuntersFeeder-9.9.9.hfu&o=0&n=100", { sig: "ab".repeat(32) });
+    ok(srvRows(fd.id).length === 1, "at most one such note a minute", srvRows(fd.id).length);
+  }
   fwOrigin = "down";
   g = await fwGet(f, "f=HuntersFeeder-9.9.9.hfu&o=0&n=100");
   ok(g.status === 502 && g.text.trim() === "origin", "the site does not answer: 502 origin (the feeder asks for the piece again)", g.text);

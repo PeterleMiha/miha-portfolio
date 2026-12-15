@@ -1363,7 +1363,7 @@ async function deviceSync(request, env) {
 /* The check /device/sync, /device/log and /device/fw share: X-HF-Id, X-HF-T and X-HF-Sig =
    HMAC(the feeder's own key, X-HF-T + "\n" + tail); tail = the body, or for /device/fw the
    query. {d, key, id}, or the refusal to send (a Response). */
-async function deviceAuth(request, env, tail) {
+async function deviceAuth(request, env, tail, alts, onBadSig) {
   const id = (request.headers.get("X-HF-Id") || "").trim();
   if (!/^HF-[0-9A-F]{6}$/.test(id)) return refuse(400, "id", request);
   const tHead = (request.headers.get("X-HF-T") || "").trim();
@@ -1380,12 +1380,20 @@ async function deviceAuth(request, env, tail) {
   if (!key) return refuse(403, "pair", request, id);
   if (row.pending === 1) return refuse(403, "confirm", request, id);
   const te = new TextEncoder().encode(tHead + "\n");
-  const signed = new Uint8Array(te.length + tail.length);
-  signed.set(te); signed.set(tail, te.length);
-  if (!(await hmacOk(key, request.headers.get("X-HF-Sig"), signed))) return refuse(401, "signature", request, id);
+  const joined = x => { const b = new Uint8Array(te.length + x.length); b.set(te); b.set(x, te.length); return b; };
+  /* alts (only /device/fw, 2026-12-15): other spellings of the same query a modem may send
+     (percent-encoded ...); the first that matches is used and its number kept in variant */
+  let variant = -1;
+  const tails = [tail].concat(alts || []);
+  for (let i = 0; i < tails.length && variant < 0; i++)
+    if (await hmacOk(key, request.headers.get("X-HF-Sig"), joined(tails[i]))) variant = i;
+  if (variant < 0) {
+    if (onBadSig) { try { await onBadSig(d, id, key, joined); } catch (e) { logLine("auth_diag_error", { id, msg: errText(e) }); } }
+    return refuse(401, "signature", request, id);
+  }
   const t = +tHead;
   if (t !== 0 && Math.abs(t - Math.floor(Date.now() / 1000)) > SYNC_CLOCK_S) return refuse(401, "time", request, id);
-  return { d, key, id };
+  return { d, key, id, variant };
 }
 
 /* The owner's last "live" command reached the feeder and still holds (m minutes from when
@@ -1746,16 +1754,63 @@ function crc32(p) {
   return (c ^ 0xFFFFFFFF) >>> 0;
 }
 
+/* (2026-12-15) The first update over mobile data on the bench: "HTTP 401 signature" from the
+   first piece, while /device/sync with the same key works. The modem may send the query of
+   AT+SHREQ other than the feeder signed it, so: the spellings below are accepted too, and a
+   refusal while an update is under way writes what came into the feeder's terminal (owner
+   only, Napredno) - the method, the query, the headers' names and which spelling would sign. */
+function fwQueryAlts(q) {
+  const out = [];
+  const add = x => { if (x !== q && x && !out.includes(x)) out.push(x); };
+  let dec = q;
+  try { dec = decodeURIComponent(q.replace(/\+/g, "%20")); } catch (e) { /* keep q */ }
+  add(dec);
+  add(q.replace(/[&?\s]+$/, ""));
+  add(dec.replace(/[&?\s]+$/, ""));
+  add(q.replace(/&amp;/g, "&"));
+  return out;
+}
+const fwDiagAt = new Map();
+async function fwTermNote(d, id, nowS, txt) {
+  const last = fwDiagAt.get(id) || 0;
+  if (nowS - last < 60) return;
+  fwDiagAt.set(id, nowS);
+  await d.prepare("INSERT INTO device_term (device_id, t, k, f, a, b, txt) VALUES (?,?,?,?,?,?,?)").bind(id, nowS, "srv", null, 0, 0, txt + "\n").run();
+}
+async function fwSigDiag(request, d, id, key, joined, rawQ, alts, nowS) {
+  const up = await d.prepare("SELECT id FROM device_cmds WHERE device_id = ? AND cmd = 'fw.update' AND status IN ('wait','sent') LIMIT 1").bind(id).first();
+  if (!up) return;                                    /* only while its owner asked for an update */
+  const names = [];
+  for (const [k] of request.headers) if (!/^(cf-|x-forwarded|x-real-ip|cdn-loop)/i.test(k)) names.push(k);
+  const sig = request.headers.get("X-HF-Sig") || "";
+  const tries = ["", "/device/fw?" + rawQ, rawQ + "\n"].concat(alts).filter((x, i, a) => a.indexOf(x) === i);
+  const hits = [];
+  for (const x of tries) if (await hmacOk(key, sig, joined(new TextEncoder().encode(x)))) hits.push(JSON.stringify(x));
+  const u = new URL(request.url);
+  await fwTermNote(d, id, nowS,
+    "update refused (401 signature) - what reached the portal:\n" +
+    "  " + request.method + " " + u.pathname.slice(0, 40) + "?" + rawQ.slice(0, 160) + "\n" +
+    "  headers: " + names.join(", ").slice(0, 300) + "\n" +
+    "  X-HF-T: " + JSON.stringify((request.headers.get("X-HF-T") || "").slice(0, 20)) + ", X-HF-Sig: " + sig.length + " chars, body: " +
+    (request.headers.get("Content-Length") || "none") + "\n" +
+    "  signed as: " + (hits.length ? hits.join(" | ") : "none of " + tries.length + " spellings"));
+}
+
 async function deviceFw(request, env) {
   if (request.method !== "GET") return plain(405, "GET only");
-  const q = new URL(request.url).search.slice(1);
+  const rawQ = new URL(request.url).search.slice(1);
   const now = Date.now(), nowS = Math.floor(now / 1000);
   let id = null;
   try {
-    const au = await deviceAuth(request, env, new TextEncoder().encode(q));
+    const enc = x => new TextEncoder().encode(x);
+    const alts = fwQueryAlts(rawQ);
+    const au = await deviceAuth(request, env, enc(rawQ), alts.map(enc),
+                                (d, bid, key, joined) => fwSigDiag(request, d, bid, key, joined, rawQ, alts, nowS));
     if (au instanceof Response) return au;
     const d = au.d;
     id = au.id;
+    const q = au.variant > 0 ? alts[au.variant - 1] : rawQ;
+    if (au.variant > 0) await fwTermNote(d, id, nowS, "update: the query came as \"" + rawQ.slice(0, 120) + "\"; it was signed as \"" + q.slice(0, 120) + "\" (accepted)");
     const m = /^f=([^&]{1,64})&o=(\d{1,7})&n=(\d{1,4})$/.exec(q);
     if (!m) return refuse(400, "query", request, id);
     const file = m[1], off = +m[2], n = +m[3];

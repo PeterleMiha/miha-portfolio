@@ -125,7 +125,7 @@
       ad_term: 'Terminal', ad_get: 'Pridobi dnevnik', ad_ls: 'Shranjene seje', ad_save: 'Shrani .txt', ad_clear: 'Počisti zaslon',
       ad_term_empty: 'Še ni dnevnika. Pritisni Pridobi dnevnik: krmilnik ga pošlje ob naslednjem stiku.',
       ad_term_wait: 'Dnevnik čaka na krmilnik …', ad_sess: 'Shranjene seje na krmilniku', ad_sess_get: 'Pridobi',
-      ad_k_ram: 'dnevnik', ad_k_ls: 'seznam sej', ad_k_file: 'seja %F',
+      ad_k_ram: 'dnevnik', ad_k_srv: 'portal', ad_k_ls: 'seznam sej', ad_k_file: 'seja %F',
       ad_diag: 'Diagnostika', ad_syncs: 'Stikov s portalom', ad_seen: 'Zadnji stik', ad_none: 'Krmilnik še ni poslal stanja.',
       ad_more: 'Napredno: posodobitev, ponovni zagon, terminal',
       c_boot: 'Ponovni zagon', c_upd: 'Posodobitev na %V', c_log: 'Dnevnik', c_ls: 'Seznam sej', c_file: 'Seja %F',
@@ -224,7 +224,7 @@
       ad_term: 'Terminal', ad_get: 'Get the log', ad_ls: 'Saved sessions', ad_save: 'Save .txt', ad_clear: 'Clear the screen',
       ad_term_empty: 'No log yet. Press Get the log: the feeder sends it at its next contact.',
       ad_term_wait: 'The log is waiting for the feeder …', ad_sess: 'Sessions saved on the feeder', ad_sess_get: 'Get',
-      ad_k_ram: 'log', ad_k_ls: 'session list', ad_k_file: 'session %F',
+      ad_k_ram: 'log', ad_k_srv: 'portal', ad_k_ls: 'session list', ad_k_file: 'session %F',
       ad_diag: 'Diagnostics', ad_syncs: 'Contacts with the portal', ad_seen: 'Last contact', ad_none: 'The feeder has not sent its status yet.',
       ad_more: 'Advanced: update, restart, terminal',
       c_boot: 'Restart', c_upd: 'Update to %V', c_log: 'Log', c_ls: 'Session list', c_file: 'Session %F',
@@ -1331,7 +1331,7 @@
   /* the terminal's text: each piece the feeder sent under a line saying what and when */
   function termText(rows) {
     return rows.map(function (r) {
-      var k = r.k === 'ls' ? t('ad_k_ls') : r.k === 'file' ? t('ad_k_file').replace('%F', r.f) : t('ad_k_ram');
+      var k = r.k === 'ls' ? t('ad_k_ls') : r.k === 'file' ? t('ad_k_file').replace('%F', r.f) : r.k === 'srv' ? t('ad_k_srv') : t('ad_k_ram');
       var txt = String(r.txt || '');
       return '── ' + k + ' · ' + when(r.t) + ' ──\n' + txt + (txt && txt.slice(-1) !== '\n' ? '\n' : '');
     }).join('');

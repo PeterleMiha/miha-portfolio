@@ -1,6 +1,19 @@
 [
   {
     "product": "HuntersFeeder",
+    "ver": "3.2.2",
+    "file": "HuntersFeeder-3.2.2.hfu",
+    "size": 1341097,
+    "sha256": "2c0dd77415be7d03c5b05bbb3fd2a4df57c1dd76f17cd8d5b37fce1b9ead4245",
+    "date": "2026-12-15",
+    "key": 1,
+    "notes": {
+      "sl": "Krmilnik, ki je buden, vsaki 2 minuti prevzame nove ukaze s portala. Zanesljivejša posodobitev prek mobilnih podatkov.",
+      "en": "An awake feeder takes new portal commands every 2 minutes. A more reliable update over mobile data."
+    }
+  },
+  {
+    "product": "HuntersFeeder",
     "ver": "3.2.1",
     "file": "HuntersFeeder-3.2.1.hfu",
     "size": 1341001,
@@ -62,7 +75,8 @@
     "notes": {
       "sl": "Spletni portal: krmilnik se javi takoj po povezavi in nato redno (izbereš, kako pogosto); s portala ga hraniš in nastavljaš. Posodobitev že od 30 % baterije, APN v razvijalskih nastavitvah.",
       "en": "Web portal: the feeder reports right after linking, then regularly (you choose how often); feed it and change settings from the portal. Updates from 30 % battery, APN in developer options."
-    }
+    },
+    "gone": true
   },
   {
     "product": "HuntersFeeder",

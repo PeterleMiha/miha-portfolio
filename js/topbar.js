@@ -146,6 +146,8 @@
     var on = signedIn();
     acct.classList.toggle('tb-on', on);
     $('tbAcctT').textContent = on ? t.r : t['in'];
+    /* (2026-12-15) signed in: straight to the feeder's app; naprava/ sends an account without a feeder to the pairing code */
+    acct.href = base + (on ? 'naprava/' : 'racun.html');
     acct.setAttribute('aria-label', on ? t.r : t['in']);
     acct.title = on ? t.r : t['in'];
     var b = bar.querySelector('[data-tb="back"]');

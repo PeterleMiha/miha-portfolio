@@ -404,6 +404,7 @@
     var m = /^#\/(HF-[0-9A-F]{6}|acct|preview)\/([a-z]+)$/.exec(location.hash);
     if (m && OLD_SECS[m[2]]) m[2] = OLD_SECS[m[2]];
     if (m && m[1] === 'acct' && ACCT.indexOf(m[2]) >= 0) return { dev: null, sec: m[2] };
+    if (appUrl) return { dev: null, sec: 'pair' };       /* the feeders are in the app: only the account is here */
     if (m && m[1] === 'preview' && SECS.indexOf(m[2]) >= 0 && !devs.length) return { dev: 'preview', sec: m[2] };
     if (m && devById(m[1]) && secsOf(devById(m[1])).indexOf(m[2]) >= 0) return { dev: m[1], sec: m[2] };
     return devs.length ? { dev: devs[0].id, sec: 'over' } : { dev: null, sec: 'pair' };
@@ -442,10 +443,20 @@
     if (current) a.setAttribute('aria-current', 'page');
     return a;
   }
+  /* (2026-12-15) a feeder opens in the app on the website (naprava/) */
+  function appLink(d) {
+    var a = el('a', d ? 'dev' : '');
+    a.href = appUrl;
+    if (d) { a.appendChild(el('span', 'dot ' + (contact(d, null) === 'ok' ? 'ok' : ''))); a.addEventListener('click', function () { try { localStorage.setItem('hf_dev', d.id); } catch (e) {} }); }
+    a.appendChild(el('span', '', d ? devName(d) : t('nv_devs')));
+    return a;
+  }
   function drawNav() {
     var box = $('navDevs');
     box.textContent = '';
-    var list = devs.length ? devs : [GHOST];
+    $('nvDevsH').hidden = !!appUrl && !devs.length;
+    if (appUrl) devs.forEach(function (d) { box.appendChild(appLink(d)); });
+    var list = appUrl ? [] : devs.length ? devs : [GHOST];
     list.forEach(function (d) {
       var det = anyDet(d.id), on = route.dev === d.id;
       var a = el('a', 'dev' + (grey(d) ? ' ghost' : ''));
@@ -472,7 +483,10 @@
   function drawTabs() {
     var bar = $('tabbar'), dev = route.dev || (devs[0] && devs[0].id) || 'preview';
     bar.textContent = '';
-    bar.hidden = false;
+    bar.hidden = !!appUrl && !devs.length;
+    if (appUrl) {                             /* one way back to the feeders, and where you are */
+      if (devs.length) { var dv = appLink(null); dv.insertBefore(icon('over'), dv.firstChild); bar.appendChild(dv); }
+    } else
     /* (2026-12-15, owner: "Napredno naj se pokaže tudi na telefonu") its own tab for the owner */
     secsOf(devById(dev)).forEach(function (s) {
       var a = el('a');
@@ -508,7 +522,7 @@
     $('pTitle').parentNode.classList.toggle('bare', !sub && !chip && !route.dev);   /* a phone hides a header with only the title */
   }
 
-  var lastAcct = 'pair';
+  var lastAcct = 'pair', appUrl = null;
   function render() {
     route = parse();
     $('app').classList.remove('menu');
@@ -2079,7 +2093,7 @@
     cmdName: cmdName, liveState: liveState, fwPct: fwPct, termText: termText, lsFiles: lsFiles,
     cfgVal: cfgVal, fwAtLeast: fwAtLeast, nextCall: nextCall,
     lineCats: lineCats, filterText: filterText, dlInfo: dlInfo, dur: dur, sessInfo: sessInfo, sessText: sessText,
-    init: function (o) { api = o.api; signedOut = o.signedOut; },
+    init: function (o) { api = o.api; signedOut = o.signedOut; appUrl = o.app || null; },
     lang: function (l) {
       lang = l;
       ['pair', 'profile', 'data'].forEach(function (s) { var a = $('nv_' + s); if (a) a.lastChild.textContent = t('h_' + s); });

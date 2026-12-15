@@ -1,4 +1,4 @@
-/* UI test of the portal's Napredno page (racun.html -> a feeder -> Napredno) in real
+/* UI test of the old portal's Napredno page (racun.html?stari=1 -> a feeder -> Napredno) in real
    Chrome, the Worker mocked: the terminal (its place kept on redraws, held while text is
    selected, To the end), the topic filters, Clear / Show all / Copy, the saved sessions
    (Odpri / Zapri), the log-detail slider, Restart and the update's rate and time left.
@@ -110,7 +110,7 @@ page.on("console", m => { if (m.type() === "error" && !/favicon|Failed to load r
 page.on("dialog", d => d.accept());
 const shot = n => page.screenshot({ path: path.join(outDir, n + ".png"), fullPage: false });
 
-await page.goto(BASE + "/racun.html#/" + ID + "/adv");
+await page.goto(BASE + "/racun.html?stari=1#/" + ID + "/adv");
 await page.waitForSelector("pre.term", { timeout: 15000 });
 await page.waitForFunction(() => document.querySelector("pre.term").textContent.length > 1000, null, { timeout: 15000 });
 const pre = page.locator("pre.term").first();

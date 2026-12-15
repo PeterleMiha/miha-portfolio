@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/topbar.css">
-<link rel="stylesheet" href="css/portal.css?v=20261215f">
+<link rel="stylesheet" href="css/portal.css?v=20261215g">
 <style>
 /* ============================================================================
    Moj račun - a customer's portal. Signed out it is one short card (owner: "sign-up
@@ -290,9 +290,6 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
         <label for="fName" data-i18n="f_name">Ime in priimek</label>
         <input type="text" id="fName" name="name" maxlength="80" autocomplete="name">
         <p class="ferr" id="eName" hidden></p>
-        <label for="fPhone" data-i18n="f_phone">Telefon</label>
-        <input type="tel" id="fPhone" name="phone" maxlength="30" autocomplete="tel" inputmode="tel">
-        <p class="ferr" id="ePhone" hidden></p>
         <label for="fPlace" data-i18n="f_place">Kraj ali lovišče</label>
         <input type="text" id="fPlace" name="place" maxlength="80" autocomplete="address-level2">
         <p class="ferr" id="ePlace" hidden></p>
@@ -351,7 +348,7 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
   © <span id="year"></span> HuntersFeeder · <a href="index.html" data-i18n="ft_home">Domov</a> · <a href="manual.html" data-i18n="ft_man">Navodila</a> · <a href="posodobitev.html" data-i18n="ft_upd">Posodobitev programa</a>
 </footer>
 
-<script src="js/portal.js?v=20261215f"></script>
+<script src="js/portal.js?v=20261215g"></script>
 <script>
 (function () {
   'use strict';
@@ -386,7 +383,7 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
       b_copy: 'Kopiraj', copied: 'Kopirano.',
       k_app: 'V aplikaciji krmilnika: <span class="path">Meni → Naprava → Spletni račun</span> → vpiši kodo.',
       k_sms: 'Ali s SMS-om z glavnega telefona:', sms_kw: 'POVEZI',
-      k_soon: 'Krmilnik kodo sprejme s programom 3.1, ki je v pripravi. Ko izide, ga dobiš s <a href="posodobitev.html">posodobitvijo</a> prek domačega WiFi.',
+      k_soon: 'Krmilnik kodo sprejme s programom 3.1 ali novejšim. Starejšega najprej <a href="posodobitev.html">posodobi</a> prek domačega WiFi.',
       b_newcode: 'Nova koda', new_ok: 'Nova koda je pripravljena.',
       k_new: 'Nova koda nadomesti staro. Že povezani krmilniki ostanejo povezani.',
       k_none: 'Koda za povezavo velja 30 minut, zato jo ustvari, ko boš pri krmilniku.', b_mkcode: 'Ustvari kodo', k_left: 'velja še %M min',
@@ -397,11 +394,11 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
       d_fw: 'program %V', d_seen: 'zadnji stik %D', b_unpair: 'Odstrani',
       unpair_q: 'Odstranim %I iz tvojega računa? Izbrišemo tudi njegovo zgodovino v portalu. Krmilnik bo treba znova povezati s kodo.',
       p_h: 'Profil', p_s: 'Za dostavo in podporo. Vidimo ga samo mi.',
-      f_name: 'Ime in priimek', f_phone: 'Telefon', f_place: 'Kraj ali lovišče',
+      f_name: 'Ime in priimek', f_place: 'Kraj ali lovišče',
       s_h: 'E-pošta od nas', f_lang: 'Jezik e-pošte',
       f_news: 'Pošljite mi e-pošto, ko izide nova različica programa ali novost za HuntersFeeder.',
       b_save: 'Shrani', saved: 'Shranjeno.', save_err: 'Ni shranjeno. Poskusi znova.',
-      e_phone: 'Vpiši telefonsko številko, npr. 041 123 456 ali +386 41 123 456.', e_long: 'Največ 80 znakov.',
+      e_long: 'Največ 80 znakov.',
       a_h: 'Prijava in podatki', a_sess: 'Naprave s prijavo: %N',
       b_out: 'Odjava', b_outall: 'Odjava na vseh napravah', b_export: 'Prenesi moje podatke', b_del: 'Izbriši račun',
       del_p: 'Izbrišemo račun, ime, telefon, kraj in nastavitve ter odklopimo tvoje krmilnike. Povpraševanja z obrazca ostanejo kot dopisovanje z nami; če želiš izbris tudi teh, nam piši.',
@@ -431,7 +428,7 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
       b_copy: 'Copy', copied: 'Copied.',
       k_app: 'In the feeder app: ' + APP_EN + ' → type the code.',
       k_sms: 'Or by SMS from the master phone:', sms_kw: 'LINK',
-      k_soon: 'Feeders take the code from software 3.1, which is being prepared. When it is out, you get it with the <a href="posodobitev.html">update</a> over your home WiFi.',
+      k_soon: 'Feeders take the code from software 3.1 on. <a href="posodobitev.html">Update</a> an older one over your home WiFi first.',
       b_newcode: 'New code', new_ok: 'Your new code is ready.',
       k_new: 'A new code replaces the old one. Feeders already linked stay linked.',
       k_none: 'A pairing code is valid for 30 minutes, so make it when you are at the feeder.', b_mkcode: 'Make a code', k_left: 'valid for %M more min',
@@ -442,11 +439,11 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
       d_fw: 'software %V', d_seen: 'last contact %D', b_unpair: 'Remove',
       unpair_q: 'Remove %I from your account? Its history in the portal is deleted too. You will have to link it again with the code.',
       p_h: 'Profile', p_s: 'For delivery and support. Only we see it.',
-      f_name: 'Name', f_phone: 'Phone', f_place: 'Town or hunting ground',
+      f_name: 'Name', f_place: 'Town or hunting ground',
       s_h: 'E-mail from us', f_lang: 'E-mail language',
       f_news: 'E-mail me when a new software version or something new for HuntersFeeder comes out.',
       b_save: 'Save', saved: 'Saved.', save_err: 'Not saved. Please try again.',
-      e_phone: 'Enter a phone number, e.g. +386 41 123 456.', e_long: 'At most 80 characters.',
+      e_long: 'At most 80 characters.',
       a_h: 'Sign-in and data', a_sess: 'Devices signed in: %N',
       b_out: 'Sign out', b_outall: 'Sign out on all devices', b_export: 'Download my data', b_del: 'Delete account',
       del_p: 'We delete the account, your name, phone, place and settings, and unlink your feeders. Inquiries sent through the form stay as our correspondence; write to us if you want those deleted too.',
@@ -476,7 +473,7 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
       b_copy: 'Kopiraj', copied: 'Kopirano.',
       k_app: 'U aplikaciji hranilice: ' + APP_EN + ' → upiši kod.',
       k_sms: 'Ili SMS-om s glavnog telefona:', sms_kw: 'LINK',
-      k_soon: 'Hranilica prima kod od programa 3.1, koji je u pripremi. Kad izađe, dobit ćeš ga <a href="posodobitev.html">ažuriranjem</a> preko kućnog WiFi-ja.',
+      k_soon: 'Hranilica prima kod od programa 3.1 nadalje. Stariju prvo <a href="posodobitev.html">ažuriraj</a> preko kućnog WiFi-ja.',
       b_newcode: 'Novi kod', new_ok: 'Novi kod je spreman.',
       k_new: 'Novi kod zamjenjuje stari. Već povezane hranilice ostaju povezane.',
       k_none: 'Kod za povezivanje vrijedi 30 minuta, zato ga napravi kad budeš kod hranilice.', b_mkcode: 'Napravi kod', k_left: 'vrijedi još %M min',
@@ -487,11 +484,11 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
       d_fw: 'program %V', d_seen: 'zadnji kontakt %D', b_unpair: 'Ukloni',
       unpair_q: 'Ukloniti %I iz tvog računa? Hranilicu ćeš morati ponovno povezati kodom.',
       p_h: 'Profil', p_s: 'Za dostavu i podršku. Vidimo ga samo mi.',
-      f_name: 'Ime i prezime', f_phone: 'Telefon', f_place: 'Mjesto ili lovište',
+      f_name: 'Ime i prezime', f_place: 'Mjesto ili lovište',
       s_h: 'E-pošta od nas', f_lang: 'Jezik e-pošte',
       f_news: 'Pošaljite mi e-poštu kad izađe nova verzija programa ili novost za HuntersFeeder.',
       b_save: 'Spremi', saved: 'Spremljeno.', save_err: 'Nije spremljeno. Pokušaj ponovno.',
-      e_phone: 'Upiši broj telefona, npr. +385 91 123 4567.', e_long: 'Najviše 80 znakova.',
+      e_long: 'Najviše 80 znakova.',
       a_h: 'Prijava i podaci', a_sess: 'Uređaji s prijavom: %N',
       b_out: 'Odjava', b_outall: 'Odjava na svim uređajima', b_export: 'Preuzmi moje podatke', b_del: 'Izbriši račun',
       del_p: 'Brišemo račun, ime, telefon, mjesto i postavke te odspajamo tvoje hranilice. Upiti poslani putem obrasca ostaju kao naša prepiska; ako želiš da i njih izbrišemo, piši nam.',
@@ -521,7 +518,7 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
       b_copy: 'Copia', copied: 'Copiato.',
       k_app: 'Nell’app del distributore: ' + APP_EN + ' → inserisci il codice.',
       k_sms: 'Oppure via SMS dal telefono principale:', sms_kw: 'LINK',
-      k_soon: 'I distributori accettano il codice dal software 3.1, in preparazione. Quando esce, lo ricevi con l’<a href="posodobitev.html">aggiornamento</a> tramite il WiFi di casa.',
+      k_soon: 'I distributori accettano il codice dal software 3.1 in poi. Prima <a href="posodobitev.html">aggiorna</a> quello più vecchio tramite il WiFi di casa.',
       b_newcode: 'Nuovo codice', new_ok: 'Il nuovo codice è pronto.',
       k_new: 'Un nuovo codice sostituisce quello vecchio. I distributori già collegati restano collegati.',
       k_none: 'Il codice di collegamento vale 30 minuti: crealo quando sei vicino al distributore.', b_mkcode: 'Crea un codice', k_left: 'valido ancora %M min',
@@ -532,11 +529,11 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
       d_fw: 'software %V', d_seen: 'ultimo contatto %D', b_unpair: 'Rimuovi',
       unpair_q: 'Rimuovere %I dal tuo account? Dovrai collegarlo di nuovo con il codice.',
       p_h: 'Profilo', p_s: 'Per la consegna e l’assistenza. Lo vediamo solo noi.',
-      f_name: 'Nome e cognome', f_phone: 'Telefono', f_place: 'Località o riserva di caccia',
+      f_name: 'Nome e cognome', f_place: 'Località o riserva di caccia',
       s_h: 'E-mail da noi', f_lang: 'Lingua delle e-mail',
       f_news: 'Inviatemi un’e-mail quando esce una nuova versione del software o una novità per HuntersFeeder.',
       b_save: 'Salva', saved: 'Salvato.', save_err: 'Non salvato. Riprova.',
-      e_phone: 'Inserisci un numero di telefono, ad es. +39 333 123 4567.', e_long: 'Al massimo 80 caratteri.',
+      e_long: 'Al massimo 80 caratteri.',
       a_h: 'Accesso e dati', a_sess: 'Dispositivi con accesso: %N',
       b_out: 'Esci', b_outall: 'Esci da tutti i dispositivi', b_export: 'Scarica i miei dati', b_del: 'Elimina account',
       del_p: 'Eliminiamo l’account, nome, telefono, località e impostazioni, e scolleghiamo i tuoi distributori. Le richieste inviate tramite il modulo restano come nostra corrispondenza; se vuoi eliminare anche quelle, scrivici.',
@@ -566,7 +563,7 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
       b_copy: 'Kopieren', copied: 'Kopiert.',
       k_app: 'In der App des Futterautomaten: ' + APP_EN + ' → Code eingeben.',
       k_sms: 'Oder per SMS vom Haupttelefon:', sms_kw: 'LINK',
-      k_soon: 'Futterautomaten nehmen den Code ab Software 3.1 an, die gerade vorbereitet wird. Sobald sie erscheint, bekommst du sie per <a href="posodobitev.html">Update</a> über dein WLAN zu Hause.',
+      k_soon: 'Futterautomaten nehmen den Code ab Software 3.1 an. <a href="posodobitev.html">Aktualisiere</a> einen älteren zuerst über dein WLAN zu Hause.',
       b_newcode: 'Neuer Code', new_ok: 'Der neue Code ist bereit.',
       k_new: 'Ein neuer Code ersetzt den alten. Bereits verbundene Futterautomaten bleiben verbunden.',
       k_none: 'Ein Verbindungscode gilt 30 Minuten – erstelle ihn also, wenn du beim Futterautomaten bist.', b_mkcode: 'Code erstellen', k_left: 'gilt noch %M Min.',
@@ -577,11 +574,11 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
       d_fw: 'Software %V', d_seen: 'letzter Kontakt %D', b_unpair: 'Entfernen',
       unpair_q: '%I aus deinem Konto entfernen? Du musst ihn dann erneut mit dem Code verbinden.',
       p_h: 'Profil', p_s: 'Für Lieferung und Support. Nur wir sehen es.',
-      f_name: 'Vor- und Nachname', f_phone: 'Telefon', f_place: 'Ort oder Revier',
+      f_name: 'Vor- und Nachname', f_place: 'Ort oder Revier',
       s_h: 'E-Mails von uns', f_lang: 'Sprache der E-Mails',
       f_news: 'Schreibt mir eine E-Mail, wenn eine neue Software-Version oder etwas Neues für HuntersFeeder erscheint.',
       b_save: 'Speichern', saved: 'Gespeichert.', save_err: 'Nicht gespeichert. Bitte versuche es erneut.',
-      e_phone: 'Gib eine Telefonnummer ein, z. B. +49 151 1234567.', e_long: 'Höchstens 80 Zeichen.',
+      e_long: 'Höchstens 80 Zeichen.',
       a_h: 'Anmeldung und Daten', a_sess: 'Angemeldete Geräte: %N',
       b_out: 'Abmelden', b_outall: 'Auf allen Geräten abmelden', b_export: 'Meine Daten herunterladen', b_del: 'Konto löschen',
       del_p: 'Wir löschen das Konto, Name, Telefon, Ort und Einstellungen und trennen deine Futterautomaten. Anfragen über das Formular bleiben als unser Schriftverkehr; schreib uns, wenn du auch diese gelöscht haben möchtest.',
@@ -638,7 +635,7 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
     $('meEmail').textContent = m.email;
     $('meSince').textContent = t('since').replace('%D', fmtDate(m.since));
     if (!keepFields) {
-      $('fName').value = m.name; $('fPhone').value = m.phone; $('fPlace').value = m.place;
+      $('fName').value = m.name; $('fPlace').value = m.place;
       $('fLang').value = m.lang; $('fNews').checked = !!m.news;
     }
     $('pairCode').textContent = shownCode(m.pair);
@@ -683,9 +680,24 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
     watchPairing();
     $('sess').textContent = t('a_sess').replace('%N', m.sessions);
   }
+  /* (2026-12-15) The feeder's own app is the portal: naprava/ (docs: HuntersFeeder-V3,
+     docs/web-gui.md "The app on the website"). This page keeps the sign-in and the account
+     (#/acct/pair | profile | data); ?stari=1 is the portal as it was before. */
+  var OLD = /[?&]stari=1(&|$)/.test(location.search), APP = 'naprava/';
+  function toApp(id) {
+    if (OLD || !me) return false;
+    var devs = me.devices || [], waits = devs.some(function (d) { return d.pending; }), m = /^#\/(HF-[0-9A-F]{6})\//.exec(location.hash);
+    if (waits) { if (!/^#\/acct\/pair/.test(location.hash)) location.hash = '#/acct/pair'; return false; }
+    if (!devs.length || (!id && /^#\/acct\//.test(location.hash))) return false;
+    id = id || (m && m[1]);
+    if (id) { try { localStorage.setItem('hf_dev', id); } catch (e) {} }
+    location.replace(APP);
+    return true;
+  }
   function signedIn(b) {
     keep(b.token, b.expires);
     fill(b.me);
+    if (toApp()) return;
     show('me');
     try { window.scrollTo(0, 0); } catch (e) {}
   }
@@ -875,7 +887,7 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
       if (link) { $('linkGo').hidden = false; $('linkNew').hidden = true; $('linkMsg').textContent = ''; return show('link'); }
       if (!token()) return signedOut();
       return api('GET', '/api/me').then(function (m) {
-        if (m.status === 200) { fill(m.body); show('me'); }
+        if (m.status === 200) { fill(m.body); if (!toApp()) show('me'); }
         else if (m.status === 401) signedOut();
         else show('err');
       });
@@ -935,7 +947,7 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
     btn.disabled = true; $('pendMsg').textContent = '';
     api('POST', '/api/me/confirm', { id: id }).then(function (r) {
       btn.disabled = false;
-      if (r.status === 200) { fill(r.body, true); HFPortal.refresh(); return; }
+      if (r.status === 200) { fill(r.body, true); if (!toApp(id)) HFPortal.refresh(); return; }
       if (r.status === 401) return signedOut();
       $('pendMsg').textContent = t('save_err');
     });
@@ -952,7 +964,7 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
   }
 
   /* ---------- profile and settings ---------- */
-  var FIELDS = { name: ['fName', 'eName', 'e_long'], phone: ['fPhone', 'ePhone', 'e_phone'], place: ['fPlace', 'ePlace', 'e_long'] };
+  var FIELDS = { name: ['fName', 'eName', 'e_long'], place: ['fPlace', 'ePlace', 'e_long'] };
   function clearErrors() {
     Object.keys(FIELDS).forEach(function (k) { $(FIELDS[k][0]).classList.remove('bad'); $(FIELDS[k][1]).hidden = true; });
   }
@@ -961,7 +973,8 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
     clearErrors();
     var msg = $('saveMsg'), btn = $('save');
     msg.textContent = ''; msg.className = 'msg'; btn.disabled = true;
-    api('POST', '/api/me', { name: $('fName').value, phone: $('fPhone').value, place: $('fPlace').value,
+    /* phone: '' - no phone numbers on the web (owner, 2026-12-15); one kept from before goes */
+    api('POST', '/api/me', { name: $('fName').value, phone: '', place: $('fPlace').value,
                              lang: $('fLang').value, news: $('fNews').checked }).then(function (r) {
       btn.disabled = false;
       if (r.status === 200) { fill(r.body); msg.textContent = t('saved'); msg.className = 'msg ok'; return; }
@@ -1044,7 +1057,7 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
      is not in the history, a bookmark or a shared screenshot. */
   var k = /^#k=([A-Za-z0-9_-]{43})$/.exec(location.hash);
   if (k) { link = k[1]; try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} }
-  HFPortal.init({ api: api, signedOut: function () { signedOut(); } });
+  HFPortal.init({ api: api, signedOut: function () { signedOut(); }, app: OLD ? null : APP });
   start();
 })();
 </script>

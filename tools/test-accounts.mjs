@@ -931,8 +931,8 @@ console.log("the portal reads and steers a feeder");
   ok(dt.log.length === 6 && dt.log[0].n === 0 && dt.log[5].n === 5 && dt.log[5].d.fs === 3, "detail: events, oldest first", dt.log);
   ok(dt.samples.length === 6 && dt.samples[0][1] === 90 && dt.samples[5][1] === 85 && dt.samples[0][2] === 4100 && dt.samples[0][3] === 80,
      "detail: one sample per contact [t, %, mV, hopper, signal]", dt.samples);
-  ok(dt.writable.includes("sched.run_ms") && !dt.writable.includes("owner.phone") && dt.commands.join() === "feed.now,feed.stop,gnss.fix,sync,sys.reboot,fw.update,log.get,live",
-     "detail: what may be set and sent (3.2: restart, update, log, live)", dt.commands);
+  ok(dt.writable.includes("sched.run_ms") && !dt.writable.includes("owner.phone") && dt.commands.join() === "feed.now,feed.stop,gnss.fix,sync,sys.reboot,fw.update,log.get,live,hop.fill",
+     "detail: what may be set and sent (3.2: restart, update, log, live; 3.3: hopper filled)", dt.commands);
   r = await api("GET", P + "?days=30");
   ok(r.json.samples.length >= 3 && r.json.samples.length < 6 && r.json.days === 30, "30 days: samples averaged per 2 h", r.json.samples);
   ok((await api("GET", P + "?days=0")).json.days === 1 && (await api("GET", P + "?days=x")).json.days === 30 &&
@@ -974,14 +974,14 @@ console.log("the portal reads and steers a feeder");
   await sync(f, { done: [{ id: cid, ok: true }] });
   ok((await api("GET", P)).json.cmds[0].status === "ok", "and done");
   const codes = [];
-  for (let i = 0; i < 6; i++) codes.push((await api("POST", P + "/cmd", { c: "feed.stop" })).status);
-  ok(codes.slice(0, 5).every(c => c === 200) && codes[5] === 429, "at most 5 waiting: the 6th 429 queue", codes);
+  for (let i = 0; i < 9; i++) codes.push((await api("POST", P + "/cmd", { c: "feed.stop" })).status);
+  ok(codes.slice(0, 8).every(c => c === 200) && codes[8] === 429, "at most 8 waiting: the 9th 429 queue", codes);
   const last = (await api("GET", P)).json.cmds[0].id;
   r = await api("POST", P + "/cancel", { id: last });
   ok(r.status === 200 && r.json.cmds[0].status === "cancelled", "cancel a waiting one", r.json.cmds[0]);
   ok((await api("POST", P + "/cancel", { id: last })).status === 409 && (await api("POST", P + "/cancel", { id: cid })).status === 409,
      "cancel one cancelled or done: 409");
-  ok((await sync(f)).json.cmd.length === 4, "the feeder gets the 4 still waiting");
+  ok((await sync(f)).json.cmd.length === 7, "the feeder gets the 7 still waiting");
 
   /* portal-only notes */
   r = await api("POST", P + "/prefs", { g_per_10s: 120 });
@@ -1462,6 +1462,11 @@ console.log("an older database gets the new columns and tables");
          "lang TEXT, news INTEGER NOT NULL DEFAULT 0, first_seen INTEGER NOT NULL, last_seen INTEGER NOT NULL, note TEXT)");
   D.exec("CREATE TABLE accounts (id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT NOT NULL UNIQUE, customer_id INTEGER NOT NULL " +
          "REFERENCES customers(id), google_sub TEXT UNIQUE, pair_code TEXT UNIQUE, created INTEGER NOT NULL, last_login INTEGER NOT NULL)");
+  /* as they were until 2026-12-15 */
+  D.exec("CREATE TABLE sessions (token_hash TEXT PRIMARY KEY, account_id INTEGER NOT NULL REFERENCES accounts(id), created INTEGER NOT NULL, expires INTEGER NOT NULL)");
+  D.exec("CREATE TABLE device_watch (device_id TEXT PRIMARY KEY, until INTEGER NOT NULL)");
+  D.exec("CREATE TABLE device_state (device_id TEXT PRIMARY KEY, state TEXT NOT NULL, fw TEXT, seen INTEGER NOT NULL, " +
+         "syncs INTEGER NOT NULL DEFAULT 0, seq INTEGER NOT NULL DEFAULT 0, ev_ok INTEGER NOT NULL DEFAULT -1)");
   D.exec("CREATE TABLE device_keys (device_id TEXT PRIMARY KEY, key_hash TEXT NOT NULL, account_id INTEGER NOT NULL " +
          "REFERENCES accounts(id), created INTEGER NOT NULL)");
   D.exec("INSERT INTO customers (email, first_seen, last_seen) VALUES ('stari@example.si', 1, 1)");
@@ -1472,6 +1477,9 @@ console.log("an older database gets the new columns and tables");
   const r = await sync(feeder("HF-0000D1", "6"));
   ok(r.status === 403 && r.text.trim() === "pair", "a feeder paired before 3.1 is asked to pair again", r.text);
   ok(D.q("SELECT sql FROM sqlite_master WHERE name = 'device_keys'")[0].sql.includes("key_enc"), "device_keys got key_enc");
+  const cols = t => D.q("SELECT name FROM pragma_table_info('" + t + "')").map(c => c.name);
+  ok(cols("sessions").includes("dev") && cols("device_watch").includes("touch") && cols("device_state").includes("ready_until") && cols("fw_rollout").includes("stage"),
+     "sessions, device_watch and device_state got their new columns, fw_rollout is there");
   ok(JSON.stringify(D.q("SELECT device_id, account_id, role, since FROM device_access")) ===
      JSON.stringify([{ device_id: "HF-0000D1", account_id: 1, role: "owner", since: 1700000000000 }]), "device_access filled from device_keys");
   ({ worker, env } = save);
@@ -1591,6 +1599,280 @@ console.log("2026-12-15: the log detail (log.cloud_lvl, firmware 3.2.4), the ter
   di = hp.dlInfo({ file: "u.hfu", size: 100, got: 0, t0: 0, t: 0 }, 50, []);
   ok(di.rate === 0 && di.eta === null, "nothing yet: no rate, no time", di);
   ok(hp.dur(42) === "42 s" && hp.dur(600) === "10 min" && hp.dur(3900) === "1 h 5 min", "durations", [hp.dur(42), hp.dur(600), hp.dur(3900)]);
+}
+
+console.log("firmware 3.3: the ready window, the light answer, how long a command lives");
+{
+  freshIp();
+  const envBefore = env;
+  env = Object.assign({}, env, { DEVICE_REPORT_KEY: KEY_HEX, DEVICE_KEY_WRAP: WRAP_HEX });
+  const own = (await mailLogin("pripravljen@example.si")).json;
+  const api = (m, p, body) => call(m, p, { token: own.token, body });
+  const f = feeder("HF-0033A0", "7"), P = "/api/device/HF-0033A0", V = { fw: "3.3.0" };
+  ok((await pairOk(f, own.token)).status === 204, "(a feeder paired and confirmed)");
+  const base = { "cloud.sync_min": 15, "batt.pct": 80, "batt.v": 4.05, "feed.pct": 100, "feed.level_pct": 62, "sig.pct": 50 };
+  let r = await sync(f, Object.assign({ state: base, ready: 300 }, V));
+  ok(r.status === 200 && r.json.next_s === 900 && r.json.stay === undefined, "nobody has the page open: no stay, the usual next_s", r.json);
+  let n = (await api("GET", P + "/now")).json;
+  ok(n.ready_until === n.now + 300 && n.state["feed.level_pct"] === 62 && n.fw === "3.3.0" && n.role === "owner", "GET now: ready for 300 s, the state with it", n);
+  ok(n.next === n.seen + 900 && n.cfg.rev === 0 && Array.isArray(n.cmds) && Array.isArray(n.log), "its next contact, settings, commands, events", n);
+  const n2 = (await api("GET", P + "/now?seq=" + n.seq + "&n=-1")).json;
+  ok(n2.state === undefined && n2.seq === n.seq, "the same seq known: no state again", Object.keys(n2));
+  ok((await sync(f, Object.assign({ ready: 3601 }, V))).status === 400 && (await sync(f, Object.assign({ ready: "x" }, V))).status === 400, "a ready that is no number of seconds: 400");
+  r = await sync(f, Object.assign({ ready: 0 }, V));
+  ok(r.status === 200 && (await api("GET", P + "/now")).json.ready_until === 0, "ready 0: the window is over");
+  await sync(f, Object.assign({ ready: 200 }, V));
+  await sync(f, V);
+  ok((await api("GET", P + "/now")).json.ready_until === 0, "a request without ready: asleep again after it");
+
+  /* stay: the page is used, not only open */
+  env.DB.q("DELETE FROM device_watch");
+  await api("GET", P + "/now");
+  r = await sync(f, V);
+  ok(r.json.stay === undefined && r.json.next_s === 900, "open but not touched: no stay, next_s not shortened (3.3 is woken by SMS)", r.json);
+  await api("GET", P + "/now?touch=1");
+  r = await sync(f, V);
+  ok(r.json.stay === 1, "the page touched: stay 1", r.json);
+  shift += 150000;
+  r = await sync(f, V);
+  ok(r.json.stay === undefined, "two and a half minutes later: no stay any more", r.json);
+  const w0 = env.DB.q("SELECT until, touch FROM device_watch WHERE device_id = ?", f.id)[0];
+  await api("GET", P + "/now?touch=1");
+  const w1 = env.DB.q("SELECT until, touch FROM device_watch WHERE device_id = ?", f.id)[0];
+  shift += 5000;
+  await api("GET", P + "/now?touch=1");
+  const w2 = env.DB.q("SELECT until, touch FROM device_watch WHERE device_id = ?", f.id)[0];
+  ok(w1.touch > w0.touch && w2.touch === w1.touch && w2.until === w1.until, "the watch row is written once in a while, not on every look", [w0, w1, w2]);
+
+  /* an exchange every 5 s is taken, only while ready */
+  let bad = 0;
+  for (let i = 0; i < 300; i++) if ((await sync(f, Object.assign({ ready: 250 }, V))).status !== 200) bad++;
+  ok(bad === 0, "300 exchanges in an hour while ready: all taken", bad);
+  const s0 = env.DB.q("SELECT COUNT(*) AS n FROM device_samples WHERE device_id = ?", f.id)[0].n;
+  for (let i = 0; i < 5; i++) await sync(f, Object.assign({ ready: 250, state: base }, V));
+  ok(env.DB.q("SELECT COUNT(*) AS n FROM device_samples WHERE device_id = ?", f.id)[0].n - s0 <= 1, "one sample per 10 min, not one per exchange");
+  shift += 660000;
+  await sync(f, Object.assign({ state: base }, V));
+  const smp = env.DB.q("SELECT feed_pct, batt_pct FROM device_samples WHERE device_id = ? ORDER BY t DESC LIMIT 1", f.id)[0];
+  ok(smp.feed_pct === 62 && smp.batt_pct === 80, "the sample has what is left, not the sensor's 100", smp);
+
+  /* how long a command lives */
+  const life = async (c, a, x) => { const j = (await api("POST", P + "/cmd", Object.assign({ c, a: a || {} }, x || {}))).json; const q = j.cmds[0]; await api("POST", P + "/cancel", { id: q.id }); return q.expires - q.created; };
+  shift += 60000;
+  const seen = (await api("GET", P + "/now")).json, left = seen.next - seen.now;
+  let t = await life("feed.now", { s: 3 });
+  ok(Math.abs(t - left - 600) <= 2, "asleep, feed now: until its next contact and 10 min more", [t, left]);
+  t = await life("feed.now", { s: 3 }, { wake: 1 });
+  ok(t === 600, "with the SMS on its way (wake): 10 min", t);
+  await sync(f, Object.assign({ ready: 300 }, V));
+  t = await life("feed.now", {});
+  ok(t === 600, "ready: 10 min", t);
+  await sync(f, Object.assign({ state: Object.assign({}, base, { "cloud.sync_min": 300 }) }, V));
+  t = await life("hop.fill");
+  ok(Math.abs(t - 18600) <= 2, "a feeder that looks in every 5 h: a command lives until then", t);
+  t = await life("fw.update", { v: "3.3.1", f: "HuntersFeeder-3.3.1.hfu", s: 1341000 });
+  ok(Math.abs(t - 28800) <= 2, "an update: until then and the 3 h it may take", t);
+
+  /* the settings and the command of 3.3 */
+  ok((await api("POST", P + "/cfg", { set: { "ota.auto": true, "feed.barrel_kg": 25.5, "feed.g_fs": 0 } })).status === 200, "ota.auto, kg and g/fs are taken");
+  ok((await api("POST", P + "/cfg", { set: { "feed.barrel_kg": 501 } })).status === 400 && (await api("POST", P + "/cfg", { set: { "feed.g_fs": -1 } })).status === 400, "out of range: 400");
+  const g = feeder("HF-0033A1", "8");
+  await pairOk(g, own.token);
+  await sync(g, { fw: "3.2.4", state: base });
+  r = await api("POST", "/api/device/HF-0033A1/cfg", { set: { "ota.auto": true } });
+  ok(r.status === 400 && r.json.error === "fw" && r.json.need === "3.3.0", "a 3.2.4 feeder does not know them: 400 fw", r.json);
+  r = await api("POST", "/api/device/HF-0033A1/cmd", { c: "hop.fill" });
+  ok(r.status === 400 && r.json.error === "fw", "nor hop.fill", r.json);
+
+  /* the events of 3.3 and the year */
+  const day = 86400, t0 = sec();
+  r = await sync(f, Object.assign({ ev: [{ n: 0, t: t0 - 70 * day, k: "feed", ms: 4000, fs: 4, why: "sched", end: "ok", lv: 90, b: 81 },
+                                         { n: 1, t: t0 - 10, k: "feed", ms: 3000, fs: 2.5, why: "cloud", end: "stop", lv: 60, b: 80 },
+                                         { n: 2, t: t0 - 5, k: "fill", end: "full" }, { n: 3, t: t0 - 2, k: "jam", ms: 900, fs: 0.4, why: "sms" }] }, V));
+  ok(r.json.ev_ok === 3, "throws, a jam and a fill are taken", r.json);
+  n = (await api("GET", P + "/now?n=0")).json;
+  ok(n.log.length === 3 && n.log[0].n === 1 && n.log[0].d.lv === 60 && n.log[0].d.end === "stop" && n.log[1].k === "fill", "now?n=0: the events after 0, oldest first", n.log);
+  r = await api("GET", P + "/year");
+  ok(r.status === 200 && r.json.months.length >= 1 && r.json.months.reduce((a, m) => a + m[2], 0) === 2 &&
+     Math.abs(r.json.months.reduce((a, m) => a + m[3], 0) - 6.5) < 0.01, "the year: throws and full-speed seconds per month, jams not counted", r.json);
+
+  /* strangers */
+  const other = (await mailLogin("tujec33@example.si")).json;
+  ok((await call("GET", P + "/now", { token: other.token })).status === 404 && (await call("GET", P + "/year", { token: other.token })).status === 404 &&
+     (await call("GET", P + "/now")).status === 401, "another account: 404; signed out: 401");
+  ok((await api("POST", P + "/now", {})).status === 404 && (await api("POST", P + "/year", {})).status === 404, "now and year are only read");
+  env = envBefore;
+}
+
+console.log("the developer code and the company's list (DEV_CODE, ADMIN_EMAILS)");
+{
+  freshIp();
+  const envBefore = env;
+  env = Object.assign({}, env, { DEVICE_REPORT_KEY: KEY_HEX, DEVICE_KEY_WRAP: WRAP_HEX });
+  const own = (await mailLogin("razvijalec@example.si")).json;
+  const api = (m, p, body) => call(m, p, { token: own.token, body });
+  const f = feeder("HF-0033B0", "6"), P = "/api/device/HF-0033B0", V = { fw: "3.3.0" };
+  await pairOk(f, own.token);
+  await sync(f, Object.assign({ state: { "cloud.sync_min": 15 } }, V));
+  let me = (await api("GET", "/api/me")).json;
+  ok(me.dev.need === false && me.dev.open === true && me.admin === false, "no DEV_CODE set: the developer mode is open, nobody is the company", me.dev);
+  ok((await api("GET", P + "/term")).status === 200 && (await api("GET", "/api/fleet")).status === 404, "the terminal answers; the list of feeders does not exist");
+  env = Object.assign({}, env, { DEV_CODE: "Srna-42" });
+  me = (await api("GET", "/api/me")).json;
+  ok(me.dev.need === true && me.dev.open === false, "DEV_CODE set: locked", me.dev);
+  const st = async (m, p, b) => { const r = await api(m, p, b); return r.status + " " + ((r.json && r.json.error) || ""); };
+  ok(await st("GET", P + "/term") === "403 dev" && await st("POST", P + "/cmd", { c: "log.get", a: { k: "ram" } }) === "403 dev" &&
+     await st("POST", P + "/cmd", { c: "live", a: { m: 5 } }) === "403 dev" && await st("POST", P + "/cfg", { set: { "log.cloud_lvl": 2 } }) === "403 dev" &&
+     await st("POST", P + "/cmd", { c: "fw.update", a: { v: "3.2.4", f: "HuntersFeeder-3.2.4.hfu", s: 1341000, o: true } }) === "403 dev",
+     "locked: the terminal, the log, live, the log detail, an older version: 403 dev");
+  ok((await api("POST", P + "/cmd", { c: "fw.update", a: { v: "3.3.1", f: "HuntersFeeder-3.3.1.hfu", s: 1341000 } })).status === 200 &&
+     (await api("POST", P + "/cmd", { c: "sys.reboot" })).status === 200, "a newer version and a restart stay the user's own");
+  ok(await st("POST", "/api/me/dev", { code: "srna" }) === "403 code", "a wrong code: 403");
+  let r = await api("POST", "/api/me/dev", { code: " Srna-42 " });
+  ok(r.status === 200 && r.json.dev.open === true && (await api("GET", P + "/term")).status === 200, "the code: open", r.json);
+  const second = (await mailLogin("razvijalec@example.si")).json;
+  ok((await call("GET", P + "/term", { token: second.token })).status === 403, "another sign-in of the same account is still locked");
+  await api("POST", "/api/me/dev", { off: 1 });
+  ok((await api("GET", P + "/term")).status === 403, "off: locked again");
+  await api("POST", "/api/me/dev", { code: "Srna-42" });
+  shift += 31 * 86400000;
+  const again = (await mailLogin("razvijalec@example.si")).json;
+  ok((await call("GET", P + "/term", { token: again.token })).status === 403, "a month later: the code again");
+  let busy = 0;
+  for (let i = 0; i < 12; i++) if ((await call("POST", "/api/me/dev", { token: again.token, body: { code: "x" + i } })).status === 429) busy++;
+  ok(busy >= 2, "guessing is limited", busy);
+
+  /* the company's list */
+  env = Object.assign({}, env, { ADMIN_EMAILS: "nekdo@example.si, Razvijalec@example.si", DEV_CODE: undefined });
+  const adm = (m, p, body) => call(m, p, { token: again.token, body });
+  await sync(f, Object.assign({ state: { "cloud.sync_min": 15, "batt.pct": 12, "calib.motor_stuck": true, "sys.name": "Skrivna dolina", "ota.auto": false } }, V));
+  ok((await adm("GET", "/api/me")).json.admin === true, "an ADMIN_EMAILS account is the company");
+  r = await adm("GET", "/api/fleet");
+  const row = r.json.devices.find(x => x.id === f.id);
+  ok(r.status === 200 && row && row.fw === "3.3.0" && row.batt === 12 && row.bad.join() === "jam,batt" && row.mine === true && row.auto === false, "every feeder: version, battery, faults", row);
+  ok(!/Skrivna|example\.si|gnss/.test(r.text), "no name, no owner, no place in it");
+  shift += 7200000;
+  ok((await adm("GET", "/api/fleet")).json.devices.find(x => x.id === f.id).bad.includes("silent"), "two hours of silence from one that looks in every 15 min: silent");
+  ok((await adm("POST", "/api/fleet/rollout", { v: "3.3.1", stage: "x" })).status === 400 && (await adm("POST", "/api/fleet/rollout", { v: "3.3.1", stage: "mine" })).json.rollout[0].stage === "mine",
+     "a stage is kept, an unknown one refused");
+  const str = (await mailLogin("navaden@example.si")).json;
+  ok((await call("GET", "/api/fleet", { token: str.token })).status === 404 && (await call("POST", "/api/fleet/rollout", { token: str.token, body: { v: "3.3.1", stage: "all" } })).status === 404,
+     "anyone else: 404");
+  env = envBefore;
+}
+
+console.log("automatic updates: by day, a good battery, no feeding soon, only what is released");
+{
+  freshIp();
+  const envBefore = env;
+  worker = await load();                     /* the latest version is cached per instance */
+  env = Object.assign({}, env, { DEVICE_REPORT_KEY: KEY_HEX, DEVICE_KEY_WRAP: WRAP_HEX, ADMIN_EMAILS: "podjetje@example.si" });
+  env.DB.q("DELETE FROM fw_rollout");
+  FW_FILES.set("latest.json", Buffer.from(JSON.stringify({ ver: "3.4.0", file: "HuntersFeeder-3.4.0.hfu", size: 1350000 })));
+  const co = (await mailLogin("podjetje@example.si")).json, cu = (await mailLogin("kupec@example.si")).json;
+  const mine = feeder("HF-00AA01", "5"), his = feeder("HF-00AA02", "4");
+  await pairOk(mine, co.token); await pairOk(his, cu.token);
+  const hour = () => +new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Ljubljana", hour: "2-digit", hourCycle: "h23" }).format(new Date(Date.now()));
+  const goHour = h => { while (hour() !== h) shift += 1800000; };
+  const roll = (v, stage) => call("POST", "/api/fleet/rollout", { token: co.token, body: { v, stage } });
+  const S = (x = {}) => ({ fw: "3.3.0", state: Object.assign({ "cloud.sync_min": 15, "ota.auto": true, "batt.pct": 80, "next.at": sec() + 6 * 3600 }, x) });
+  const up = r => (r.json.cmd || []).filter(c => c.c === "fw.update");
+  goHour(11);
+  ok(up(await sync(mine, S())).length === 0, "not released to anyone: nothing goes out");
+  await roll("3.4.0", "mine");
+  goHour(8);
+  ok(up(await sync(mine, S())).length === 0, "at 8 in the morning: not yet");
+  goHour(11);
+  ok(up(await sync(mine, S({ "ota.auto": false }))).length === 0, "the switch is off: nothing");
+  ok(up(await sync(mine, S({ "batt.pct": 50 }))).length === 0, "a battery at 50 %: nothing");
+  ok(up(await sync(mine, S({ "next.at": sec() + 3600 }))).length === 0, "a feeding in an hour: nothing");
+  ok(up(await sync(his, S())).length === 0, "stage mine: a customer's feeder gets nothing");
+  await call("GET", "/api/device/HF-00AA01/now?touch=1", { token: co.token });
+  ok(up(await sync(mine, S())).length === 0, "somebody is using the feeder: not now");
+  shift += 180000;
+  let r = await sync(mine, S());
+  ok(up(r).length === 1 && up(r)[0].a.v === "3.4.0" && up(r)[0].a.s === 1350000 && up(r)[0].a.o === undefined, "all conditions met: the update goes out", r.json.cmd);
+  ok(up(await sync(mine, Object.assign(S(), { done: [{ id: up(r)[0].id, ok: false, r: "dl stall 45%" }] }))).length === 0, "it failed: not again the same day");
+  shift += 24 * 3600000;
+  r = await sync(mine, S());
+  ok(up(r).length === 1, "the next day: the second try", r.json.cmd);
+  await sync(mine, Object.assign(S(), { done: [{ id: up(r)[0].id, ok: false, r: "dl stall 45%" }] }));
+  shift += 24 * 3600000;
+  ok(up(await sync(mine, S())).length === 0, "two tries and no more");
+  await roll("3.4.0", "all");
+  r = await sync(his, S());
+  ok(up(r).length === 1, "stage all: the customer's feeder too", r.json.cmd);
+  await sync(his, Object.assign(S(), { done: [{ id: up(r)[0].id, ok: false, r: "rolled back battery" }] }));
+  shift += 24 * 3600000;
+  ok(up(await sync(his, S())).length === 0, "its self-test sent that version back: never again by itself");
+  env.DB.q("DELETE FROM device_cmds WHERE cmd = 'fw.update'");
+  await roll("3.4.0", "ten");
+  for (let i = 0; i < 10; i++) env.DB.q("INSERT INTO device_cmds (device_id, cmd, args, created, expires, status) VALUES (?, 'fw.update', '{\"v\":\"3.4.0\"}', 1, 2, 'ok')", "HF-0000" + (10 + i));
+  ok(up(await sync(his, S())).length === 0, "stage ten: ten feeders have it, the eleventh waits");
+  env.DB.q("DELETE FROM device_cmds WHERE device_id = 'HF-000010'");
+  ok(up(await sync(his, S())).length === 1, "nine: it is the tenth");
+  env.DB.q("DELETE FROM device_cmds WHERE cmd = 'fw.update'");
+  await roll("3.4.0", "stop");
+  ok(up(await sync(his, S())).length === 0, "stopped: nothing");
+  await roll("3.4.0", "all");
+  ok(up(await sync(his, Object.assign(S(), { fw: "3.4.0" }))).length === 0, "it runs that version already: nothing");
+  FW_FILES.delete("latest.json");
+  env = envBefore;
+}
+
+console.log("the simulator does what firmware 3.3 must (tools/hf-sim.mjs)");
+{
+  freshIp();
+  const envBefore = env;
+  env = Object.assign({}, env, { DEVICE_REPORT_KEY: KEY_HEX, DEVICE_KEY_WRAP: WRAP_HEX });
+  const own = (await mailLogin("sim33@example.si")).json;
+  const api = (m, p, body) => call(m, p, { token: own.token, body });
+  const send = async (p, headers, body, method = "POST") => {
+    const res = await worker.fetch(new Request("https://w.test" + p, { method, headers, body }), env, ctx);
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    return { status: res.status, text: new TextDecoder().decode(bytes), bytes, sig: res.headers.get("X-HF-Sig") };
+  };
+  const sim = new SimFeeder(newFeeder("HF-0033C0"), send, { fw: "3.3.0" }), P = "/api/device/HF-0033C0";
+  ok((await sim.pair(await codeOf(own.token), KEY_HEX)).ok, "(paired)");
+  await confirmOf(own.token, sim.s.id);
+  await sim.session(true);
+  ok((await api("GET", P + "/now")).json.ready_until === 0, "a look without news: not ready");
+  sim.wake();
+  await sim.session(true);
+  let n = (await api("GET", P + "/now")).json;
+  ok(n.ready_until - n.now > 295, "an SMS BUDI: ready for 300 s", n.ready_until - n.now);
+  shift += 200000;
+  await sim.session(true);
+  n = (await api("GET", P + "/now")).json;
+  ok(n.ready_until - n.now <= 101, "200 s later 100 are left", n.ready_until - n.now);
+  await api("POST", P + "/cfg", { set: { "feed.barrel_kg": 24 } });
+  await sim.session(true);
+  n = (await api("GET", P + "/now")).json;
+  ok(n.ready_until - n.now > 295 && n.cfg.pending.length === 0 && n.state["feed.barrel_kg"] === 24, "a change it takes: the full time again", [n.ready_until - n.now, n.cfg]);
+  shift += 301000;
+  await sim.session(true);
+  ok((await api("GET", P + "/now")).json.ready_until === 0 && !sim.ready(), "then it is over, and the portal hears it");
+  await api("GET", P + "/now?touch=1");
+  await sim.session(true);
+  ok(sim.ready() > 295, "somebody uses the page when it looks in: it stays");
+
+  /* the hopper: filled, emptied once, then kilograms */
+  ok((await api("POST", P + "/cmd", { c: "hop.fill" })).status === 200, "(hop.fill)");
+  await sim.session(true);
+  await sim.session(true);                   /* 5 s later: the state after it */
+  n = (await api("GET", P + "/now")).json;
+  ok(n.cmds[0].c === "hop.fill" && n.cmds[0].status === "ok" && n.state["feed.fill_sure"] === true && n.state["feed.level_pct"] === undefined, "filled: it counts, and does not know a per cent yet", n.state);
+  for (let i = 0; i < 40; i++) sim.feed(3000, "sched");
+  await sim.session(true);
+  n = (await api("GET", P + "/now")).json;
+  ok(n.state["feed.cap_fs"] === 120 && n.state["feed.g_now"] === 200 && n.state["feed.level_pct"] === 0, "the first emptying: 24 kg / 120 fs = 200 g", n.state);
+  await api("POST", P + "/cmd", { c: "hop.fill" });
+  await sim.session(true);
+  sim.feed(12000, "sched");
+  await sim.session(true);
+  n = (await api("GET", P + "/now")).json;
+  ok(n.state["feed.level_pct"] === 90 && n.log.some(e => e.k === "feed" && e.d.lv === 90 && e.d.fs === 12), "filled again and 12 fs thrown: 90 %", n.state["feed.level_pct"]);
+  env = envBefore;
 }
 
 console.log("the other routes still answer");

@@ -710,6 +710,19 @@ function plain(status, text) {
      POST /api/device/<id>/prefs          {g_per_10s} - portal-only, per account
      GET  /api/device/<id>/term?after=<n> what the feeder's log sent (firmware 3.2,
                                            /device/log) after row n: {rows, last}; owner only
+     GET  /api/device/<id>/now?n=&seq=    (2026-12-15, the app at /naprava/) the light answer
+                                           an open page asks for every 3-15 s: until when the
+                                           feeder is ready, its next contact, the settings and
+                                           commands, the events after n, the state only when
+                                           seq moved; &touch=1 while somebody uses the page
+     GET  /api/device/<id>/year           throws per month: {months: [[y, m, count, fs], ...]}
+     POST /api/me/dev      {code} | {off: 1}: the developer mode's code (secret DEV_CODE),
+                           held by this sign-in for DEV_DAYS; without the secret it is open
+   The company's own (secret ADMIN_EMAILS, "a@b.si, c@d.si"); anyone else gets 404:
+     GET  /api/fleet                      every feeder: id, fw, last contact, battery, faults;
+                                           never a name, an owner or a place
+     POST /api/fleet/rollout              {v, stage: mine | ten | all | stop}: who gets
+                                           version v by itself (autoUpdate)
    A feeder the account cannot see answers 404 {error: "device"}, like one that does
    not exist; a member's write 403 {error: "role"}.                                    */
 const GOOGLE_ISS = ["accounts.google.com", "https://accounts.google.com"];
@@ -756,15 +769,17 @@ async function accountRoute(request, env, path) {
     const s = await sessionOf(request, d, now);
     if (!s) return json({ error: "signed out" }, 401);
     if (m === "POST" && path === "/auth/logout") return await logout(request, d, s);
-    if (m === "GET" && path === "/api/me") return json(await profile(d, s, now));
+    if (m === "GET" && path === "/api/me") return json(Object.assign(await profile(d, s, now), { admin: isAdmin(env, s), dev: devView(env, s, now) }));
     if (m === "POST" && path === "/api/me") return await saveProfile(request, d, s, now);
+    if (m === "POST" && path === "/api/me/dev") return await devUnlock(request, env, d, s, now);
     if (m === "POST" && path === "/api/me/pair") { await newPairCode(d, s.account_id, now); return json(await profile(d, s, now)); }
     if (m === "POST" && path === "/api/me/confirm") return await confirmDevice(request, d, s, now);
     if (m === "POST" && path === "/api/me/unpair") return await unpair(request, d, s, now);
     if (m === "POST" && path === "/api/me/delete") return await deleteAccount(request, d, s);
     if (m === "GET" && path === "/api/devices") return json(await deviceList(d, s, now));
-    const dm = /^\/api\/device\/(HF-[0-9A-F]{6})(?:\/(cfg|cmd|cancel|prefs|term))?$/.exec(path);
-    if (dm) return await deviceRoute(request, d, s, m, dm[1], dm[2] || "", now);
+    if (path === "/api/fleet" || path === "/api/fleet/rollout") return isAdmin(env, s) ? await fleet(request, d, s, m, path, now) : json({ error: "not found" }, 404);
+    const dm = /^\/api\/device\/(HF-[0-9A-F]{6})(?:\/(cfg|cmd|cancel|prefs|term|now|year))?$/.exec(path);
+    if (dm) return await deviceRoute(request, env, d, s, m, dm[1], dm[2] || "", now);
     return json({ error: "not found" }, 404);
   } catch (e) {
     logLine("account_error", { path, msg: errText(e) });
@@ -919,9 +934,40 @@ async function sessionOf(request, d, now) {
   const m = /^Bearer ([A-Za-z0-9_-]{43})$/.exec(request.headers.get("Authorization") || "");
   if (!m) return null;
   return await d.prepare(
-    "SELECT s.token_hash, s.account_id, a.customer_id, a.email FROM sessions s JOIN accounts a ON a.id = s.account_id " +
+    "SELECT s.token_hash, s.account_id, s.dev, a.customer_id, a.email FROM sessions s JOIN accounts a ON a.id = s.account_id " +
     "WHERE s.token_hash = ? AND s.expires > ?"
   ).bind(await sha256hex(m[1]), now).first();
+}
+
+/* (2026-12-15) The company's accounts: the list of all feeders, the staged release. */
+function isAdmin(env, s) {
+  return String(env.ADMIN_EMAILS || "").toLowerCase().split(/[,;\s]+/).filter(Boolean).includes(String(s.email).toLowerCase());
+}
+
+/* (2026-12-15, owner: "kar je sedaj napredno, naj gre pod razvijalski način") The terminal,
+   the saved sessions, the log detail and the install of any version are for who knows the
+   developer code, as on the feeder itself. The site's repository is public, so the code is a
+   Worker secret (DEV_CODE) and the check is here. Not set: open to the feeder's owner. The
+   sign-in (one browser) keeps it for DEV_DAYS. */
+const DEV_DAYS = 30;
+const DEV_TRIES_PER_HOUR = 10;            // per account
+const devHits = new Map();
+const devOpen = (env, s, now) => !env.DEV_CODE || (s.dev || 0) > now;
+const devView = (env, s, now) => ({ need: !!env.DEV_CODE, open: devOpen(env, s, now) });
+async function devUnlock(request, env, d, s, now) {
+  const b = await smallJson(request);
+  if (!b) return json({ error: "bad request" }, 400);
+  let until = 0;
+  if (!b.off) {
+    if (!allow(devHits, String(s.account_id), now, DEV_TRIES_PER_HOUR)) return json({ error: "busy" }, 429);
+    if (env.DEV_CODE && await sha256hex("dev|" + String(b.code || "").trim()) !== await sha256hex("dev|" + String(env.DEV_CODE).trim())) {
+      logLine("dev_refused", { account: s.account_id });
+      return json({ error: "code" }, 403);
+    }
+    until = now + DEV_DAYS * 86400000;
+  }
+  await d.prepare("UPDATE sessions SET dev = ? WHERE token_hash = ?").bind(until, s.token_hash).run();
+  return json({ dev: devView(env, Object.assign({}, s, { dev: until }), now) });
 }
 
 async function profile(d, s, now) {
@@ -1270,6 +1316,14 @@ function forgetDevice(d, id) {
                          gone = null; merged here. Without part a state replaces the kept one.
      request "live": 1   the owner's "live" command holds: LIVE_SYNCS_PER_HOUR, not SYNCS_PER_HOUR.
      answer "caps": ["part","log","fw"]  always; "full": 1 when no whole state is kept here.
+   Firmware 3.3 (plan/ista-aplikacija-na-spletu-2026-12-15.md):
+     request "ready": 287   the feeder stays awake for the portal this many more seconds (0 =
+                            no longer) and exchanges every 5 s: READY_SYNCS_PER_HOUR. Kept as
+                            device_state.ready_until; the page shows it a minute shorter.
+     answer "stay": 1       somebody uses the page right now (device_watch.touch): a feeder that
+                            only looked in stays ready once. Settings and commands do that too.
+     events feed and jam    every throw: ms, fs (full-speed seconds), why, end ok | stop, lv
+                            (per cent left), b (battery); fill: end full | seen.
    Refusals, plain text and unsigned (the feeder logs them, applies nothing):
      400 id | time | json | version | seq | fw | state | ev | ack | done
      401 signature, or time (X-HF-T more than 10 min off: send 0 until the clock is good)
@@ -1299,11 +1353,18 @@ const WATCH_HOLD_S = 300;
    the old slot again: their "rolled back" means "never started". A restart (sys.reboot) starts
    the new slot, so the Worker sends one after such a report (deviceSync). 3.2.3 restarts itself. */
 const FW_SLEPT_BEFORE_RESTART = /^3\.2\.[0-2]$/;
+/* (2026-12-15, firmware 3.3) The ready window, see "ready" above. From this version on next_s
+   is never shortened for an open page: the feeder sleeps as set, an SMS BUDI wakes it. */
+const READY_MIN_FW = "3.3.0";
+const READY_SYNCS_PER_HOUR = 900;         // an exchange every 5 s is 720, and one more after every change
+const STAY_TOUCH_S = 120;                 // the page was touched this recently: "stay"
+const SAMPLE_GAP_S = 600;                 // one sample (battery, hopper, signal) per 10 min at most: D1 counts every write
 const SYNC_KEEP_DAYS = 400;
 const SYNC_CAPS = ["part", "log", "fw"];
 const LIVE_SYNCS_PER_HOUR = 400;          // "V živo": a request every 10 s for at most 30 min
 const syncHits = new Map();
 const liveHits = new Map();
+const readyHits = new Map();
 
 /* Never kept, whatever a feeder sends (it should not send them at all): people, phone
    numbers, PIN, WiFi, the home position, developer internals. */
@@ -1338,11 +1399,16 @@ const CLOUD_CFG = {
   "cloud.share_pos": isBool,
   /* (firmware 3.2.4, owner: "količina podatkov je plačljiva") how much of its log the feeder
      sends: 0 low, 1 medium, 2 high, 3 extra high, 4 max (HuntersFeeder-V3 docs/cloud.md §12) */
-  "log.cloud_lvl": intIn(0, 4)
+  "log.cloud_lvl": intIn(0, 4),
+  /* (firmware 3.3) ota.auto: the owner lets autoUpdate install new versions. The two feed.*
+     keys change only what is shown: kg of feed in a full hopper, grams per full-speed second. */
+  "ota.auto": isBool,
+  "feed.barrel_kg": v => typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 500,
+  "feed.g_fs": v => typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 2000
 };
 /* A setting an older feeder does not know: it would never take it, and the key would wait
    (pending) forever. Refused here until the feeder runs this version. */
-const CFG_MIN_FW = { "log.cloud_lvl": "3.2.4" };
+const CFG_MIN_FW = { "log.cloud_lvl": "3.2.4", "ota.auto": READY_MIN_FW, "feed.barrel_kg": READY_MIN_FW, "feed.g_fs": READY_MIN_FW };
 function fwAtLeast(fw, v) {
   const a = String(fw || "").split(/[.+-]/), b = v.split(".");
   for (let i = 0; i < 3; i++) { const x = Number(a[i]) || 0, y = Number(b[i]) || 0; if (x !== y) return x > y; }
@@ -1373,9 +1439,10 @@ async function deviceSync(request, env) {
     }
     /* "V živo" (firmware 3.2): a request marked live counts against LIVE_SYNCS_PER_HOUR, but
        only while the owner's live command holds; otherwise as any other. */
-    const live = r.live === 1 && await liveOn(d, id, nowS);
-    if (!allow(live ? liveHits : syncHits, id, now, live ? LIVE_SYNCS_PER_HOUR : SYNCS_PER_HOUR)) return refuse(429, "rate", request, id);
-    return await syncTake(d, key, id, r, prev, now, nowS, sigIn);
+    const ready = r.ready > 0, live = !ready && r.live === 1 && await liveOn(d, id, nowS);
+    if (!allow(ready ? readyHits : live ? liveHits : syncHits, id, now, ready ? READY_SYNCS_PER_HOUR : live ? LIVE_SYNCS_PER_HOUR : SYNCS_PER_HOUR))
+      return refuse(429, "rate", request, id);
+    return await syncTake(d, env, key, id, r, prev, now, nowS, sigIn);
   } catch (e) {
     logLine("sync_error", { id, msg: errText(e) });
     return plain(500, "server");
@@ -1438,6 +1505,7 @@ function syncProblem(r, id) {
   if (r.state !== undefined && !isObj(r.state)) return "state";
   if (r.part !== undefined && r.part !== 1) return "part";
   if (r.live !== undefined && r.live !== 1) return "live";
+  if (r.ready !== undefined && !intIn(0, 3600)(r.ready)) return "ready";
   if (r.ev !== undefined && !(Array.isArray(r.ev) && r.ev.length <= SYNC_MAX_EVENTS)) return "ev";
   if (r.ack !== undefined && !(isObj(r.ack) && Number.isInteger(r.ack.rev))) return "ack";
   if (r.done !== undefined && !(Array.isArray(r.done) && r.done.length <= 2 * SYNC_MAX_CMDS)) return "done";
@@ -1445,7 +1513,7 @@ function syncProblem(r, id) {
 }
 
 /* The request is the feeder's and new: keep what it sent, answer what waits for it. */
-async function syncTake(d, key, id, r, prev, now, nowS, sigIn) {
+async function syncTake(d, env, key, id, r, prev, now, nowS, sigIn) {
   const before = prev ? JSON.parse(prev.state) : {};
   let state = r.state ? cleanState(r.state) : before;
   /* Firmware 3.2 sends only what changed ("part": 1): merged into the kept state, null
@@ -1485,12 +1553,14 @@ async function syncTake(d, key, id, r, prev, now, nowS, sigIn) {
   const syncs = (prev ? prev.syncs : 0) + 1;
 
   const stmts = [
-    d.prepare("INSERT INTO device_state (device_id, state, fw, seen, syncs, seq, ev_ok) VALUES (?,?,?,?,1,?,?) " +
+    d.prepare("INSERT INTO device_state (device_id, state, fw, seen, syncs, seq, ev_ok, ready_until) VALUES (?,?,?,?,1,?,?,?) " +
               "ON CONFLICT(device_id) DO UPDATE SET state = excluded.state, fw = excluded.fw, seen = excluded.seen, " +
-              "syncs = device_state.syncs + 1, seq = excluded.seq, ev_ok = excluded.ev_ok")
-      .bind(id, JSON.stringify(state), r.fw, nowS, r.seq, evOk),
-    d.prepare("UPDATE devices SET fw = ?, last_seen = ?, last_ev = 'sync', batt = COALESCE(?, batt) WHERE id = ?")
-      .bind(r.fw, now, battPct, id),
+              "syncs = device_state.syncs + 1, seq = excluded.seq, ev_ok = excluded.ev_ok, ready_until = excluded.ready_until")
+      .bind(id, JSON.stringify(state), r.fw, nowS, r.seq, evOk, r.ready > 0 ? nowS + r.ready : 0),
+    /* (2026-12-15) an exchange every 5 s: this row only when the version changed, or every 10 min */
+    d.prepare("UPDATE devices SET fw = ?, last_seen = ?, last_ev = 'sync', batt = COALESCE(?, batt) WHERE id = ? " +
+              "AND (last_seen < ? OR fw IS NOT ? OR last_ev IS NOT 'sync')")
+      .bind(r.fw, now, battPct, id, now - SAMPLE_GAP_S * 1000, r.fw),
     d.prepare("UPDATE device_cmds SET status = 'expired' WHERE device_id = ? AND status IN ('wait','sent') AND expires <= ?")
       .bind(id, nowS)
   ];
@@ -1499,8 +1569,12 @@ async function syncTake(d, key, id, r, prev, now, nowS, sigIn) {
     stmts.push(d.prepare("DELETE FROM device_log WHERE device_id = ? AND k = 'pos'").bind(id));
   if (r.state) {
     const round = v => v === null ? null : Math.round(v);
-    stmts.push(d.prepare("INSERT OR REPLACE INTO device_samples (device_id, t, batt_pct, batt_mv, feed_pct, sig_pct) VALUES (?,?,?,?,?,?)")
-      .bind(id, nowS, battPct, num("batt.v") === null ? null : Math.round(num("batt.v") * 1000), round(num("feed.pct")), round(num("sig.pct"))));
+    /* the hopper's sample: what is left (firmware 3.3, once learned), before that the sensor's 0 / 100 */
+    const lvl = num("feed.level_pct") === null ? num("feed.pct") : num("feed.level_pct");
+    stmts.push(d.prepare("INSERT OR REPLACE INTO device_samples (device_id, t, batt_pct, batt_mv, feed_pct, sig_pct) SELECT ?,?,?,?,?,? " +
+                         "WHERE NOT EXISTS (SELECT 1 FROM device_samples WHERE device_id = ? AND t > ? AND t < ?)")
+      .bind(id, nowS, battPct, num("batt.v") === null ? null : Math.round(num("batt.v") * 1000), round(lvl), round(num("sig.pct")),
+            id, nowS - SAMPLE_GAP_S, nowS));
   }
   if (evs.length) {
     /* one statement for any number of events: D1 allows 100 bound values per query */
@@ -1554,6 +1628,11 @@ async function syncTake(d, key, id, r, prev, now, nowS, sigIn) {
       if (Array.isArray(w) && w[1] > cfg.acked_rev && CLOUD_CFG[k] && CLOUD_CFG[k](w[0])) set[k] = w[0];
     out.cfg = { rev: cfg.rev, set };
   }
+  const watch = await d.prepare("SELECT until, touch FROM device_watch WHERE device_id = ?").bind(id).first();
+  const inUse = !!watch && watch.touch > nowS - STAY_TOUCH_S;
+  if (!inUse && !(r.ready > 0)) {
+    try { await autoUpdate(d, env, id, state, r.fw, nowS); } catch (e) { logLine("auto_update_error", { id, msg: errText(e) }); }
+  }
   let cmds = (await d.prepare("SELECT id, cmd, args, expires FROM device_cmds WHERE device_id = ? AND status IN ('wait','sent') " +
                               "AND expires > ? ORDER BY id LIMIT ?").bind(id, nowS, SYNC_MAX_CMDS).all()).results || [];
   /* (2026-12-15, owner: two sessions asked for, the second came back "another one first")
@@ -1570,10 +1649,117 @@ async function syncTake(d, key, id, r, prev, now, nowS, sigIn) {
   }
   out.cmd = cmds.map(c => ({ id: c.id, c: c.cmd, a: JSON.parse(c.args || "{}"), exp: c.expires }));
   out.next_s = intIn(15, 1440)(state["cloud.sync_min"]) ? state["cloud.sync_min"] * 60 : SYNC_NEXT_S;
-  const watch = await d.prepare("SELECT until FROM device_watch WHERE device_id = ?").bind(id).first();
-  if (watch && watch.until > nowS) out.next_s = Math.min(out.next_s, WATCH_NEXT_S);   // somebody has it open in the portal
+  if (fwAtLeast(r.fw, READY_MIN_FW)) { if (inUse) out.stay = 1; }
+  else if (watch && watch.until > nowS) out.next_s = Math.min(out.next_s, WATCH_NEXT_S);   // somebody has it open in the portal
   logLine("device_sync", { id, seq: r.seq, ev: evs.length, cfg: out.cfg ? out.cfg.rev : 0, cmd: cmds.length, next: out.next_s });
   return signedJson(key, r.seq, out, 200, sigIn);
+}
+
+/* When the feeder looks in next, as set (cloud.sync_min), from its last exchange. */
+function nextContact(state, seen) {
+  const m = state["cloud.sync_min"];
+  return seen + (intIn(15, 1440)(m) ? m * 60 : SYNC_NEXT_S);
+}
+
+/* ---------- automatic updates (2026-12-15, firmware 3.3) ----------
+   Owner: off by default, the user may switch them on (ota.auto). Decided here, not on the
+   feeder: by day, when the battery is warmer and somebody is up; a good battery; no feeding
+   soon; nobody using the feeder; and only a version the company has released (fw_rollout):
+     mine  feeders of the ADMIN_EMAILS accounts
+     ten   the first ten feeders that come for it
+     all   everyone with the switch on
+     stop  nobody (as without a row)
+   At most AUTO_TRIES per version, a day apart, and never again a version that a feeder's
+   self-test sent back. The feeder checks all of it again itself (battery, signature). */
+const AUTO_FROM_H = 10, AUTO_TO_H = 14;   // Ljubljana time
+const AUTO_MIN_BATT = 50;
+const AUTO_FEED_GAP_S = 7200;
+const AUTO_TRIES = 2;
+const AUTO_RETRY_S = 20 * 3600;
+const ROLL_STAGES = ["mine", "ten", "all", "stop"];
+const ROLL_TEN = 10;
+const hourHere = nowS => +new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Ljubljana", hour: "2-digit", hourCycle: "h23" }).format(new Date(nowS * 1000));
+function fwNewer(a, b) { return !fwAtLeast(b, String(a).split(/[+-]/)[0]); }
+
+async function autoUpdate(d, env, id, state, fw, nowS) {
+  if (state["ota.auto"] !== true || !fwAtLeast(fw, READY_MIN_FW)) return;
+  const batt = state["batt.pct"], next = state["next.at"];
+  if (typeof batt !== "number" || batt <= AUTO_MIN_BATT) return;
+  const h = hourHere(nowS);
+  if (h < AUTO_FROM_H || h >= AUTO_TO_H) return;
+  if (typeof next === "number" && next > nowS - 900 && next < nowS + AUTO_FEED_GAP_S) return;
+  const l = await latestFw(nowS);
+  if (!l || !fwNewer(l.v, fw)) return;
+  const roll = await d.prepare("SELECT stage FROM fw_rollout WHERE v = ?").bind(l.v).first();
+  if (!roll || roll.stage === "stop") return;
+  const was = await d.prepare("SELECT COALESCE(SUM(made_by IS NULL AND json_extract(args, '$.v') = ?), 0) AS tries, " +
+                              "COALESCE(SUM(status IN ('wait','sent') AND expires > ?), 0) AS open, " +
+                              "COALESCE(SUM(json_extract(args, '$.v') = ? AND result LIKE 'rolled back%'), 0) AS back, " +
+                              "MAX(CASE WHEN json_extract(args, '$.v') = ? THEN created END) AS last " +
+                              "FROM device_cmds WHERE device_id = ? AND cmd = 'fw.update'").bind(l.v, nowS, l.v, l.v, id).first();
+  if (was.open > 0 || was.back > 0 || was.tries >= AUTO_TRIES || (was.last && was.last > nowS - AUTO_RETRY_S)) return;
+  if (roll.stage === "mine") {
+    const o = await d.prepare("SELECT a.email FROM device_keys k JOIN accounts a ON a.id = k.account_id WHERE k.device_id = ?").bind(id).first();
+    if (!o || !isAdmin(env, o)) return;
+  } else if (roll.stage === "ten") {
+    const n = await d.prepare("SELECT COUNT(DISTINCT device_id) AS n FROM device_cmds WHERE cmd = 'fw.update' AND made_by IS NULL " +
+                              "AND json_extract(args, '$.v') = ? AND device_id <> ?").bind(l.v, id).first();
+    if (n.n >= ROLL_TEN) return;
+  } else if (roll.stage !== "all") return;
+  await d.prepare("INSERT INTO device_cmds (device_id, cmd, args, made_by, created, expires) VALUES (?,'fw.update',?,NULL,?,?)")
+    .bind(id, JSON.stringify(l), nowS, nowS + CMD_TTL["fw.update"]).run();
+  logLine("auto_update", { id, from: fw, to: l.v, stage: roll.stage });
+}
+
+/* The site's current release as the fw.update command takes it, looked up at most every
+   FW_LATEST_S; null when the site does not answer or the file says nothing usable. */
+const FW_LATEST_S = 600;
+const fwLatest = { at: 0, v: null };
+async function latestFw(nowS) {
+  if (Math.abs(nowS - fwLatest.at) < FW_LATEST_S) return fwLatest.v;
+  fwLatest.at = nowS;
+  fwLatest.v = null;
+  try {
+    const r = await fetch(FW_ORIGIN + "latest.json", { cf: { cacheTtl: 300 } });
+    const j = r.ok ? await r.json() : null;
+    const a = j && { v: j.ver, f: j.file, s: j.size };
+    if (a && CLOUD_CMDS["fw.update"](a)) fwLatest.v = a;
+  } catch (e) { logLine("fw_latest_error", { msg: errText(e) }); }
+  return fwLatest.v;
+}
+
+/* GET /api/fleet, POST /api/fleet/rollout: for the ADMIN_EMAILS accounts only. Technical
+   data of every feeder; whose it is, its name and its place are not in the answer. */
+async function fleet(request, d, s, m, path, now) {
+  const nowS = Math.floor(now / 1000);
+  if (path === "/api/fleet/rollout") {
+    if (m !== "POST") return json({ error: "not found" }, 404);
+    const b = await smallJson(request);
+    if (!b || typeof b.v !== "string" || !/^[0-9A-Za-z.+-]{1,16}$/.test(b.v) || !ROLL_STAGES.includes(b.stage)) return json({ error: "bad request" }, 400);
+    await d.prepare("INSERT INTO fw_rollout (v, stage, changed, by) VALUES (?,?,?,?) ON CONFLICT(v) DO UPDATE SET " +
+                    "stage = excluded.stage, changed = excluded.changed, by = excluded.by").bind(b.v, b.stage, nowS, s.account_id).run();
+    logLine("fw_rollout", { v: b.v, stage: b.stage, account: s.account_id });
+  } else if (m !== "GET") return json({ error: "not found" }, 404);
+  const rows = (await d.prepare(
+    "SELECT dv.id, dv.fw AS dfw, dv.last_seen, dv.batt, st.state, st.fw, st.seen, k.account_id, k.pending, " +
+    "(SELECT json_extract(c.args, '$.v') || '|' || c.status || '|' || COALESCE(c.result, '') FROM device_cmds c " +
+    " WHERE c.device_id = dv.id AND c.cmd = 'fw.update' ORDER BY c.id DESC LIMIT 1) AS up " +
+    "FROM devices dv LEFT JOIN device_state st ON st.device_id = dv.id LEFT JOIN device_keys k ON k.device_id = dv.id " +
+    "ORDER BY MAX(COALESCE(st.seen, 0), dv.last_seen / 1000) DESC LIMIT 1000").all()).results || [];
+  const l = await latestFw(nowS);
+  const roll = (await d.prepare("SELECT v, stage, changed FROM fw_rollout ORDER BY changed DESC LIMIT 20").all()).results || [];
+  return json({ now: nowS, latest: l ? l.v : null, rollout: roll, devices: rows.map(r => {
+    const st = r.state ? JSON.parse(r.state) : {}, seen = r.seen || Math.floor(r.last_seen / 1000), bad = [];
+    const batt = typeof st["batt.pct"] === "number" ? st["batt.pct"] : r.batt;
+    if (st["calib.motor_stuck"] === true) bad.push("jam");
+    if (st["feed.sensor_ok"] === false) bad.push("sensor");
+    if (typeof batt === "number" && batt < 20) bad.push("batt");
+    if (r.seen && nowS > r.seen + 3 * (nextContact(st, r.seen) - r.seen) + 3600) bad.push("silent");
+    const up = r.up ? r.up.split("|") : null;
+    return { id: r.id, fw: r.fw || r.dfw || null, seen, batt: batt === undefined ? null : batt, bad, auto: st["ota.auto"] === true,
+             paired: r.account_id !== null && r.pending === 0, mine: r.account_id === s.account_id,
+             up: up ? { v: up[0], status: up[1], result: up[2] } : null };
+  }) });
 }
 
 /* The state as kept: dotted lower-case keys, plain values, nothing personal. */
@@ -1925,9 +2111,14 @@ async function deviceFw(request, env) {
    the feeder; settings and commands only to its owner (members, when sharing comes,
    will read and may get "feed.now"). The feeder takes them at its next sync. */
 const CMD_TTL_S = 3600;
-const CMDS_WAITING_MAX = 5;               // per feeder
-const CMDS_PER_HOUR = 30;                 // per account
-const CFG_SAVES_PER_HOUR = 120;           // per account (the portal saves as you change)
+/* (2026-12-15) A feeder may look in only every 5 hours: a command lives at least until its
+   next contact and this much longer. "Feed now" lives exactly that long (an hour is too short
+   for such a feeder, and for one that looks in every 15 min it is a feeding nobody expects any
+   more): a ready feeder takes it at once or not at all. */
+const CMD_GRACE_S = 600;
+const CMDS_WAITING_MAX = 8;               // per feeder
+const CMDS_PER_HOUR = 60;                 // per account
+const CFG_SAVES_PER_HOUR = 300;           // per account (the portal saves as you change)
 const cmdHits = new Map();
 const cfgHits = new Map();
 /* Commands the portal may give, each with the arguments it may carry. Firmware 3.2
@@ -1938,6 +2129,8 @@ const cfgHits = new Map();
      log.get {k, f?}             its log to the terminal: ram (what is new), ls (the saved
                                  sessions), file (saved session f)
      live {m}                    "V živo" for m minutes (0 = off): an exchange every 10 s
+   Firmware 3.3: hop.fill {}     "Napolnil sod": what is left counts from full again. It never
+                                 calibrates the sensor, unlike the same button on the feeder.
    Never a raw AT command: the modem stays the firmware's own. */
 const noArgs = a => Object.keys(a).length === 0;
 const onlyKeys = (a, keys) => Object.keys(a).every(k => keys.includes(k));
@@ -1952,8 +2145,13 @@ const CLOUD_CMDS = {
                     typeof a.f === "string" && FW_FILE_RE.test(a.f) && intIn(1024, 2000000)(a.s) && (a.o === undefined || isBool(a.o)),
   "log.get": a => onlyKeys(a, ["k", "f"]) && ["ram", "ls", "file"].includes(a.k) &&
                   (a.k === "file" ? intIn(0, 99999999)(a.f) : a.f === undefined),
-  "live": a => onlyKeys(a, ["m"]) && intIn(0, 30)(a.m)
+  "live": a => onlyKeys(a, ["m"]) && intIn(0, 30)(a.m),
+  "hop.fill": noArgs
 };
+const CMD_MIN_FW = { "hop.fill": READY_MIN_FW };
+/* For the developer mode only (devOpen): the log, any version. */
+const CMD_DEV = { "log.get": () => true, "live": () => true, "fw.update": a => a.o === true };
+const CFG_DEV = ["log.cloud_lvl"];
 /* How long a command waits for its feeder; an update longer: its feeder reports it done
    only after the download, a restart and the new version's self-test. */
 const CMD_TTL = { "fw.update": 3 * 3600 };
@@ -1983,7 +2181,7 @@ async function deviceList(d, s, now) {
   }) };
 }
 
-async function deviceRoute(request, d, s, m, id, what, now) {
+async function deviceRoute(request, env, d, s, m, id, what, now) {
   const acc = await d.prepare("SELECT role, since FROM device_access WHERE device_id = ? AND account_id = ?").bind(id, s.account_id).first();
   if (!acc) return json({ error: "device" }, 404);
   const nowS = Math.floor(now / 1000);
@@ -1999,21 +2197,62 @@ async function deviceRoute(request, d, s, m, id, what, now) {
   }
   if (m === "GET" && what === "term") {
     if (acc.role !== "owner") return json({ error: "role" }, 403);
+    if (!devOpen(env, s, now)) return json({ error: "dev" }, 403);
     const after = parseInt(new URL(request.url).searchParams.get("after") || "0", 10);
     return json(await termRows(d, id, Number.isFinite(after) && after > 0 ? after : 0));
   }
-  if (m !== "POST" || !what || what === "term") return json({ error: "not found" }, 404);
+  if (m === "GET" && what === "now") return json(await deviceNow(new URL(request.url).searchParams, d, id, acc, nowS));
+  if (m === "GET" && what === "year") return json(await deviceYear(d, id, nowS));
+  if (m !== "POST" || !["cfg", "cmd", "cancel", "prefs"].includes(what)) return json({ error: "not found" }, 404);
   if (what === "prefs") return await savePrefs(request, d, s, id);
   if (acc.role !== "owner") return json({ error: "role" }, 403);
-  if (what === "cfg") return await saveCfg(request, d, s, id, now);
-  if (what === "cmd") return await sendCmd(request, d, s, id, now);
+  const dev = devOpen(env, s, now);
+  if (what === "cfg") return await saveCfg(request, d, s, id, now, dev);
+  if (what === "cmd") return await sendCmd(request, d, s, id, now, dev);
   return await cancelCmd(request, d, id, nowS);
+}
+
+/* (2026-12-15) What an open page asks for every 3 s (the feeder ready, or something waits)
+   or 15 s: no history, no samples, the state only when there was an exchange since. touch:
+   somebody used the page in the last minute, so a feeder that looks in should stay
+   (STAY_TOUCH_S). The watch row is written once a minute at most. */
+async function deviceNow(q, d, id, acc, nowS) {
+  const int = k => { const v = parseInt(q.get(k) || "", 10); return Number.isFinite(v) ? v : -1; };
+  const n = int("n"), seq = int("seq"), touch = q.get("touch") === "1" ? nowS : 0;
+  await d.prepare("INSERT INTO device_watch (device_id, until, touch) VALUES (?,?,?) ON CONFLICT(device_id) DO UPDATE SET " +
+                  "until = excluded.until, touch = MAX(device_watch.touch, excluded.touch) " +
+                  "WHERE device_watch.until < excluded.until - 60 OR device_watch.touch < excluded.touch - 45")
+    .bind(id, nowS + WATCH_HOLD_S, touch).run();
+  const [st, cfg, cmds, log, fw] = await Promise.all([
+    d.prepare("SELECT state, fw, seen, seq, ready_until FROM device_state WHERE device_id = ?").bind(id).first(),
+    d.prepare("SELECT * FROM device_cfg WHERE device_id = ?").bind(id).first(),
+    cmdList(d, id),
+    d.prepare("SELECT n, t, k, d FROM device_log WHERE device_id = ? AND n > ? ORDER BY n DESC LIMIT 50").bind(id, n).all(),
+    d.prepare("SELECT file, size, got, t0, t FROM device_fw WHERE device_id = ?").bind(id).first()
+  ]);
+  const state = st ? JSON.parse(st.state) : {};
+  const out = { id, role: acc.role, now: nowS, fw: st ? st.fw : null, seen: st ? st.seen : null, seq: st ? st.seq : 0,
+                ready_until: st && st.ready_until > nowS ? st.ready_until : 0, next: st ? nextContact(state, st.seen) : null,
+                cfg: cfgView(cfg), cmds, log: (log.results || []).reverse().map(logRow), fwjob: fw || null };
+  if (!st || st.seq !== seq) out.state = state;
+  return out;
+}
+const logRow = r => ({ n: r.n, t: r.t, k: r.k, d: r.d ? JSON.parse(r.d) : {} });
+
+/* Throws per month, as far back as they are kept: [year, month, count, full-speed seconds].
+   An event older than firmware 3.3 may have no fs: its run time then. */
+async function deviceYear(d, id, nowS) {
+  const rows = (await d.prepare("SELECT CAST(strftime('%Y', t + 3600, 'unixepoch') AS INTEGER) AS y, CAST(strftime('%m', t + 3600, 'unixepoch') AS INTEGER) AS m, " +
+                                "COUNT(*) AS c, ROUND(SUM(COALESCE(json_extract(d, '$.fs'), json_extract(d, '$.ms') / 1000.0, 0)), 1) AS fs " +
+                                "FROM device_log WHERE device_id = ? AND t >= ? AND k = 'feed' GROUP BY 1, 2 ORDER BY 1, 2")
+    .bind(id, nowS - SYNC_KEEP_DAYS * 86400).all()).results || [];
+  return { months: rows.map(r => [r.y, r.m, r.c, r.fs]) };
 }
 
 async function deviceDetail(d, s, id, acc, days, nowS) {
   const from = nowS - days * 86400;
   const bucket = days <= 7 ? 1 : days <= 31 ? 7200 : days <= 120 ? 21600 : 86400;
-  const st = await d.prepare("SELECT state, fw, seen, syncs FROM device_state WHERE device_id = ?").bind(id).first();
+  const st = await d.prepare("SELECT state, fw, seen, syncs, seq, ready_until FROM device_state WHERE device_id = ?").bind(id).first();
   const dv = await d.prepare("SELECT fw, last_seen FROM devices WHERE id = ?").bind(id).first();
   const cfg = await d.prepare("SELECT * FROM device_cfg WHERE device_id = ?").bind(id).first();
   const log = (await d.prepare("SELECT n, t, k, d FROM device_log WHERE device_id = ? AND t >= ? ORDER BY n DESC LIMIT 2000")
@@ -2028,10 +2267,11 @@ async function deviceDetail(d, s, id, acc, days, nowS) {
   return {
     id, role: acc.role, paired: acc.since, now: nowS, days,
     fw: (st && st.fw) || (dv && dv.fw) || null, seen: st ? st.seen : null, syncs: st ? st.syncs : 0,
+    seq: st ? st.seq : 0, ready_until: st && st.ready_until > nowS ? st.ready_until : 0, next: st ? nextContact(JSON.parse(st.state), st.seen) : null,
     state: st ? JSON.parse(st.state) : {},
     cfg: cfgView(cfg),
     cmds: await cmdList(d, id),
-    log: log.reverse().map(r => ({ n: r.n, t: r.t, k: r.k, d: r.d ? JSON.parse(r.d) : {} })),
+    log: log.reverse().map(logRow),
     samples: smp.map(r => [r.t, r.b, r.mv, r.f, r.g]),
     prefs: pr ? JSON.parse(pr.prefs) : {},
     writable: Object.keys(CLOUD_CFG), commands: Object.keys(CLOUD_CMDS),
@@ -2070,12 +2310,13 @@ async function cmdList(d, id) {
 /* {set: {key: value}}: each key checked as the feeder checks it, all or nothing. The
    rev goes up by one; the feeder gets the keys of this rev at its next sync. Two tabs
    saving at once: the second reads again (the UPDATE is tied to the rev it read). */
-async function saveCfg(request, d, s, id, now) {
+async function saveCfg(request, d, s, id, now, dev) {
   if (!allow(cfgHits, String(s.account_id), now, CFG_SAVES_PER_HOUR)) return json({ error: "busy" }, 429);
   const b = await smallJson(request);
   if (!b || !isObj(b.set) || !Object.keys(b.set).length) return json({ error: "bad request" }, 400);
   for (const [k, v] of Object.entries(b.set))
     if (!has(CLOUD_CFG, k) || !CLOUD_CFG[k](v)) return json({ error: "value", key: k }, 400);
+  if (!dev && Object.keys(b.set).some(k => CFG_DEV.includes(k))) return json({ error: "dev" }, 403);
   const newer = Object.keys(b.set).filter(k => has(CFG_MIN_FW, k));
   if (newer.length) {
     const dev = await d.prepare("SELECT fw FROM devices WHERE id = ?").bind(id).first();
@@ -2100,18 +2341,29 @@ async function saveCfg(request, d, s, id, now) {
   return json({ error: "busy" }, 409);
 }
 
-async function sendCmd(request, d, s, id, now) {
+/* {c, a}; wake: 1 = the user sends the SMS that wakes the feeder now (a feeding then waits
+   CMD_GRACE_S, not until the next contact). */
+async function sendCmd(request, d, s, id, now, dev) {
   if (!allow(cmdHits, String(s.account_id), now, CMDS_PER_HOUR)) return json({ error: "busy" }, 429);
   const b = await smallJson(request);
   if (!b || typeof b.c !== "string" || !has(CLOUD_CMDS, b.c)) return json({ error: "cmd" }, 400);
   const a = b.a === undefined ? {} : b.a;
   if (!isObj(a) || !CLOUD_CMDS[b.c](a)) return json({ error: "args" }, 400);
+  if (!dev && has(CMD_DEV, b.c) && CMD_DEV[b.c](a)) return json({ error: "dev" }, 403);
   const nowS = Math.floor(now / 1000);
+  const st = await d.prepare("SELECT state, fw, seen, ready_until FROM device_state WHERE device_id = ?").bind(id).first();
+  if (has(CMD_MIN_FW, b.c) && !(st && fwAtLeast(st.fw, CMD_MIN_FW[b.c]))) return json({ error: "fw", need: CMD_MIN_FW[b.c] }, 400);
+  const wait = st ? Math.max(0, nextContact(JSON.parse(st.state), st.seen) - nowS) : 0;
+  const ttl = b.c === "feed.now" && st && fwAtLeast(st.fw, READY_MIN_FW)
+    ? CMD_GRACE_S + (b.wake === 1 || st.ready_until > nowS ? 0 : wait)
+    : b.c === "feed.now" ? CMD_TTL_S
+    : b.c === "fw.update" ? wait + CMD_TTL[b.c]
+    : Math.max(CMD_TTL_S, wait + CMD_GRACE_S);
   const q = await d.prepare("SELECT COUNT(*) AS n FROM device_cmds WHERE device_id = ? AND status IN ('wait','sent') AND expires > ?")
     .bind(id, nowS).first();
   if (q.n >= CMDS_WAITING_MAX) return json({ error: "queue" }, 429);
   const row = await d.prepare("INSERT INTO device_cmds (device_id, cmd, args, made_by, created, expires) VALUES (?,?,?,?,?,?) RETURNING id")
-    .bind(id, b.c, JSON.stringify(a), s.account_id, nowS, nowS + (CMD_TTL[b.c] || CMD_TTL_S)).first();
+    .bind(id, b.c, JSON.stringify(a), s.account_id, nowS, nowS + ttl).first();
   logLine("device_cmd", { id, cmd: b.c, cmd_id: row.id, account: s.account_id });
   return json({ cmds: await cmdList(d, id) });
 }
@@ -2254,7 +2506,8 @@ const SCHEMA = [
     "customer_id INTEGER NOT NULL REFERENCES customers(id), google_sub TEXT UNIQUE, pair_code TEXT UNIQUE, " +
     "created INTEGER NOT NULL, last_login INTEGER NOT NULL, pair_exp INTEGER)",
   "CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, " +
-    "account_id INTEGER NOT NULL REFERENCES accounts(id), created INTEGER NOT NULL, expires INTEGER NOT NULL)",
+    "account_id INTEGER NOT NULL REFERENCES accounts(id), created INTEGER NOT NULL, expires INTEGER NOT NULL, " +
+    "dev INTEGER NOT NULL DEFAULT 0)",      // dev: until when (ms) the developer mode is unlocked
   "CREATE INDEX IF NOT EXISTS sessions_by_account ON sessions (account_id)",
   "CREATE INDEX IF NOT EXISTS devices_by_customer ON devices (customer_id)",
   "CREATE TABLE IF NOT EXISTS login_codes (email TEXT PRIMARY KEY, code_hash TEXT NOT NULL, link_hash TEXT NOT NULL UNIQUE, " +
@@ -2278,7 +2531,8 @@ const SCHEMA = [
     "role TEXT NOT NULL, since INTEGER NOT NULL, PRIMARY KEY (device_id, account_id))",
   "CREATE INDEX IF NOT EXISTS device_access_by_account ON device_access (account_id)",
   "CREATE TABLE IF NOT EXISTS device_state (device_id TEXT PRIMARY KEY, state TEXT NOT NULL, fw TEXT, seen INTEGER NOT NULL, " +
-    "syncs INTEGER NOT NULL DEFAULT 0, seq INTEGER NOT NULL DEFAULT 0, ev_ok INTEGER NOT NULL DEFAULT -1)",
+    "syncs INTEGER NOT NULL DEFAULT 0, seq INTEGER NOT NULL DEFAULT 0, ev_ok INTEGER NOT NULL DEFAULT -1, " +
+    "ready_until INTEGER NOT NULL DEFAULT 0)",
   "CREATE TABLE IF NOT EXISTS device_samples (device_id TEXT NOT NULL, t INTEGER NOT NULL, batt_pct INTEGER, batt_mv INTEGER, " +
     "feed_pct INTEGER, sig_pct INTEGER, PRIMARY KEY (device_id, t))",
   "CREATE TABLE IF NOT EXISTS device_log (device_id TEXT NOT NULL, n INTEGER NOT NULL, t INTEGER NOT NULL, k TEXT NOT NULL, " +
@@ -2293,8 +2547,11 @@ const SCHEMA = [
   "CREATE INDEX IF NOT EXISTS device_cmds_by_device ON device_cmds (device_id, status)",
   "CREATE TABLE IF NOT EXISTS device_prefs (device_id TEXT NOT NULL, account_id INTEGER NOT NULL REFERENCES accounts(id), " +
     "prefs TEXT NOT NULL DEFAULT '{}', PRIMARY KEY (device_id, account_id))",
-  /* (2026-12-15) until when somebody has the feeder open in the portal (WATCH_NEXT_S) */
-  "CREATE TABLE IF NOT EXISTS device_watch (device_id TEXT PRIMARY KEY, until INTEGER NOT NULL)",
+  /* (2026-12-15) until when somebody has the feeder open in the portal (WATCH_NEXT_S), and when
+     somebody last used the page (STAY_TOUCH_S) */
+  "CREATE TABLE IF NOT EXISTS device_watch (device_id TEXT PRIMARY KEY, until INTEGER NOT NULL, touch INTEGER NOT NULL DEFAULT 0)",
+  /* (2026-12-15) which version goes out by itself, and how far (autoUpdate) */
+  "CREATE TABLE IF NOT EXISTS fw_rollout (v TEXT PRIMARY KEY, stage TEXT NOT NULL, changed INTEGER NOT NULL, by INTEGER)",
   /* Firmware 3.2 (plan/oddaljeno-upravljanje-3.2-2026-12-15.md): device_term, what the
      feeder's log sent for the portal's terminal (k ram | ls | file; a, b its own log
      positions or the file's bytes), at most TERM_KEEP_BYTES per feeder; device_fw, how
@@ -2328,7 +2585,10 @@ async function db(env) {
    working; feeders paired before stay confirmed (pending defaults to 0). false = D1
    failed (or another instance added it this moment): tried again on the next request. */
 const ADDED_COLUMNS = [["device_keys", "key_enc", "TEXT"], ["device_keys", "pending", "INTEGER NOT NULL DEFAULT 0"],
-                       ["device_keys", "check_code", "TEXT"], ["accounts", "pair_exp", "INTEGER"]];
+                       ["device_keys", "check_code", "TEXT"], ["accounts", "pair_exp", "INTEGER"],
+                       /* 2026-12-15, firmware 3.3 and the app at /naprava/ */
+                       ["device_state", "ready_until", "INTEGER NOT NULL DEFAULT 0"], ["device_watch", "touch", "INTEGER NOT NULL DEFAULT 0"],
+                       ["sessions", "dev", "INTEGER NOT NULL DEFAULT 0"]];
 async function migrateDeviceKeys(D) {
   for (const [table, col, type] of ADDED_COLUMNS) {
     try {

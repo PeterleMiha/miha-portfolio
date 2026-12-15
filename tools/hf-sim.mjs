@@ -37,6 +37,13 @@
      - log.get {k: ram | ls | file, f}: POST /device/log, one JSON line + raw deflate of the
        text (phone numbers masked); 400 inflate -> the same piece plain (z 0);
      - live {m}: m minutes "V živo" (0 = off), every request says "live": 1.
+   Firmware 3.3 (fw "3.3.0" and newer; HuntersFeeder-V3 plan/ista-aplikacija-na-spletu-2026-12-15.md):
+     - ready: after an SMS BUDI (wake()) or anything it takes from the cloud it stays awake
+       300 s and says in every request how many are left ("ready"; once 0 when it ends); an
+       answer with "stay": 1 opens the window too, but never renews an open one;
+     - a throw is kept with its full-speed seconds (fs), what is left after it (lv) and the
+       battery (b); the hopper's size is learned when the sensor first sees it empty after
+       "Napolnil sod" (hop.fill), and until then feed.level_pct is absent.
 
    Use (Node 22 or newer: zlib.crc32):
      node tools/hf-sim.mjs pair K7Q2-M9XD      a new simulated feeder joins the account with this code
@@ -44,6 +51,7 @@
      node tools/hf-sim.mjs run [--every 120]    keeps exchanging (Ctrl+C stops)
      node tools/hf-sim.mjs feed [--s 3]         a feeding as if from the app; goes out with the next exchange
      node tools/hf-sim.mjs jam on|off           its jam flag: a jammed feeder refuses every feeding
+     node tools/hf-sim.mjs wake                 as if an SMS BUDI came: exchanges every 5 s while it is ready
      node tools/hf-sim.mjs show                 its state (never the key)
      node tools/hf-sim.mjs forget               deletes the simulated feeder here
    Options: --id HF-XXXXXX when there is more than one, --url <Worker> (default: the live one).
@@ -87,13 +95,21 @@ export const FEEDER_CFG = {
   "geo.radius_m": int(10, 2000),
   "pwr.mode": int(0, 2),
   "cloud.sync_min": int(15, 1440),
-  "cloud.share_pos": bool
+  "cloud.share_pos": bool,
+  "log.cloud_lvl": int(0, 4),
+  "ota.auto": bool,
+  "feed.barrel_kg": v => typeof v === "number" && v >= 0 && v <= 500,
+  "feed.g_fs": v => typeof v === "number" && v >= 0 && v <= 2000
 };
 const DEFAULTS = {
   "sched.enabled": true, "sched.mode": "fixed", "sched.time_local": "17:30", "sched.dusk_offset_min": -30, "sched.run_ms": 3000,
   "motor.speed_pct": 100, "sms.alert_level": 2, "sms.alert_level_others": 1, "sms.day_cap": 20, "sys.name": "Simulator",
   "gnss.enabled": true, "geo.enabled": false, "geo.radius_m": 200, "pwr.mode": 1, "cloud.sync_min": 30, "cloud.share_pos": false
 };
+/* firmware 3.3: its own settings, and what a full simulated hopper holds (fs) */
+const DEFAULTS33 = { "log.cloud_lvl": 1, "ota.auto": false, "feed.barrel_kg": 0, "feed.g_fs": 0 };
+export const READY_S = 300;
+const SIM_HOPPER_FS = 120;
 const EVENTS_KEPT = 200;                  // the feeder's ring: the oldest unsent go first when it is full
 /* firmware 3.1: safetyCanFeed()'s reason for a jammed motor, cut to CLOUD_DONE_R_LEN - 1 */
 export const JAM_WHY = "motor is flagged JAMMED";
@@ -151,6 +167,23 @@ export class SimFeeder {
   save() { this.keep(this.s); }
   now() { return Math.floor(Date.now() / 1000) + this.s.skew; }
   v32() { return verCmp(this.fw, "3.2.0") >= 0; }
+  v33() { return verCmp(this.fw, "3.3.0") >= 0; }
+  ready() { return this.v33() && (this.s.readyUntil || 0) > this.now() ? this.s.readyUntil - this.now() : 0; }
+  /* an SMS BUDI from a person */
+  wake() { if (this.v33()) { this.s.readyUntil = this.now() + READY_S; this.s.readyTell = true; this.save(); } }
+  /* firmware 3.3 src/hopper.cpp: used since the last fill, the learned size, the weights */
+  hop() {
+    const s = this.s;
+    if (!s.hop) s.hop = { used: 0, cap: 0, at: 0, sure: false, last: 0, in: SIM_HOPPER_FS };
+    for (const [k, v] of Object.entries(DEFAULTS33)) if (s.cfg[k] === undefined) s.cfg[k] = v;
+    return s.hop;
+  }
+  level() { const h = this.hop(); return h.in <= 0 ? 0 : h.cap ? Math.max(0, Math.min(100, Math.round(100 - h.used / h.cap * 100))) : null; }
+  fill(sure = true) {
+    const h = this.hop();
+    Object.assign(h, { used: 0, at: this.now(), sure, in: SIM_HOPPER_FS });
+    this.event("fill", { end: sure ? "full" : "seen" });
+  }
   live() { return this.v32() && this.s.liveUntil > this.now(); }
   logLine(text) {
     const s = this.s, d = new Date(this.now() * 1000), p = n => String(n).padStart(2, "0");
@@ -168,6 +201,17 @@ export class SimFeeder {
   /* fs = seconds at full speed, the unit the portal turns into kg */
   feed(ms, why) {
     const s = this.s, fs = Math.round(ms / 1000 * s.cfg["motor.speed_pct"] / 10) / 10;
+    if (this.v33()) {
+      const h = this.hop();
+      h.used = Math.round((h.used + fs) * 10) / 10;
+      h.in = Math.round((h.in - fs) * 10) / 10;
+      h.last = fs;
+      s.batt = Math.max(5, s.batt - 0.15);
+      if (h.in <= 0 && h.sure && !h.seen) { h.cap = h.used; h.seen = true; }       // the first emptying: learned
+      const lv = this.level();
+      this.event("feed", Object.assign({ ms, fs, why, end: "ok", b: Math.round(s.batt) }, lv === null ? {} : { lv }));
+      return;
+    }
     s.feed = Math.max(0, s.feed - fs * 0.8);
     s.batt = Math.max(5, s.batt - 0.15);
     this.event("feed", { ms, fs, why, end: s.feed > 0 ? "ok" : "empty" });
@@ -202,6 +246,18 @@ export class SimFeeder {
     st["next.at"] = s.clock ? this.nextFeed(this.now()) : null;
     st["calib.motor_stuck"] = !!s.jam;
     if (s.cfg["cloud.share_pos"]) { st["gnss.lat"] = s.pos[0]; st["gnss.lon"] = s.pos[1]; }
+    if (this.v33()) {
+      const h = this.hop(), lv = this.level(), one = s.cfg["sched.run_ms"] / 1000 * s.cfg["motor.speed_pct"] / 100;
+      const g = s.cfg["feed.g_fs"] || (h.cap && s.cfg["feed.barrel_kg"] ? s.cfg["feed.barrel_kg"] * 1000 / h.cap : 0);
+      Object.assign(st, { "sys.fw": this.fw, "cloud.on": true, "feed.pct": h.in > 0 ? 100 : 0, "feed.sensor_ok": true, "feed.sensor_covered": h.in > 0,
+        "feed.empty_lock": false, "feed.used_fs": h.used, "feed.fill_sure": h.sure, "feed.last_fs": h.last, "next.mode": s.cfg["sched.mode"],
+        "sig.rat": "catm", "gnss.acc_text": undefined }, s.cfg);
+      delete st["gnss.acc_text"];
+      if (h.cap) st["feed.cap_fs"] = h.cap;
+      if (lv !== null) { st["feed.level_pct"] = lv; st["feed.doses_left"] = Math.floor(Math.max(0, (h.cap || 0) - h.used) / one); st["feed.days_left"] = st["feed.doses_left"]; }
+      if (g) st["feed.g_now"] = Math.round(g * 10) / 10;
+      if (h.at) st["feed.fill_at"] = h.at;
+    }
     return st;
   }
 
@@ -256,6 +312,7 @@ export class SimFeeder {
       } else body.state = st;
     }
     if (this.live()) body.live = 1;
+    if (this.ready() || s.readyTell) body.ready = this.ready();
     if (s.ev.length) body.ev = s.ev.slice(0, 100);
     if (s.ack) body.ack = s.ack;
     if (s.done.length) body.done = s.done.slice(0, 20);
@@ -285,6 +342,7 @@ export class SimFeeder {
 
     s.skew = a.t - Math.floor(Date.now() / 1000);
     s.clock = true;
+    if (body.ready !== undefined) s.readyTell = body.ready > 0;   // once more with 0 when the window ends
     s.ev = s.ev.filter(e => e.n > a.ev_ok);
     if (body.ack) s.ack = null;
     if (body.done) s.done = s.done.slice(body.done.length);
@@ -316,10 +374,14 @@ export class SimFeeder {
       s.done.push(Object.assign({ id: c.id }, res));
       ran.push(Object.assign({ c: c.c }, res));
     }
+    if (this.v33() && ((a.cfg && cfg) || ran.length || (a.stay === 1 && !this.ready()))) {
+      s.readyUntil = this.now() + READY_S;                          // whatever came from the cloud: the full time again
+      s.readyTell = true;
+    }
     if (restart) this.restart("cloud");
     this.save();
     return { ok: true, status: 200, seq: s.seq, ev_ok: a.ev_ok, cfg, cmd: ran, next_s: a.next_s, full: this.v32() && a.full === 1,
-             part: !!body.part, keys: body.state ? Object.keys(body.state).length : 0, live: !!body.live,
+             part: !!body.part, keys: body.state ? Object.keys(body.state).length : 0, live: !!body.live, ready: this.ready(), stay: a.stay === 1,
              again: !!(s.ack || s.done.length) || ran.some(x => x.c === "sync") || (this.v32() && a.full === 1) };
   }
 
@@ -327,7 +389,7 @@ export class SimFeeder {
   restart(why) {
     const s = this.s;
     s.boots = (s.boots || 0) + 1;
-    s.needFull = true; s.liveUntil = 0; s.rebootAfter = 0;
+    s.needFull = true; s.liveUntil = 0; s.rebootAfter = 0; s.readyUntil = 0; s.readyTell = false;
     this.logLine("🔄 [BOOT] start " + s.boots + " (" + why + ") fw " + this.fw);
   }
 
@@ -348,6 +410,7 @@ export class SimFeeder {
       return { ok: true };
     }
     if (!this.v32()) return { ok: false, r: "unknown" };
+    if (c.c === "hop.fill" && this.v33()) { this.fill(true); return { ok: true, r: "counting from full" }; }
     if (c.c === "sys.reboot") { s.rebootAfter = c.id; return { ok: true, r: "restarting" }; }
     if (c.c === "live") {
       s.liveUntil = a.m ? this.now() + a.m * 60 : 0;
@@ -450,7 +513,7 @@ async function main() {
     const bytes = new Uint8Array(await res.arrayBuffer());
     return { status: res.status, text: new TextDecoder().decode(bytes), bytes, sig: res.headers.get("X-HF-Sig") };
   };
-  const fw = String(opt.fw || "3.2.0");
+  const fw = String(opt.fw || "3.3.0");
   const save = s => { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(fileOf(s.id), JSON.stringify(s, null, 1)); };
   const open = () => {
     let id = opt.id;
@@ -492,6 +555,17 @@ async function main() {
       await new Promise(ok => setTimeout(ok, wait * 1000));
     }
   }
+  if (cmd === "wake") {                                /* an SMS BUDI: every 5 s until the window ends */
+    const f = open();
+    f.wake();
+    for (;;) {
+      f.tick();
+      const all = await f.session(true);
+      print(new Date().toLocaleTimeString() + " ready " + f.ready() + " s", all);
+      if (!f.ready() && !f.s.readyTell) return;
+      await new Promise(ok => setTimeout(ok, 5000));
+    }
+  }
   if (cmd === "feed") {
     const f = open(), s = Number(opt.s) || f.s.cfg["sched.run_ms"] / 1000;
     if (!(s >= 1 && s <= 20)) throw new Error("--s 1..20");
@@ -513,7 +587,7 @@ async function main() {
     console.log("forgot " + f.s.id + " here; remove it in the portal too (Moj račun -> Poveži napravo -> Upravljanje)");
     return;
   }
-  console.log("node tools/hf-sim.mjs pair <code> | sync | run [--every s] | feed [--s n] | jam on|off | show | forget   [--id HF-XXXXXX] [--url ...]");
+  console.log("node tools/hf-sim.mjs pair <code> | sync | run [--every s] | wake | feed [--s n] | jam on|off | show | forget   [--id HF-XXXXXX] [--url ...]");
 }
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url))
   main().catch(e => { console.error("hf-sim: " + e.message); process.exit(1); });

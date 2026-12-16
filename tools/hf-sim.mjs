@@ -36,7 +36,8 @@
        after its self-test, from the new version);
      - log.get {k: ram | ls | file, f}: POST /device/log, one JSON line + raw deflate of the
        text (phone numbers masked); 400 inflate -> the same piece plain (z 0);
-     - live {m}: m minutes "V živo" (0 = off), every request says "live": 1.
+     - live {m}: m minutes "V živo" (0 = off), every request says "live": 1, and what is new in
+       the log goes after the exchange without being asked for.
    Firmware 3.3 (fw "3.3.0" and newer; HuntersFeeder-V3 plan/ista-aplikacija-na-spletu-2026-12-15.md):
      - ready: after an SMS BUDI (wake()) or anything it takes from the cloud it stays awake
        300 s and says in every request how many are left ("ready"; once 0 when it ends); an
@@ -192,6 +193,17 @@ export class SimFeeder {
     if (s.log.length > LOG_LINES_KEPT) { const k = s.log.length - LOG_LINES_KEPT; s.log.splice(0, k); s.logBase += k; }
   }
 
+  /* lines exactly as the firmware prints them, without this simulator's own clock in front */
+  logRaw(text) { const s = this.s; if (!s.log) Object.assign(s, { log: [], logBase: 0, logSent: 0 }); s.log.push(...String(text).split("\n")); }
+  /* a start as log.cpp errRingPrintAll() prints it; errs: [[code, param, seconds since 1970 or "+<s>s up"]], oldest first */
+  logBoot(errs = []) {
+    this.logRaw("🚀 [BOOT] Error ring: " + errs.length + " of 32 record(s)");
+    if (!errs.length) return this.logRaw("  (none since last clear)");
+    this.logRaw("   #  when (UTC, or +s after a boot)  code                 param");
+    errs.forEach(([c, p, at], i) => this.logRaw("  " + String(i + 1).padStart(2) + "  " +
+      (typeof at === "number" ? new Date(at * 1000).toISOString().slice(0, 16).replace("T", " ") : at).padEnd(30) + "  " + c.padEnd(18) + "  " + p));
+  }
+
   event(k, d = {}) {
     const s = this.s;
     s.ev.push(Object.assign({ n: ++s.n, t: s.clock ? this.now() : 0, k }, d));
@@ -290,6 +302,8 @@ export class SimFeeder {
       if (!r.ok || !r.again) break;
       withState = (stateAfterCfg && !!r.cfg) || (this.v32() && (!!r.full || this.s.needFull));
     }
+    /* "V živo": the log goes by itself (cloud.cpp runSync: every CLOUD_LIVE_LOG_S; here with every session) */
+    if (this.live() && out[out.length - 1].ok && this.s.log && this.s.logSent < this.s.logBase + this.s.log.length) await this.sendLog({ k: "ram" });
     return out;
   }
 

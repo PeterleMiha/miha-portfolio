@@ -437,6 +437,35 @@ await r.locator("#sheetsave").click(); await r.waitForTimeout(600);
 ok(nav.some(u => u === "sms:?body=BUDI"), "the SMS app with BUDI written and no number in it", nav);
 ok(await r.evaluate(() => document.getElementById("rdy").dataset.m) === "waking", "the page waits for the feeder meanwhile");
 
+print("woken, but it does not reach the website");
+/* a fresh page without the SMS app: Chrome's "open the app?" question swallows the taps */
+const z = await open();
+await z.locator("#rdybtn").click(); await z.waitForTimeout(300);
+await z.locator("#sheetsave").click(); await z.waitForTimeout(400);
+ok(/Čakam, da se naprava oglasi · 0:0\d/.test(await z.locator("#rdytx").textContent()), "while it waits the bar counts how long", await z.locator("#rdytx").textContent());
+time.add(600); await z.waitForTimeout(3600);
+let w = await z.evaluate(() => ({ m: document.getElementById("rdy").dataset.m, t: document.getElementById("rdytx").textContent, b: document.getElementById("rdybtn").hidden }));
+ok(w.m === "late" && /ni prišla na splet/.test(w.t) && !w.b, "after three minutes the bar says so, with Wake", w);
+await z.locator("#rdytx").click(); await z.waitForTimeout(300);
+const why = await z.locator("#sheet").textContent();
+ok(/INFO/.test(why) && /mobilni podatki/.test(why) && /Zadnji stik/.test(why), "a tap tells what it can be, and how to find out", why);
+await z.screenshot({ path: path.join(outDir, "18b-missed.png") });
+await z.keyboard.press("Escape"); await z.waitForTimeout(400);
+if (await z.locator("#sheet.on").count()) await z.getByText("Zapri", { exact: true }).first().click();
+a.wake(); await a.session(true);
+ok(await z.waitForFunction(() => document.getElementById("rdy").dataset.m === "awake", null, { timeout: 20000 }).then(() => true, () => false), "it calls after all: ready");
+
+print("a feeder before 3.3.0 calls once and never says it is ready");
+const o = await open();
+await o.evaluate(() => localStorage.setItem("hf_dev", "HF-0B0002")); await o.reload(); await o.waitForTimeout(2500);
+await o.locator("#rdybtn").click(); await o.waitForTimeout(300);
+ok(/3\.2\.4/.test(await o.locator("#sheet").textContent()), "the question says what this firmware can do", await o.locator("#sheet").textContent());
+await o.locator("#sheetsave").click(); await o.waitForTimeout(1200);
+ok(await o.evaluate(() => document.getElementById("rdy").dataset.m) === "waking", "waiting");
+await b.session(true);
+ok(await o.waitForFunction(() => document.getElementById("rdy").dataset.m === "sleep" && /se je oglasila/.test(document.body.textContent), null, { timeout: 8000 }).then(() => true, () => false), "it called: the page sees it and stops waiting");
+await o.screenshot({ path: path.join(outDir, "18c-old.png") });
+
 print("the way in: racun.html");
 const cx = await br.newContext({ viewport: { width: 390, height: 844 }, locale: "sl-SI" });
 await k.route(cx);

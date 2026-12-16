@@ -1,0 +1,14 @@
+{
+  "product": "HuntersFeeder",
+  "ver": "3.4.0-test1",
+  "file": "HuntersFeeder-3.4.0-test1.hfu",
+  "size": 1370729,
+  "sha256": "5fdcfc52b7e0d750d8fa0e6d817a1be9e1b8cfb9407c0248317f583324a0a963",
+  "date": "2026-12-16",
+  "key": 1,
+  "notes": {
+    "sl": "Preizkusi: zbudi z BUDI, odgovor na INFO (vrstica Splet), servisno poročilo, dnevnik na spletu, prenos podatkov.",
+    "en": "Test: waking with BUDI, the INFO reply (Web line), the service report, the log on the website, moving the data."
+  },
+  "test": true
+}

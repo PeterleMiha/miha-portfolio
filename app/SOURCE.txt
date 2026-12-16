@@ -1,1 +1,1 @@
-77bee6d 2026-12-16 3.3.0: version and notes, the docs of 3.3 (ready window, throws, hopper, the app on the website), bench list V65
+831522c 2026-12-16 3.3.1: a jam is not food thrown; developer mode History; V62 tiny body; R9 85 %

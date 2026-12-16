@@ -947,7 +947,7 @@ white-space:pre-wrap; word-break:break-word }</style>
   </div>
   <div class="toast" id="toast"></div>
 </div>
-<script>HF=window.HF||{};HF.UI_BUILD="dcd61d204599";
+<script>HF=window.HF||{};HF.UI_BUILD="8e60bbb105e7";
 window.HF = window.HF || {};
 (function (HF) {
   "use strict";
@@ -3100,6 +3100,19 @@ window.HF = window.HF || {};
   function nf(v, d) { return Number(v).toFixed(d || 0).replace(".", HF.i18n.current() === "sl" ? "," : "."); }
   function p2(n) { return ("0" + n).slice(-2); }
   function hhmm(d) { return p2(d.getHours()) + ":" + p2(d.getMinutes()); }
+  var JAM_AFTER_S = 120;
+  function jams(list) {
+    var out = [];
+    for (var i = 0; i < list.length; i++) {
+      var r = list[i], j = out[out.length - 1];
+      if (r[2] === "feed" && r[6] && r[1] && j && j[2] === "jam" && !j[3] && j[1] >= r[1] && j[1] - r[1] <= JAM_AFTER_S) {
+        out[out.length - 1] = [r[0], r[1], "jam", r[3], 0, r[5], 1, r[7], r[8]];
+        continue;
+      }
+      out.push(r);
+    }
+    return out;
+  }
   function unit(s) {
     if (s["feed.g_now"] > 0) return { g: 1, f: s["feed.g_now"] };
     if (s["feed.cap_fs"] > 0) return { g: 0, f: 100 / s["feed.cap_fs"] };
@@ -3157,7 +3170,7 @@ window.HF = window.HF || {};
   });
   function load() {
     HF.api.req("GET", "/api/throws?max=200").then(function (r) {
-      rows = (r && r.rows) || [];
+      rows = jams((r && r.rows) || []);
       if (box) paint(HF.store.snapshot());
     }).catch(function () { lastKey = ""; });
     if (range === 365) loadYear();
@@ -6193,7 +6206,7 @@ window.HF = window.HF || {};
     "sim.msisdn": "+386 51 777 004", "sim.pin": "0000", "sim.remember_pin": true,
     "sim.iccid": "8938600100123456789", "sim.operator": "Telekom SI", "sim.state": "READY", "cloud.paired": true, "cloud.on": true, "cloud.sync_min": 30, "cloud.share_pos": false, "cloud.apn": "", "cloud.test": "", "cloud.sync": "ok", "cloud.sync_ago_s": 420,
     "persons.count": 3,
-    "sys.fw": "3.0.0", "sys.name": "", "ota.min_pct": 50,"sys.built": "2026-12-16 02:18", "sys.commit": "77bee6d",
+    "sys.fw": "3.0.0", "sys.name": "", "ota.min_pct": 50,"sys.built": "2026-12-16 12:56", "sys.commit": "831522c",
     "sys.board": "esp32dev", "sys.id": "HF-2C19E4", "sys.mac": "A0:B7:65:2C:19:E4",
     "sys.imei": "867584031234567", "sys.uptime_s": 1231200, "sys.restarts": 3,
     "sys.reset_cause": "DEEPSLEEP_WAKE", "sys.free_heap": 145408,
@@ -6498,7 +6511,7 @@ window.HF = window.HF || {};
     if (W.sta !== "off") r.ssid = W.ssid;
     if (W.sta === "up") { r.ip = "192.168.1.47"; r.rssi = -52; r.ch = 6; }
     if (W.upd !== "idle" && W.upd !== "check") {
-      r.ver = "3.3.0"; r.size = 1241729; r.date = "2026-12-01"; r.newer = true;
+      r.ver = "3.3.1"; r.size = 1241729; r.date = "2026-12-01"; r.newer = true;
       r.notes_sl = "Posodobitev prek domačega WiFi.\nPopravki iskanja omrežja.";
       r.notes_en = "Update over the home WiFi.\nNetwork search fixes.";
     }

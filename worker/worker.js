@@ -2240,11 +2240,16 @@ async function deviceNow(q, d, id, acc, nowS) {
 const logRow = r => ({ n: r.n, t: r.t, k: r.k, d: r.d ? JSON.parse(r.d) : {} });
 
 /* Throws per month, as far back as they are kept: [year, month, count, full-speed seconds].
-   An event older than firmware 3.3 may have no fs: its run time then. */
+   An event older than firmware 3.3 may have no fs: its run time then. (3.3.1, owner: "VRŽENO
+   kaže podatke, motor pa se ne vrti") A feed that stopped and was followed by a jam within
+   JAM_AFTER_S threw nothing: not counted (firmware 3.3.1 records such a run as a jam itself). */
+const JAM_AFTER_S = 120;
 async function deviceYear(d, id, nowS) {
-  const rows = (await d.prepare("SELECT CAST(strftime('%Y', t + 3600, 'unixepoch') AS INTEGER) AS y, CAST(strftime('%m', t + 3600, 'unixepoch') AS INTEGER) AS m, " +
-                                "COUNT(*) AS c, ROUND(SUM(COALESCE(json_extract(d, '$.fs'), json_extract(d, '$.ms') / 1000.0, 0)), 1) AS fs " +
-                                "FROM device_log WHERE device_id = ? AND t >= ? AND k = 'feed' GROUP BY 1, 2 ORDER BY 1, 2")
+  const rows = (await d.prepare("SELECT CAST(strftime('%Y', l.t + 3600, 'unixepoch') AS INTEGER) AS y, CAST(strftime('%m', l.t + 3600, 'unixepoch') AS INTEGER) AS m, " +
+                                "COUNT(*) AS c, ROUND(SUM(COALESCE(json_extract(l.d, '$.fs'), json_extract(l.d, '$.ms') / 1000.0, 0)), 1) AS fs " +
+                                "FROM device_log l WHERE l.device_id = ? AND l.t >= ? AND l.k = 'feed' " +
+                                "AND NOT (json_extract(l.d, '$.end') = 'stop' AND EXISTS (SELECT 1 FROM device_log j WHERE j.device_id = l.device_id " +
+                                "AND j.k = 'jam' AND j.t >= l.t AND j.t <= l.t + " + JAM_AFTER_S + ")) GROUP BY 1, 2 ORDER BY 1, 2")
     .bind(id, nowS - SYNC_KEEP_DAYS * 86400).all()).results || [];
   return { months: rows.map(r => [r.y, r.m, r.c, r.fs]) };
 }

@@ -223,6 +223,30 @@ a.wake(); await sync(); await p.waitForTimeout(6000);
 ok(/\[CLOUD\]/.test(await tx("#tpre")), "the feeder's log arrives", (await tx("#tpre")).slice(0, 200));
 await shot("14-terminal");
 
+print("developer mode: history (3.3.1, the old portal's graphs) and a jam that threw nothing");
+a.event("feed", { ms: 5000, fs: 2.5, why: "sched", end: "stop", b: 80 });       /* 3.3.0: a stopped feed ... */
+time.add(6); a.event("jam");                                                    /* ... and the jam flag after it */
+time.add(60); a.event("jam", { ms: 4200, why: "app", b: 80 });                  /* 3.3.1: the run itself is the jam */
+a.wake(); await sync(); await p.waitForTimeout(4000);
+await go("/menu/history"); await p.waitForTimeout(1200);
+ok(await p.locator(".cl-devseg button", { hasText: "Zgodovina" }).count() === 1, "a Zgodovina tab in developer mode");
+ok(await p.locator("#hbat .cl-svg path").count() === 1 && await p.locator("#hlvl .cl-svg path").count() === 1 && await p.locator("#hsig .cl-svg path").count() === 1,
+   "battery, feed sensor and signal over time are drawn");
+ok(/Zdaj \d+ % · najmanj \d+ %/.test(await tx("#hbat .cl-chsub")), "the battery says now and lowest", await tx("#hbat .cl-chsub"));
+const bb = await p.locator("#hbat .cl-svg").boundingBox();
+await p.mouse.move(bb.x + bb.width * 0.6, bb.y + bb.height / 2); await p.waitForTimeout(200);
+ok(await p.locator("#hbat .cl-tip").isVisible() && /%/.test(await tx("#hbat .cl-tip")), "hover: the time and the value", await tx("#hbat .cl-tip"));
+ok(await p.locator("#hmot .cl-jam").count() >= 1 && /zagozdenj: 2/.test(await tx("#hmot .cl-chsub")), "motor per day: today has the jams marked, both counted as jams", await tx("#hmot .cl-chsub"));
+const ev0 = await p.locator("#hev .row").nth(0).textContent(), ev1 = await p.locator("#hev .row").nth(1).textContent();
+ok(/Zagozdenje/.test(ev0) && /4,2 s/.test(ev0) && /Zagozdenje/.test(ev1) && /nič vrženo/.test(ev1) && /5,0 s/.test(ev1),
+   "events: the stopped feed with the jam after it is shown as that jam, nothing thrown", [ev0, ev1]);
+await p.locator("#hrange button", { hasText: "31 dni" }).click(); await p.waitForTimeout(300);
+ok(await p.locator("#hmot .cl-bar").count() === 31, "31 days: one bar a day");
+await shot("14b-history");
+await go("/stats"); await p.waitForTimeout(1200);
+const st0 = await p.locator("#ss-rows .row").nth(0).innerHTML(), st1 = await p.locator("#ss-rows .row").nth(1).innerHTML();
+ok(/class="bad"/.test(st0) && /class="bad"/.test(st1), "Statistika: both are jams, not throws", [st0.slice(0, 160), st1.slice(0, 160)]);
+
 print("the other feeder, with older firmware");
 await go("/menu/devices");
 await p.locator('[data-dev="HF-0B0002"]').click(); await p.waitForTimeout(2500);

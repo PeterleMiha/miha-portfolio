@@ -1,13 +1,13 @@
 {
   "product": "HuntersFeeder",
-  "ver": "3.3.0",
-  "file": "HuntersFeeder-3.3.0.hfu",
-  "size": 1356921,
-  "sha256": "d023d1061b7052306969a2eb58ed14919917b4a2f0901ec7066522de5fd0f57b",
+  "ver": "3.3.1",
+  "file": "HuntersFeeder-3.3.1.hfu",
+  "size": 1357513,
+  "sha256": "44e7f43486eab9d559258ceae61c2d4659ca1b434e60b9aaf4656940e794cdcb",
   "date": "2026-12-16",
   "key": 1,
   "notes": {
-    "sl": "Nova aplikacija na huntersfeeder.com. SMS BUDI: naprava 5 minut posluša splet. Statistika: koliko krme je v sodu (%, kg) in zadnjih 200 izmetov. Samodejne posodobitve (izklopljene).",
-    "en": "New app on huntersfeeder.com. SMS WAKE: the feeder listens to the web for 5 minutes. Statistics: what is left in the hopper (%, kg) and the last 200 throws. Automatic updates (off)."
+    "sl": "Zagozden izmet se ne šteje več kot vržena krma. Posodobitev prek mobilnih podatkov ne pošilja več odvečnih podatkov.",
+    "en": "A run that jams no longer counts as food thrown. An update over mobile data no longer sends needless data along."
   }
 }

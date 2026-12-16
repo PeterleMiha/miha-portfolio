@@ -1693,8 +1693,13 @@ console.log("firmware 3.3: the ready window, the light answer, how long a comman
   n = (await api("GET", P + "/now?n=0")).json;
   ok(n.log.length === 3 && n.log[0].n === 1 && n.log[0].d.lv === 60 && n.log[0].d.end === "stop" && n.log[1].k === "fill", "now?n=0: the events after 0, oldest first", n.log);
   r = await api("GET", P + "/year");
-  ok(r.status === 200 && r.json.months.length >= 1 && r.json.months.reduce((a, m) => a + m[2], 0) === 2 &&
-     Math.abs(r.json.months.reduce((a, m) => a + m[3], 0) - 6.5) < 0.01, "the year: throws and full-speed seconds per month, jams not counted", r.json);
+  ok(r.status === 200 && r.json.months.length >= 1 && r.json.months.reduce((a, m) => a + m[2], 0) === 1 &&
+     Math.abs(r.json.months.reduce((a, m) => a + m[3], 0) - 4) < 0.01,
+     "the year: throws and full-speed seconds per month; a stopped feed with a jam 8 s after it threw nothing (3.3.1), jams not counted", r.json);
+  r = await sync(f, Object.assign({ ev: [{ n: 4, t: t0 + 1, k: "feed", ms: 2000, fs: 1.5, why: "app", end: "stop", lv: 59, b: 80 },
+                                         { n: 5, t: t0 + 300, k: "jam" }] }, V));
+  r = await api("GET", P + "/year");
+  ok(Math.abs(r.json.months.reduce((a, m) => a + m[3], 0) - 5.5) < 0.01, "a stopped feed with its jam 5 min later still counts (not that jam's run)", r.json);
 
   /* strangers */
   const other = (await mailLogin("tujec33@example.si")).json;

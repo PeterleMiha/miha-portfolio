@@ -354,6 +354,8 @@ time.add(60); a.event("jam", { ms: 4200, why: "app", b: 80 });                  
 a.wake(); await sync(); await p.waitForTimeout(4000);
 await go("/menu/history"); await p.waitForTimeout(1200);
 ok(await p.locator(".cl-devseg button", { hasText: "Zgodovina" }).count() === 1, "a Zgodovina tab in developer mode");
+ok(await p.evaluate(() => { const b = [...document.querySelectorAll(".cl-devseg button")], r = new Set(b.map(x => x.getBoundingClientRect().top)); return b.every(x => x.querySelector("svg")) && r.size === 2 && b.every(x => { const s = x.querySelector("span"); return s.scrollWidth <= s.clientWidth; }) && document.documentElement.scrollWidth <= innerWidth; }), "on a phone: tiles in two rows, every name whole, nothing sideways");
+ok(!(await p.locator("#vwfull").isVisible()) && !(await p.evaluate(() => document.getElementById("app").dataset.full)), "and no full-screen button on a phone");
 ok(await p.locator("#hbat .cl-svg path").count() === 1 && await p.locator("#hlvl .cl-svg path").count() === 1 && await p.locator("#hsig .cl-svg path").count() === 1,
    "battery, feed sensor and signal over time are drawn");
 ok(/Zdaj \d+ % · najmanj \d+ %/.test(await tx("#hbat .cl-chsub")), "the battery says now and lowest", await tx("#hbat .cl-chsub"));
@@ -386,6 +388,28 @@ ok(/feeder/i.test(await q.locator("#rdytx").textContent()), "English", await q.l
 ok(await q.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "no sideways scroll");
 await q.evaluate(() => { location.hash = "#/menu/dev"; }); await q.waitForTimeout(1500);
 await q.screenshot({ path: path.join(outDir, "17-computer-dev.png") });
+const app = () => q.evaluate(() => { const e = document.getElementById("app"), r = e.getBoundingClientRect(); return { full: e.dataset.full, w: r.width, h: r.height, side: e.querySelector("#navbar").getBoundingClientRect().height > 500 }; });
+let v = await app();
+ok(v.full === "1" && v.w === 1280 && v.h === 900 && v.side, "a computer: the app fills the window, the tabs are on the left", v);
+ok(await q.evaluate(() => { const b = [...document.querySelectorAll(".cl-devseg button")]; return b.length === 7 && b.every(x => x.querySelector("svg.cl-ic") && x.textContent && x.getBoundingClientRect().top === b[0].getBoundingClientRect().top); }), "seven pages as tiles with a picture, in one row");
+for (const r of ["/menu", "/stats", "/menu/service", "/menu/settings", "/menu/logs", "/menu/history", "/menu/versions", "/menu/data"]) {
+  await q.evaluate(x => { location.hash = "#" + x; }, r); await q.waitForTimeout(500);
+  const bad = await q.evaluate(() => [...document.querySelectorAll(".content, .content *")].filter(e => e.scrollWidth > e.clientWidth + 1 && e.clientWidth && getComputedStyle(e).overflowX !== "visible" && !e.closest(".cl-term")).map(e => e.className || e.id || e.tagName).slice(0, 4));
+  ok(!bad.length, "nothing sticks out sideways: " + r, bad);
+}
+await q.locator("#vwfull").click(); await q.waitForTimeout(700);
+ok(await q.evaluate(() => !!document.fullscreenElement) && await q.locator("#vwsize").isHidden(), "full screen");
+await q.locator("#vwfull").click(); await q.waitForTimeout(700);
+ok(await q.evaluate(() => !document.fullscreenElement), "and back");
+await q.locator("#vwsize").click(); await q.evaluate(() => { location.hash = "#/overview"; }); await q.waitForTimeout(500);
+v = await app();
+ok(!v.full && v.w === 430 && !v.side, "phone size: the frame is back", v);
+await q.reload(); await q.waitForSelector("#vwsize", { timeout: 15000 }); await q.waitForTimeout(1500);
+ok(!(await app()).full, "remembered after a reload");
+await q.locator("#vwsize").click(); await q.waitForTimeout(200);
+ok((await app()).full === "1", "one tap fills the window again");
+await q.setViewportSize({ width: 600, height: 800 }); await q.waitForTimeout(300);
+ok(!(await app()).full && await q.locator("#vwfull").isHidden(), "a narrow window: the phone's layout, no such buttons");
 
 print("on a phone, Wake opens the SMS app");
 const r = await open({ userAgent: "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36" });

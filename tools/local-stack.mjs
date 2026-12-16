@@ -97,6 +97,7 @@ export async function stack(extraEnv = {}) {
       return { status: res.status, text: new TextDecoder().decode(bytes), bytes, sig: res.headers.get("X-HF-Sig") };
     };
   };
+  const sim = (id, fw = "3.3.0") => new SimFeeder(newFeeder(id), sender(), { fw });      /* not paired yet */
   const feeder = async (id, token, fw = "3.3.0") => {
     const sim = new SimFeeder(newFeeder(id), sender(), { fw });
     const code = (await call("POST", "/api/me/pair", { token })).json.pair;
@@ -132,5 +133,5 @@ export async function stack(extraEnv = {}) {
     headers["access-control-allow-headers"] = "*, authorization, content-type";
     await rt.fulfill({ status: res.status, headers, body: Buffer.from(await res.arrayBuffer()) }).catch(() => {});
   });
-  return { env, call, login, feeder, files, mails, route, BASE: "http://127.0.0.1:" + srv.address().port, close: () => srv.close() };
+  return { env, call, login, feeder, sim, KEY_HEX, files, mails, route, BASE: "http://127.0.0.1:" + srv.address().port, close: () => srv.close() };
 }

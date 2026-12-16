@@ -680,18 +680,18 @@ footer{text-align:center;padding:30px 20px 90px;margin-top:30px;color:var(--ink3
     watchPairing();
     $('sess').textContent = t('a_sess').replace('%N', m.sessions);
   }
-  /* (2026-12-15) The feeder's own app is the portal: naprava/ (docs: HuntersFeeder-V3,
-     docs/web-gui.md "The app on the website"). This page keeps the sign-in and the account
-     (#/acct/pair | profile | data); ?stari=1 is the portal as it was before. */
+  /* (2026-12-16) This page is only the sign-in. Everything behind it - the feeders, adding
+     one, the profile, the data - is the app, naprava/ (HuntersFeeder-V3, ui/src/cloud/,
+     docs/web-gui.md "The app on the website"). An old link to an account page (#/acct/...) or
+     to a feeder opens its place there. ?stari=1 is the portal as it was before. */
   var OLD = /[?&]stari=1(&|$)/.test(location.search), APP = 'naprava/';
+  var ACCT = { pair: '#/menu/devices/add', profile: '#/menu/account/profile', data: '#/menu/account/data' };
   function toApp(id) {
     if (OLD || !me) return false;
-    var devs = me.devices || [], waits = devs.some(function (d) { return d.pending; }), m = /^#\/(HF-[0-9A-F]{6})\//.exec(location.hash);
-    if (waits) { if (!/^#\/acct\/pair/.test(location.hash)) location.hash = '#/acct/pair'; return false; }
-    if (!devs.length || (!id && /^#\/acct\//.test(location.hash))) return false;
+    var m = /^#\/(HF-[0-9A-F]{6})\//.exec(location.hash), a = /^#\/acct\/(pair|profile|data)/.exec(location.hash);
     id = id || (m && m[1]);
     if (id) { try { localStorage.setItem('hf_dev', id); } catch (e) {} }
-    location.replace(APP);
+    location.replace(APP + (a ? ACCT[a[1]] : ''));
     return true;
   }
   function signedIn(b) {

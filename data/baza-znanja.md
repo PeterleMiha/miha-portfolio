@@ -423,6 +423,7 @@ Meni → SIM in omrežje → **Način delovanja**:
 | `INFO` / `INFORMACIJE` | `INFO` | en SMS: baterija, signal, hrana (senzor), samodejno krmljenje (naslednje / zadnje), motor, ura; najprej izmeri sveže vrednosti | lastnik, polni nadzor |
 | `HRANI` | `FEED` | nahrani zdaj za shranjeno trajanje | lastnik, polni nadzor |
 | `HRANI X` | `FEED X` | nahrani zdaj za X sekund (1–120) | lastnik, polni nadzor |
+| `BUDI` / `ZBUDI` | `WAKE` | zbudi krmilnik: takoj prevzame spremembe s spleta in 5 minut posluša splet (program 3.3; od 3.2.3 samo prevzame, kar čaka); odgovora ni | lastnik, polni nadzor |
 | `AON` / `AOFF` | `AON` / `AOFF` | vklopi / izklopi samodejno krmljenje | lastnik, polni nadzor |
 | `TRAJANJE X` | `DURATION X` | shranjeno trajanje krmljenja (1–120 s) | lastnik, polni nadzor |
 | `UPORABNIKI` | `USERS` | seznam oseb | lastnik, polni nadzor |
@@ -788,15 +789,26 @@ Brez obljubljenih datumov. Vrstni red se lahko spremeni.
 - **Certifikacija CE (RED)** pred redno prodajo; varnostne zahteve vključujejo tudi privzeta gesla.
 - **Širitev izven Slovenije** po uspešni slovenski preizkusni izdaji (potrebna je preverba
   omrežij v vsaki državi; 2G se v nekaterih državah ukinja).
-- **Spletni portal (Moj račun, racun.html):** zavihka Prijava in Registracija, brez gesla:
-  z Gmail naslovom se nadaljuje z Googlom, z drugim naslovom (npr. @siol.net) pride koda po
-  e-pošti. En račun na e-poštni naslov, brezplačno. Povezovanje (program **3.1**, v pripravi):
-  v portalu Poveži napravo → **Ustvari kodo** (8 znakov, npr. K7Q2-M9XD, velja 30 minut), nato v
-  aplikaciji Meni → Naprava → Spletni račun ali s SMS **POVEZI koda** (angl. LINK) z glavnega
-  telefona. Krmilnik pokaže šestmestno **kontrolno številko**; ista se pojavi v portalu pod »Čaka na
-  tvojo potrditev« – **Potrdi** samo, če se ujemata (zaščita, da se nihče ne more z ugibanjem kod
-  povezati na tuj račun). Podatki pridejo ob naslednjem javljanju (največ 30 min). Dokler krmilnik
-  ne pošlje podatkov, so razdelki v portalu sivi, osvetljen je samo Poveži napravo.
+- **Spletna aplikacija (huntersfeeder.com/naprava) je na voljo** s programom **3.3** (osnovno od 3.1).
+  Prijava brez gesla na racun.html: z Gmail naslovom se nadaljuje z Googlom, z drugim naslovom (npr.
+  @siol.net) pride koda po e-pošti. Račun je brezplačen. Aplikacija je enaka kot na krmilniku:
+  Pregled, Krmljenje, Lokacija (če je vklopljena), Statistika, Meni.
+  - **Povezovanje:** Poveži napravo → **Ustvari kodo** (8 znakov, npr. K7Q2-M9XD, velja 30 minut), nato s
+    telefona lastnika SMS **KODA K7Q2-M9XD** na številko krmilnika. Krmilnik odgovori s šestmestno
+    **kontrolno številko**; ista se pojavi na spletu pod »Čaka na tvojo potrditev« – **Potrdi** samo, če
+    se ujemata (zaščita, da se nihče ne more z ugibanjem kod povezati na tuj račun).
+  - **Krmilnik večino časa spi.** Na splet pogleda sam vsakih 15, 30 ali 60 minut ali vsakih 5 ur (Meni →
+    SIM in omrežje) in takrat prevzame spremembe. Za takoj: gumb **Zbudi** odpre SMS **BUDI**, ki ga
+    pošlješ na številko krmilnika. Potem posluša splet, vsaka sprememba ta čas začne znova. Koliko časa še
+    posluša, kaže črta čisto na vrhu (4 minute, prazni se z desne proti levi).
+  - **Statistika:** koliko krme je še v sodu (odstotki, krmljenja, dnevi), koliko je šlo v 7 dneh, 30 dneh
+    in letu, zadnji izmeti. Vpiši, koliko kilogramov gre v poln sod, in po polnjenju pritisni **Napolnil
+    sod**. Ko se sod prvič izprazni, krmilnik izračuna težo izmeta in kaže kilograme; s kuhinjsko tehtnico
+    (**Stehtaj izmet**) gre takoj. Do takrat piše »Še se učim«. Številke so ocena.
+  - **Samo na krmilniku** ostanejo telefonske številke, PIN, geslo WiFi, izbira omrežja in kalibracija
+    motorja ter senzorja.
+  - **Posodobitev:** Meni → Posodobitev jo namesti prek mobilnega omrežja; samodejne posodobitve so na
+    začetku izklopljene, lahko jih vklopiš.
 - **Kamera, galerija slik, prepoznavanje živali (AI) in obvestila na telefon:** za naslednjo
   različico strojne opreme s hitrejšim mobilnim omrežjem (Cat-1). V portalu so že vidni, a sivi.
 

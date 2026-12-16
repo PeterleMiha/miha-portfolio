@@ -164,6 +164,7 @@ Replies come in the feeder's language.
 | INFORMACIJE | INFO | battery, signal, food, automatic feeding, motor, clock — in one SMS |
 | HRANI | FEED | feed now for the saved time |
 | HRANI X | FEED X | feed now for X seconds (1–120) |
+| BUDI | WAKE | wake the feeder so it takes changes from the website at once and listens for 5 minutes (software 3.3; no reply SMS) |
 | AON / AOFF | AON / AOFF | automatic feeding on / off |
 | TRAJANJE X | DURATION X | saved feeding time in seconds (1–120) |
 | LOKACIJA | LOCATION | position as a map link; if none is stored it searches (up to 5 min, no SMS meanwhile) |
@@ -299,28 +300,38 @@ The menu (burger, top right) has these items. Names in Slovenian, then English:
   Also linked in the footer.
 - "Moj račun" / My account (also the person button next to the menu):
   https://huntersfeeder.com/racun.html. Two tabs, "Prijava" (Sign in) and "Registracija"
-  (Sign up). No password: with a Gmail address you continue with Google (once Google
-  sign-in is switched on); with any other address (e.g. @siol.net) you get a 6-digit code
-  and a link by e-mail and type the code. "Prijava" with an address that has no account
-  offers "Ustvari račun" (Create account). One account per e-mail address. The account is
-  free. Inside, like an app, three sections per feeder: "Pregled" (Overview: battery,
-  signal, status, feed level, next and last feeding, "Nahrani zdaj", charts over 7/30/90
-  days, events), "Hranjenje" (Feeding: schedule at dusk with a sky slider - before dusk
-  the sun sinks, after dusk the sky turns blue and the moon rises - or at a fixed time,
-  run time, motor speed, grams in 10 s) and "Naprava" (Device: name, location and map,
-  theft protection = SMS alert when moved beyond a radius, SMS alerts, operating mode,
-  how often it calls the portal; sharing with other hunters comes later). On a phone
-  these three and "Račun" (Account: Poveži napravo, Osebni podatki, Prijava in podatki)
-  are the four tabs at the bottom. Before any feeder sends data, a grey "Moj krmilnik" shows every section with
-  empty charts and only "Poveži napravo" is lit. Linking a feeder (software 3.1, being
-  prepared): in Poveži napravo tap "Ustvari kodo" (Make a code: 8 characters, e.g.
-  K7Q2-M9XD, valid 30 minutes), type it into the feeder app (Meni -> Naprava -> Spletni
-  račun) or send the SMS "POVEZI <code>" (English "LINK <code>") from the master phone.
-  The feeder then shows a six-digit check number; the same number appears in the portal
-  under "Čaka na tvojo potrditev" - tap "Potrdi" (Confirm) only if they match, "Zavrni"
-  (Refuse) for a feeder you do not know. This is so nobody can join someone else's account
-  by guessing codes. The feeder's data appears after its next call (at most 30 min).
-  Profile (name, phone, place), e-mail settings, sign out, download my data, delete account.
+  (Sign up). No password: with a Gmail address you continue with Google; with any other
+  address (e.g. @siol.net) you get a 6-digit code and a link by e-mail and type the code.
+  "Prijava" with an address that has no account offers "Ustvari račun" (Create account).
+  One account per e-mail address. The account is free.
+- The app on the website (software 3.3 or newer on the feeder for everything below):
+  https://huntersfeeder.com/naprava/ opens after signing in. It is the same app as on the
+  feeder itself: "Pregled" (Overview), "Krmljenje" (Feeding), "Lokacija" (Location, if it is
+  switched on), "Statistika" (Statistics) and "Meni" (Menu). It works from anywhere, on a
+  phone or a computer.
+  - The feeder sleeps most of the time to save the battery. It looks at the website by itself
+    every 15, 30 or 60 minutes or every 5 hours (Meni -> SIM in omrežje) and takes the saved
+    changes then. To do it at once, tap "Zbudi" (Wake): the phone opens an SMS with the word
+    BUDI (English WAKE) - choose your feeder's number and send it. The feeder then listens
+    to the website and every change starts that time again. The bar at the very top shows how
+    long it still listens (4 minutes, running out from right to left).
+  - Statistics: what is left in the hopper in per cent, feeds and days; what was thrown in 7
+    days, 30 days and a year; the last throws. Enter how many kilograms go into a full hopper
+    and press "Napolnil sod" after filling: when the hopper empties for the first time the
+    feeder works out the weight of one throw and shows kilograms. With a kitchen scale
+    ("Stehtaj izmet") it knows at once. Until then it says it is still learning. It is an
+    estimate.
+  - Phone numbers, the PIN, the WiFi password, the network choice and the calibration of the
+    motor and the sensor are not on the website, for privacy and safety: they are changed on
+    the feeder (its WiFi or SMS).
+  - Update: Meni -> Posodobitev installs the new version over the mobile network. Automatic
+    updates can be switched on; they are off at first.
+- Linking a feeder to the account (software 3.1 or newer): sign in, "Poveži napravo" ->
+  "Ustvari kodo" (Make a code: 8 characters, e.g. K7Q2-M9XD, valid 30 minutes), then send the
+  feeder the SMS "KODA <code>" (English "CODE <code>") from the owner's phone. The feeder
+  replies with a six-digit check number; the same number appears on the website under "Čaka na
+  tvojo potrditev" - tap "Potrdi" (Confirm) only if they match, "Zavrni" (Refuse) for a feeder
+  you do not know. This is so nobody can join someone else's account by guessing codes.
 - "Posodobitev programa" / Software update: https://huntersfeeder.com/posodobitev.html
   (menu and footer). A step-by-step guide: shows the latest version (currently read from
   fw/latest.json), asks how to update, and has the "Prenesi posodobitev" download button. How to update the feeder: battery at least

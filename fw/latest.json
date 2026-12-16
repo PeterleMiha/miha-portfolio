@@ -1,13 +1,13 @@
 {
   "product": "HuntersFeeder",
-  "ver": "3.2.4",
-  "file": "HuntersFeeder-3.2.4.hfu",
-  "size": 1343785,
-  "sha256": "6f72332ff10072e8b8f4d670d9eebca413deea5efc294df2072ebfe800834a21",
-  "date": "2026-12-15",
+  "ver": "3.3.0",
+  "file": "HuntersFeeder-3.3.0.hfu",
+  "size": 1356921,
+  "sha256": "d023d1061b7052306969a2eb58ed14919917b4a2f0901ec7066522de5fd0f57b",
+  "date": "2026-12-16",
   "key": 1,
   "notes": {
-    "sl": "Portal: nastavitev Podrobnost dnevnika pove krmilniku, koliko dnevnika naj pošlje (manj podatkov, nižji stroški). Terminal ima filtre po sklopih.",
-    "en": "Portal: the Log detail setting tells the feeder how much of its log to send (less data, lower cost). The terminal filters by topic."
+    "sl": "Nova aplikacija na huntersfeeder.com. SMS BUDI: naprava 5 minut posluša splet. Statistika: koliko krme je v sodu (%, kg) in zadnjih 200 izmetov. Samodejne posodobitve (izklopljene).",
+    "en": "New app on huntersfeeder.com. SMS WAKE: the feeder listens to the web for 5 minutes. Statistics: what is left in the hopper (%, kg) and the last 200 throws. Automatic updates (off)."
   }
 }

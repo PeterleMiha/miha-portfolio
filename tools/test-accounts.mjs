@@ -931,7 +931,7 @@ console.log("the portal reads and steers a feeder");
   ok(dt.log.length === 6 && dt.log[0].n === 0 && dt.log[5].n === 5 && dt.log[5].d.fs === 3, "detail: events, oldest first", dt.log);
   ok(dt.samples.length === 6 && dt.samples[0][1] === 90 && dt.samples[5][1] === 85 && dt.samples[0][2] === 4100 && dt.samples[0][3] === 80,
      "detail: one sample per contact [t, %, mV, hopper, signal]", dt.samples);
-  ok(dt.writable.includes("sched.run_ms") && !dt.writable.includes("owner.phone") && dt.commands.join() === "feed.now,feed.stop,gnss.fix,sync,sys.reboot,fw.update,log.get,live,hop.fill",
+  ok(dt.writable.includes("sched.run_ms") && !dt.writable.includes("owner.phone") && dt.commands.join() === "feed.now,feed.stop,gnss.fix,sync,sys.reboot,fw.update,log.get,live,hop.fill,svc.report",
      "detail: what may be set and sent (3.2: restart, update, log, live; 3.3: hopper filled)", dt.commands);
   r = await api("GET", P + "?days=30");
   ok(r.json.samples.length >= 3 && r.json.samples.length < 6 && r.json.days === 30, "30 days: samples averaged per 2 h", r.json.samples);
@@ -1223,16 +1223,16 @@ console.log("firmware 3.2: terminal, restart and update over mobile data, partia
   r = await logPost(f, { k: "ram", a: 0, b: 70000, z: 1 }, zlib.deflateRawSync("z".repeat(70000)));
   ok(r.status === 413 && r.text.trim() === "size", "more than 64 KB once inflated: 413 size", r.text);
   const rowsBefore = term().length;
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < 10; i++) {
     const big = ("line " + i + " " + "x".repeat(70) + "\n").repeat(800);
     r = await logPost(f, { k: "ram", a: 10000 + i * 100000, b: 10000 + i * 100000 + big.length, z: 1 }, zlib.deflateRawSync(big));
   }
   const kept = env.DB.q("SELECT SUM(LENGTH(txt)) AS n, COUNT(*) AS c FROM device_term WHERE device_id = ?", f.id)[0];
-  ok(r.status === 200 && kept.n <= 262144 && kept.c < rowsBefore + 5 && term()[term().length - 1].txt.startsWith("line 4 "),
-     "at most 256 KB kept per feeder: the oldest pieces go", kept);
+  ok(r.status === 200 && kept.n <= 524288 && kept.n > 400000 && kept.c < rowsBefore + 10 && term()[term().length - 1].txt.startsWith("line 9 "),
+     "at most 512 KB kept per feeder: the oldest pieces go", kept);
   let tr = await api("GET", P + "/term");
   ok(tr.status === 200 && tr.json.rows.length === kept.c && tr.json.last === tr.json.rows[kept.c - 1].id &&
-     tr.json.rows[kept.c - 1].txt.startsWith("line 4 "), "the portal reads the terminal", tr.json && { n: tr.json.rows.length, last: tr.json.last });
+     tr.json.rows[kept.c - 1].txt.startsWith("line 9 "), "the portal reads the terminal", tr.json && { n: tr.json.rows.length, last: tr.json.last });
   tr = await api("GET", P + "/term?after=" + tr.json.last);
   ok(tr.status === 200 && tr.json.rows.length === 0, "?after=<last>: only what is new", tr.json);
   ok((await call("GET", P + "/term")).status === 401, "signed out: 401");
@@ -1367,7 +1367,7 @@ console.log("firmware 3.2: terminal, restart and update over mobile data, partia
   ok(r.status === 200 && r.json.cmd.length === 1 && r.json.cmd[0].c === "live", "the command reaches it", r.json);
   codes = [];
   for (let i = 0; i < 40; i++) codes.push((await sync(lv, { fw: "3.2.0", live: 1 })).status);
-  ok(codes.every(c => c === 200), "while it is live: 40 exchanges in minutes all pass (400 an hour)", codes.filter(c => c !== 200));
+  ok(codes.every(c => c === 200), "while it is live: 40 exchanges in minutes all pass (900 an hour)", codes.filter(c => c !== 200));
   env = Object.assign({}, env, { DEVICE_REPORT_KEY: undefined, DEVICE_KEY_WRAP: undefined });
 }
 
@@ -1451,6 +1451,35 @@ console.log("the simulator does what firmware 3.2 must (tools/hf-sim.mjs)");
   ok(c0.status === "ok" && c0.result === "live 5 min" && f.live(), "V živo: done (live 5 min), the feeder is live", c0);
   ses = await f.session(true);
   ok(ses[0].ok && ses[0].live && !ses[0].part, "a live exchange says so and carries the whole state", ses[0]);
+
+  /* firmware 3.4: the service report, the log at every exchange */
+  let no = await api("POST", P + "/cmd", { c: "svc.report" });
+  ok(no.status === 400 && no.json.error === "fw" && no.json.need === "3.4.0", "svc.report for an older feeder: refused, it says from which version", no.json);
+  no = await api("POST", P + "/cfg", { set: { "log.cloud_auto": true } });
+  ok(no.status === 400 && no.json.error === "fw" && no.json.need === "3.4.0", "log.cloud_auto too", no.json);
+  f.fw = f.s.fw = "3.4.0"; f.s.needFull = true; f.s.liveUntil = 0;
+  await f.session(true);
+  ok((await api("POST", P + "/cmd", { c: "svc.report", a: { x: 1 } })).status === 400 && (await api("POST", P + "/cmd", { c: "svc.report" })).status === 200 &&
+     (await api("POST", P + "/cmd", { c: "log.get", a: { k: "ls" } })).status === 200, "(Preglej napravo: the report and the list of sessions)");
+  tr = (await api("GET", P + "/term")).json;
+  await f.session(true);
+  tr = (await api("GET", P + "/term?after=" + tr.last)).json;
+  const rep = tr.rows.filter(x => x.k === "svc"), cr = (await api("GET", P)).json.cmds;
+  ok(rep.length === 1 && rep[0].a === 0 && JSON.parse(rep[0].txt).ir.lit[1] === 305 && tr.rows.some(x => x.k === "ls") && cr[0].status === "ok" && cr[1].status === "ok",
+     "both answered in one session, one after the other; the report is whole JSON", { k: tr.rows.map(x => x.k), c: cr.slice(0, 2) });
+  f.svcCut = true;
+  ok((await api("POST", P + "/cmd", { c: "svc.report" })).status === 200, "(again, from a feeder that may only send small requests)");
+  await f.session(true);
+  tr = (await api("GET", P + "/term?after=" + tr.last)).json;
+  ok(tr.rows.length === 2 && tr.rows[0].b === tr.rows[1].a && JSON.parse(tr.rows.map(x => x.txt).join("")).v === 1, "in two pieces that fit together", tr.rows.map(x => [x.a, x.b]));
+  ok((await api("POST", P + "/cfg", { set: { "log.cloud_auto": true, "log.keep_faults": 5 } })).status === 200 &&
+     (await api("POST", P + "/cfg", { set: { "log.keep_faults": 6 } })).status === 400, "(the log at every contact on; five sessions kept, six is too many)");
+  await f.session(true);
+  f.logLine("[MOTOR] feed at night");
+  await f.session(true);
+  tr = (await api("GET", P + "/term?after=" + tr.last)).json;
+  ok(f.s.cfg["log.cloud_auto"] === true && f.s.cfg["log.keep_faults"] === 5 && !f.live() && tr.rows.some(x => x.k === "ram" && x.txt.includes("feed at night")),
+     "log.cloud_auto: the new lines come with an ordinary exchange, nobody watching", tr.rows.map(x => x.k));
   env = Object.assign({}, env, { DEVICE_REPORT_KEY: undefined, DEVICE_KEY_WRAP: undefined });
 }
 

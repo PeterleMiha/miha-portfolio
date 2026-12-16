@@ -1361,7 +1361,7 @@ const STAY_TOUCH_S = 120;                 // the page was touched this recently:
 const SAMPLE_GAP_S = 600;                 // one sample (battery, hopper, signal) per 10 min at most: D1 counts every write
 const SYNC_KEEP_DAYS = 400;
 const SYNC_CAPS = ["part", "log", "fw"];
-const LIVE_SYNCS_PER_HOUR = 400;          // "V živo": a request every 10 s for at most 30 min
+const LIVE_SYNCS_PER_HOUR = 900;          // "V živo": a request every 5 s (10 s before firmware 3.4) for at most 30 min
 const syncHits = new Map();
 const liveHits = new Map();
 const readyHits = new Map();
@@ -1404,11 +1404,18 @@ const CLOUD_CFG = {
      keys change only what is shown: kg of feed in a full hopper, grams per full-speed second. */
   "ota.auto": isBool,
   "feed.barrel_kg": v => typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 500,
-  "feed.g_fs": v => typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 2000
+  "feed.g_fs": v => typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 2000,
+  /* (firmware 3.4, 2026-12-16, for servicing from afar) the new log lines at every exchange, not
+     only while somebody watches; a session with a fault kept on the feeder's flash, and how many. */
+  "log.cloud_auto": isBool,
+  "log.save_on_fault": isBool,
+  "log.keep_faults": intIn(1, 5)
 };
+const SERVICE_MIN_FW = "3.4.0";           // the service report (svc.report) and these three
 /* A setting an older feeder does not know: it would never take it, and the key would wait
    (pending) forever. Refused here until the feeder runs this version. */
-const CFG_MIN_FW = { "log.cloud_lvl": "3.2.4", "ota.auto": READY_MIN_FW, "feed.barrel_kg": READY_MIN_FW, "feed.g_fs": READY_MIN_FW };
+const CFG_MIN_FW = { "log.cloud_lvl": "3.2.4", "ota.auto": READY_MIN_FW, "feed.barrel_kg": READY_MIN_FW, "feed.g_fs": READY_MIN_FW,
+                     "log.cloud_auto": SERVICE_MIN_FW, "log.save_on_fault": SERVICE_MIN_FW, "log.keep_faults": SERVICE_MIN_FW };
 function fwAtLeast(fw, v) {
   const a = String(fw || "").split(/[.+-]/), b = v.split(".");
   for (let i = 0; i < 3; i++) { const x = Number(a[i]) || 0, y = Number(b[i]) || 0; if (x !== y) return x > y; }
@@ -1638,9 +1645,9 @@ async function syncTake(d, env, key, id, r, prev, now, nowS, sigIn) {
   /* (2026-12-15, owner: two sessions asked for, the second came back "another one first")
      The feeder runs one log.get at a time, and skips any id at or under the highest it has
      seen: so the answer stops before a second log.get, and that one (with what follows it)
-     goes once the first one's done is in. */
+     goes once the first one's done is in. The service report (3.4) takes the same way. */
   {
-    const logs = cmds.filter(c => c.cmd === "log.get");
+    const logs = cmds.filter(c => c.cmd === "log.get" || c.cmd === "svc.report");
     if (logs.length > 1) cmds = cmds.filter(c => c.id < logs[1].id);
   }
   if (cmds.length) {
@@ -1847,9 +1854,11 @@ async function signedJson(key, seq, obj, status = 200, inBody = false) {
    image's ECDSA signature before it starts it.
 
    POST /device/log: one JSON line, "\n", then the text (raw deflate when z is 1):
-     {"v":1, "id":"HF-2C19E4", "k":"ram"|"ls"|"file", "f":123, "a":0, "b":9000, "t":..., "z":1}
+     {"v":1, "id":"HF-2C19E4", "k":"ram"|"ls"|"file"|"svc", "f":123, "a":0, "b":9000, "t":..., "z":1}
    k ram: the feeder's log from its position a to b; ls: its saved sessions, one per line;
-   file: saved session f (a, b its bytes). Kept in device_term, at most TERM_KEEP_BYTES per
+   file: saved session f (a, b its bytes); svc (firmware 3.4): the service report, one JSON
+   object with what every part measures, t its length, a..b this piece of it (usually all).
+   Kept in device_term, at most TERM_KEEP_BYTES per
    feeder (the oldest go), for the portal's terminal (Napredno). Phone numbers are masked
    here as well; the feeder masks them before sending.
    Answers, plain text: 200 ok | 400 id | time | json | version | kind | range | file | z |
@@ -1868,8 +1877,16 @@ async function signedJson(key, seq, obj, status = 200, inBody = false) {
    502 origin | 503.                                                                        */
 const LOG_MAX_BYTES = 4608;               // a piece: the JSON line and at most 4.5 KB (the feeder sends 3 KB)
 const LOG_MAX_TEXT = 65536;               // inflated
-const LOG_POSTS_PER_HOUR = 240;           // per feeder
-const TERM_KEEP_BYTES = 262144;           // per feeder
+/* (2026-12-16, firmware 3.4) 900: while somebody watches, the new lines every 5 s (240 until
+   then, every 20 s). Half a megabyte: with log.cloud_auto a feeder at "medium" sends ~8 KB of
+   text per contact, so about a day and a half of them. */
+const LOG_POSTS_PER_HOUR = 900;           // per feeder
+const TERM_KEEP_BYTES = 524288;           // per feeder
+/* Looking for the rows to drop reads every row the feeder has, and D1 counts reads: so a big
+   piece always looks, small ones (the running log) once in TERM_PRUNE_S. */
+const TERM_PRUNE_S = 60;
+const TERM_PRUNE_CHARS = 2000;
+const termPruned = new Map();             // feeder -> when this isolate last looked
 const LOG_DUP_S = 600;                    // the same piece again within this: kept once
 const FW_ORIGIN = "https://huntersfeeder.com/fw/";
 const FW_PIECE_MAX = 4096;
@@ -1904,7 +1921,7 @@ async function deviceLog(request, env) {
     }
     const txt = maskPhones(new TextDecoder().decode(raw)).replace(/\r\n?/g, "\n").replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, "");
     const f = h.k === "file" ? h.f : null;
-    const ins = h.k === "ls"
+    const ins = h.k === "ls" || h.k === "svc"
       ? d.prepare("INSERT INTO device_term (device_id, t, k, f, a, b, txt) VALUES (?,?,?,?,?,?,?)").bind(id, nowS, h.k, f, h.a, h.b, txt)
       : d.prepare("INSERT INTO device_term (device_id, t, k, f, a, b, txt) SELECT ?,?,?,?,?,?,? WHERE NOT EXISTS " +
                   "(SELECT 1 FROM device_term WHERE device_id = ? AND k = ? AND f IS ? AND a = ? AND b = ? AND t >= ?)")
@@ -1913,7 +1930,10 @@ async function deviceLog(request, env) {
     const prune = d.prepare("DELETE FROM device_term WHERE device_id = ? AND id <= (SELECT id FROM (SELECT id, SUM(LENGTH(txt)) " +
                             "OVER (ORDER BY id DESC) AS run FROM device_term WHERE device_id = ?) WHERE run > ? ORDER BY id DESC LIMIT 1)")
       .bind(id, id, TERM_KEEP_BYTES);
-    await d.batch([ins, prune]);
+    if (txt.length >= TERM_PRUNE_CHARS || nowS - (termPruned.get(id) || 0) >= TERM_PRUNE_S) {
+      termPruned.set(id, nowS);
+      await d.batch([ins, prune]);
+    } else await ins.run();
     logLine("device_log", { id, k: h.k, f, chars: txt.length, z: h.z, sent: bytes.length });
     return plain(200, "ok");
   } catch (e) {
@@ -1927,7 +1947,7 @@ function logProblem(h, id) {
   if (!isObj(h)) return "json";
   if (h.v !== 1) return "version";
   if (h.id !== id) return "id";
-  if (!["ram", "ls", "file"].includes(h.k)) return "kind";
+  if (!["ram", "ls", "file", "svc"].includes(h.k)) return "kind";
   const n = v => Number.isInteger(v) && v >= 0 && v <= 4294967295;
   if (h.k === "file" ? !n(h.f) : h.f !== undefined) return "file";
   if (!n(h.a) || !n(h.b) || h.b < h.a) return "range";
@@ -2131,6 +2151,8 @@ const cfgHits = new Map();
      live {m}                    "V živo" for m minutes (0 = off): an exchange every 10 s
    Firmware 3.3: hop.fill {}     "Napolnil sod": what is left counts from full again. It never
                                  calibrates the sensor, unlike the same button on the feeder.
+   Firmware 3.4: svc.report {}   what every part of it measures now (battery, motor, sensor, signal,
+                                 memory, errors), to the terminal as k "svc": the page Servis.
    Never a raw AT command: the modem stays the firmware's own. */
 const noArgs = a => Object.keys(a).length === 0;
 const onlyKeys = (a, keys) => Object.keys(a).every(k => keys.includes(k));
@@ -2146,12 +2168,13 @@ const CLOUD_CMDS = {
   "log.get": a => onlyKeys(a, ["k", "f"]) && ["ram", "ls", "file"].includes(a.k) &&
                   (a.k === "file" ? intIn(0, 99999999)(a.f) : a.f === undefined),
   "live": a => onlyKeys(a, ["m"]) && intIn(0, 30)(a.m),
-  "hop.fill": noArgs
+  "hop.fill": noArgs,
+  "svc.report": noArgs
 };
-const CMD_MIN_FW = { "hop.fill": READY_MIN_FW };
+const CMD_MIN_FW = { "hop.fill": READY_MIN_FW, "svc.report": SERVICE_MIN_FW };
 /* For the developer mode only (devOpen): the log, any version. */
-const CMD_DEV = { "log.get": () => true, "live": () => true, "fw.update": a => a.o === true };
-const CFG_DEV = ["log.cloud_lvl"];
+const CMD_DEV = { "log.get": () => true, "live": () => true, "svc.report": () => true, "fw.update": a => a.o === true };
+const CFG_DEV = ["log.cloud_lvl", "log.cloud_auto", "log.save_on_fault", "log.keep_faults"];
 /* How long a command waits for its feeder; an update longer: its feeder reports it done
    only after the download, a restart and the new version's self-test. */
 const CMD_TTL = { "fw.update": 3 * 3600 };

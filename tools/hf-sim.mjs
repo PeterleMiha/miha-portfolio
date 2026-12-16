@@ -45,6 +45,10 @@
      - a throw is kept with its full-speed seconds (fs), what is left after it (lv) and the
        battery (b); the hopper's size is learned when the sensor first sees it empty after
        "Napolnil sod" (hop.fill), and until then feed.level_pct is absent.
+   Firmware 3.4 (fw "3.4.0" and newer; HuntersFeeder-V3 docs/cloud.md §15):
+     - svc.report: the service report (svcreport.cpp) to POST /device/log as k "svc", one JSON
+       object with what each part measures; report(parts) lets a test break a part;
+     - log.cloud_auto: the new log lines go after every exchange, not only while live.
 
    Use (Node 22 or newer: zlib.crc32):
      node tools/hf-sim.mjs pair K7Q2-M9XD      a new simulated feeder joins the account with this code
@@ -100,7 +104,10 @@ export const FEEDER_CFG = {
   "log.cloud_lvl": int(0, 4),
   "ota.auto": bool,
   "feed.barrel_kg": v => typeof v === "number" && v >= 0 && v <= 500,
-  "feed.g_fs": v => typeof v === "number" && v >= 0 && v <= 2000
+  "feed.g_fs": v => typeof v === "number" && v >= 0 && v <= 2000,
+  "log.cloud_auto": bool,
+  "log.save_on_fault": bool,
+  "log.keep_faults": int(1, 5)
 };
 const DEFAULTS = {
   "sched.enabled": true, "sched.mode": "fixed", "sched.time_local": "17:30", "sched.dusk_offset_min": -30, "sched.run_ms": 3000,
@@ -109,6 +116,7 @@ const DEFAULTS = {
 };
 /* firmware 3.3: its own settings, and what a full simulated hopper holds (fs) */
 const DEFAULTS33 = { "log.cloud_lvl": 1, "ota.auto": false, "feed.barrel_kg": 0, "feed.g_fs": 0 };
+const DEFAULTS34 = { "log.cloud_auto": false, "log.save_on_fault": true, "log.keep_faults": 3 };
 export const READY_S = 300;
 const SIM_HOPPER_FS = 120;
 const EVENTS_KEPT = 200;                  // the feeder's ring: the oldest unsent go first when it is full
@@ -169,6 +177,7 @@ export class SimFeeder {
   now() { return Math.floor(Date.now() / 1000) + this.s.skew; }
   v32() { return verCmp(this.fw, "3.2.0") >= 0; }
   v33() { return verCmp(this.fw, "3.3.0") >= 0; }
+  v34() { return verCmp(this.fw, "3.4.0") >= 0; }
   ready() { return this.v33() && (this.s.readyUntil || 0) > this.now() ? this.s.readyUntil - this.now() : 0; }
   /* an SMS BUDI from a person */
   wake() { if (this.v33()) { this.s.readyUntil = this.now() + READY_S; this.s.readyTell = true; this.save(); } }
@@ -176,7 +185,7 @@ export class SimFeeder {
   hop() {
     const s = this.s;
     if (!s.hop) s.hop = { used: 0, cap: 0, at: 0, sure: false, last: 0, in: SIM_HOPPER_FS };
-    for (const [k, v] of Object.entries(DEFAULTS33)) if (s.cfg[k] === undefined) s.cfg[k] = v;
+    for (const [k, v] of Object.entries(this.v34() ? Object.assign({}, DEFAULTS33, DEFAULTS34) : DEFAULTS33)) if (s.cfg[k] === undefined) s.cfg[k] = v;
     return s.hop;
   }
   level() { const h = this.hop(); return h.in <= 0 ? 0 : h.cap ? Math.max(0, Math.min(100, Math.round(100 - h.used / h.cap * 100))) : null; }
@@ -302,8 +311,9 @@ export class SimFeeder {
       if (!r.ok || !r.again) break;
       withState = (stateAfterCfg && !!r.cfg) || (this.v32() && (!!r.full || this.s.needFull));
     }
-    /* "V živo": the log goes by itself (cloud.cpp runSync: every CLOUD_LIVE_LOG_S; here with every session) */
-    if (this.live() && out[out.length - 1].ok && this.s.log && this.s.logSent < this.s.logBase + this.s.log.length) await this.sendLog({ k: "ram" });
+    /* "V živo": the log goes by itself (cloud.cpp runSync: every CLOUD_LIVE_LOG_S; here with every
+       session); from 3.4 also without it, when log.cloud_auto is on */
+    if ((this.live() || (this.v34() && this.s.cfg["log.cloud_auto"])) && out[out.length - 1].ok && this.s.log && this.s.logSent < this.s.logBase + this.s.log.length) await this.sendLog({ k: "ram" });
     return out;
   }
 
@@ -431,6 +441,7 @@ export class SimFeeder {
       return { ok: true, r: a.m ? "live " + a.m + " min" : "off" };
     }
     if (c.c === "log.get") return this.sendLog(a);
+    if (c.c === "svc.report" && this.v34()) return this.sendLog({ k: "svc" });
     if (c.c === "fw.update") return this.update(a);
     return { ok: false, r: "unknown" };
   }
@@ -473,6 +484,27 @@ export class SimFeeder {
     return { ok: true, r: "now " + a.v };
   }
 
+  /* The service report as svcreport.cpp builds it, of a healthy feeder; this.parts (a test) is
+     laid over it, part by part. One top-level key per line. */
+  report() {
+    const s = this.s, t = this.now(), mv = Math.round((3.3 + s.batt / 100 * 0.9) * 1000), want = 12000;
+    const r = {
+      v: 1, id: s.id, t, fw: { ver: this.fw, built: "Dec 16 2026 12:00:00", slot: "app0" },
+      sys: { up: 320, boots: s.boots || 1, reset: "DEEPSLEEP_WAKE", wake: "TIMER", heap: 121000, heap_min: 84000, heap_big: 69620 },
+      batt: { mv, pct: Math.round(s.batt), adc_mv: mv, modem_mv: mv + 20, sag: [[t - 3600, mv, mv - 240, mv - 20, 11900, 1], [t - 90000, mv + 10, mv - 230, mv - 10, 11900, 1]] },
+      motor: { stuck: !!s.jam, health: 98, curve: true, points: 143, stop: 1, max_dac: 142, speed: s.cfg["motor.speed_pct"], want: 0, got: 0, idle_mv: 0,
+               run: { ago: 120, t: t - 120, kind: 1, end: 1, pct: 98, target: want, best: 11900, best_dac: 120, pack_min: mv - 240, c: [[90, 3800, mv - 40], [120, 11900, mv - 240]] } },
+      ir: { ref: 310, empty: 418, ok: true, refused: 0, last: 305, covered: true, dark: [2, 4, 7], lit: [298, 305, 311] },
+      net: { absent: false, ready: true, sim: "READY", reg: 1, op: "A1 SI", rat: "catm", band: 20, mode: 0, sig: 55, dbm: -79, state: "Online", rsrq: -11, rsrp: -96, rssi: -70, snr: 12, rev: "1951B16SIM7070" },
+      clock: { q: "NITZ", sync_ago: 1800, ppm: 120 },
+      gnss: { on: true, state: "IDLE", fix_t: t - 86400, view: 0, used: 0, home: true },
+      fs: { ok: true, used: 49152, total: 131072, save: true, files: s.files.length, faults: s.files.length },
+      err: []
+    };
+    for (const [k, v] of Object.entries(this.parts || {})) r[k] = Array.isArray(v) ? v : Object.assign({}, r[k], v);
+    return "{" + Object.entries(r).map(([k, v]) => JSON.stringify(k) + ":" + JSON.stringify(v)).join(",\n") + "}\n";
+  }
+
   /* log.get: the text in pieces (one JSON line + raw deflate), done says how much it saved */
   async sendLog(a) {
     const s = this.s;
@@ -484,12 +516,32 @@ export class SimFeeder {
     } else if (a.k === "ls") {
       text = s.files.map(x => "f" + String(x.num).padStart(6, "0") + ".txt " + Buffer.byteLength(x.txt) + " F").join("\n") + "\n";
       head = { k: "ls", a: 0, b: 0 };
+    } else if (a.k === "svc") {
+      text = this.report();
+      head = { k: "svc", t: Buffer.byteLength(text), a: 0, b: Buffer.byteLength(text) };
+      /* a feeder that learned a small request size (CloudRtc.bodyCap) sends it in pieces, cut at line ends */
+      if (this.svcCut) {
+        const at = text.indexOf("\n", text.length >> 1) + 1, all = text;
+        text = all.slice(0, at);
+        head.b = Buffer.byteLength(text);
+        const one = await this.sendPiece(text, head);
+        if (!one.ok) return one;
+        text = all.slice(at);
+        head = { k: "svc", t: Buffer.byteLength(all), a: head.b, b: Buffer.byteLength(all) };
+      }
+      return this.sendPiece(text, head);
     } else {
       const x = s.files.find(y => y.num === a.f);
       if (!x) return { ok: false, r: "no file" };
       text = x.txt;
       head = { k: "file", f: x.num, a: 0, b: Buffer.byteLength(x.txt) };
     }
+    const r = await this.sendPiece(text, head);
+    if (r.ok && a.k === "ram") s.logSent = head.b;
+    return r;
+  }
+  async sendPiece(text, head) {
+    const s = this.s;
     text = maskPhones(text).slice(0, LOG_RAW_MAX);
     const raw = Buffer.from(text);
     let z = zlib.deflateRawSync(raw);
@@ -504,7 +556,6 @@ export class SimFeeder {
     let r = await post(1, z);
     if (r.status === 400 && r.text.trim() === "inflate") { s.zipFails = (s.zipFails || 0) + 1; r = await post(0, raw); }
     if (r.status !== 200) return { ok: false, r: "log " + r.status };
-    if (a.k === "ram") s.logSent = head.b;
     return { ok: true, r: raw.length + " B -> " + z.length + " B" };
   }
 }

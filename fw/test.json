@@ -1,14 +1,14 @@
 {
   "product": "HuntersFeeder",
-  "ver": "3.4.0-test1",
-  "file": "HuntersFeeder-3.4.0-test1.hfu",
-  "size": 1370729,
-  "sha256": "5fdcfc52b7e0d750d8fa0e6d817a1be9e1b8cfb9407c0248317f583324a0a963",
-  "date": "2026-12-16",
+  "ver": "3.4.0-test2",
+  "file": "HuntersFeeder-3.4.0-test2.hfu",
+  "size": 1371625,
+  "sha256": "b720425742a594fdb9ccbdce6597318a9b40fa7a478f3413cc296fe35fd511ef",
+  "date": "2026-12-17",
   "key": 1,
   "notes": {
-    "sl": "Preizkusi: zbudi z BUDI, odgovor na INFO (vrstica Splet), servisno poročilo, dnevnik na spletu, prenos podatkov.",
-    "en": "Test: waking with BUDI, the INFO reply (Web line), the service report, the log on the website, moving the data."
+    "sl": "Preizkusite: po nizki bateriji ali sunku napetosti naprava ne ugasne po krivem; po stiku s spletom prej zaspi; SMS INFO med BUDI dobi odgovor.",
+    "en": "Test: a low battery or a supply dip no longer switches it off by mistake; sleeps sooner after the website; SMS INFO during BUDI is answered."
   },
   "test": true
 }

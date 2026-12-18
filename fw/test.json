@@ -1,14 +1,14 @@
 {
   "product": "HuntersFeeder",
-  "ver": "3.4.0-test2",
-  "file": "HuntersFeeder-3.4.0-test2.hfu",
-  "size": 1371625,
-  "sha256": "b720425742a594fdb9ccbdce6597318a9b40fa7a478f3413cc296fe35fd511ef",
-  "date": "2026-12-17",
+  "ver": "3.4.0-test3",
+  "file": "HuntersFeeder-3.4.0-test3.hfu",
+  "size": 1371993,
+  "sha256": "c7a857120a75b098253092d028dc927ca5926adc26c03c146f390b0d2f5159c4",
+  "date": "2026-12-18",
   "key": 1,
   "notes": {
-    "sl": "Preizkusite: po nizki bateriji ali sunku napetosti naprava ne ugasne po krivem; po stiku s spletom prej zaspi; SMS INFO med BUDI dobi odgovor.",
-    "en": "Test: a low battery or a supply dip no longer switches it off by mistake; sleeps sooner after the website; SMS INFO during BUDI is answered."
+    "sl": "Kot test2, poleg tega: umerjanje se brez napetosti motorja ustavi pri DAC 200 (H18). Preizkusite baterijo, spanje po stiku s spletom in INFO med BUDI.",
+    "en": "As test2, plus: a calibration with no motor voltage stops at DAC 200 (H18). Test the battery, sleep after the website and INFO during BUDI."
   },
   "test": true
 }

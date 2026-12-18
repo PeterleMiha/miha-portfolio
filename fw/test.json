@@ -1,14 +1,14 @@
 {
   "product": "HuntersFeeder",
-  "ver": "3.4.0-test3",
-  "file": "HuntersFeeder-3.4.0-test3.hfu",
-  "size": 1371993,
-  "sha256": "c7a857120a75b098253092d028dc927ca5926adc26c03c146f390b0d2f5159c4",
+  "ver": "3.4.0-test4",
+  "file": "HuntersFeeder-3.4.0-test4.hfu",
+  "size": 1376041,
+  "sha256": "2c42ec4d6c3294b981598317b1361a48f4ee4fe9de93ac2a5feba7494bfdf3e8",
   "date": "2026-12-18",
   "key": 1,
   "notes": {
-    "sl": "Kot test2, poleg tega: umerjanje se brez napetosti motorja ustavi pri DAC 200 (H18). Preizkusite baterijo, spanje po stiku s spletom in INFO med BUDI.",
-    "en": "As test2, plus: a calibration with no motor voltage stops at DAC 200 (H18). Test the battery, sleep after the website and INFO during BUDI."
+    "sl": "Kot test3, poleg tega: pričakovani odgovori modema niso več napake; dnevnik pove razlog bujenja in povzetek; ista napaka se ne shrani ob vsakem bujenju; pod 20 % en SMS.",
+    "en": "As test3, plus: expected modem answers are no longer faults; each log says why it woke and sums up; the same error is not saved at every wake; under 20 % one SMS."
   },
   "test": true
 }

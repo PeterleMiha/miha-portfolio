@@ -1228,11 +1228,28 @@ console.log("firmware 3.2: terminal, restart and update over mobile data, partia
     r = await logPost(f, { k: "ram", a: 10000 + i * 100000, b: 10000 + i * 100000 + big.length, z: 1 }, zlib.deflateRawSync(big));
   }
   const kept = env.DB.q("SELECT SUM(LENGTH(txt)) AS n, COUNT(*) AS c FROM device_term WHERE device_id = ?", f.id)[0];
-  ok(r.status === 200 && kept.n <= 524288 && kept.n > 400000 && kept.c < rowsBefore + 10 && term()[term().length - 1].txt.startsWith("line 9 "),
-     "at most 512 KB kept per feeder: the oldest pieces go", kept);
+  ok(r.status === 200 && kept.n > 524288 && kept.c === rowsBefore + 10 && term()[term().length - 1].txt.startsWith("line 9 "),
+     "(2026-12-18) a busy day stays whole: kept by days now, 32 MB at most per feeder", kept);
   let tr = await api("GET", P + "/term");
   ok(tr.status === 200 && tr.json.rows.length === kept.c && tr.json.last === tr.json.rows[kept.c - 1].id &&
      tr.json.rows[kept.c - 1].txt.startsWith("line 9 "), "the portal reads the terminal", tr.json && { n: tr.json.rows.length, last: tr.json.last });
+  {
+    /* (2026-12-18) by day: the summary, a day's rows by time, how many days stay */
+    const ids = () => env.DB.q("SELECT id FROM device_term WHERE device_id = ? ORDER BY id", f.id).map(x => x.id), first = ids()[0], s0 = sec();
+    let dd = await api("GET", P + "/termdays?tz=60");
+    ok(dd.status === 200 && dd.json.keep === 7 && JSON.stringify(dd.json.keeps) === "[1,7,31]" && dd.json.cap === 33554432 &&
+       dd.json.days.length === 1 && dd.json.days[0].n === kept.c && dd.json.bytes === kept.n, "termdays: one day so far, kept 7 days by default", dd.json);
+    env.DB.q("UPDATE device_term SET t = t - 3 * 86400 WHERE id = ?", first);
+    dd = await api("GET", P + "/termdays?tz=60");
+    let fr = await api("GET", P + "/term?from=" + (s0 - 3600) + "&to=" + (s0 + 3600));
+    ok(dd.json.days.length === 2 && dd.json.days[0].n === 1 && fr.status === 200 && !fr.json.rows.some(x => x.id === first) && fr.json.rows.length === Math.min(200, kept.c - 1),
+       "a row of 3 days ago: its own day; from/to leaves it out", { days: dd.json.days.map(x => x.n), rows: fr.json.rows.length });
+    ok((await api("POST", P + "/termkeep", { days: 3 })).status === 400 && (await api("POST", P + "/termkeep", { days: 31 })).status === 200 &&
+       ids()[0] === first, "termkeep: 1, 7 or 31 days only; 31 keeps the old row", ids()[0]);
+    ok((await api("POST", P + "/termkeep", { days: 1 })).status === 200 && term()[0].id !== first && (await api("GET", P + "/termdays?tz=60")).json.keep === 1,
+       "termkeep 1: the row of 3 days ago goes at once", term()[0].id);
+    await api("POST", P + "/termkeep", { days: 7 });
+  }
   tr = await api("GET", P + "/term?after=" + tr.json.last);
   ok(tr.status === 200 && tr.json.rows.length === 0, "?after=<last>: only what is new", tr.json);
   ok((await call("GET", P + "/term")).status === 401, "signed out: 401");

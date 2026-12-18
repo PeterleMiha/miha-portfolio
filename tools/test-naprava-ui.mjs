@@ -348,6 +348,29 @@ ok(await until(() => /while nobody watched/.test(document.getElementById("tpre")
 await shot("14f-terminal-auto");
 await p.reload();
 ok(await until(() => /while nobody watched/.test((document.getElementById("tpre") || {}).textContent || ""), "the log after a reload", 8000), "the page loaded again right here: the log is back at once");
+
+print("developer mode: the log by day and by wake (owner, 2026-12-18)");
+a.logRaw("🚀 [BOOT] wake reason: RTC_TIMER — RTC timer: scheduled wake (esp cause=4)\n💾 [STORE] boot #41, schema v9\n✅ [CLOUD] exchange ok");
+a.logRaw("🚀 [BOOT] wake reason: RING — EXT0: SIM7070G RI pulled GPIO35 LOW (SMS/call)\n⚠️ [SIM] slow answer\n❌ [ERROR] E_MOTOR_JAM param=3");
+await sync();
+ok(await until(() => document.querySelectorAll("#twakes .cl-wk.lv2").length === 1, "the wakes", 25000) && /Danes/.test(await p.locator("#tday option:checked").textContent()),
+   "today is chosen, its wakes listed", await tx("#twakes"));
+const wk = await p.locator("#twakes .cl-wk").allTextContents();
+ok(wk.some(x => /Bujenje \d+ · \d\d:\d\d · Bujenje z uro/.test(x) && /Brez težav/.test(x) && /zagon #41/.test(x)) &&
+   /Klic ali SMS/.test(await tx("#twakes .cl-wk.lv2")) && /E_MOTOR_JAM/.test(await tx("#twakes .cl-wk.lv2")) && /1 opozorilo/.test(await tx("#twakes .cl-wk.lv2")),
+   "each wake: its number, time, reason, errors; the one with an error orange, the clean one green", wk);
+await p.locator("#twakes .cl-wk.lv2").click(); await p.waitForTimeout(300);
+ok(/E_MOTOR_JAM/.test(await tx("#tpre")) && !/exchange ok/.test(await tx("#tpre")), "one wake chosen: the terminal shows only it", (await tx("#tpre")).slice(0, 200));
+await p.locator("#tonly").check(); await p.waitForTimeout(200);
+ok(!(await p.locator("#twakes .cl-wk.lv0").count()) && await p.locator("#twakes .cl-wk.lv2").count() === 1, "only the wakes with problems");
+await p.locator("#tonly").uncheck();
+await p.locator("#twakes .cl-wk.all").click(); await p.waitForTimeout(300);
+ok(/E_MOTOR_JAM/.test(await tx("#tpre")) && /exchange ok/.test(await tx("#tpre")), "Cel dan: all of today again");
+await shot("14h-terminal-days");
+ok(/7 dni/.test(await tx("#tkeepn")) && /31 dni ≈/.test(await tx("#tkeeph")) && /na bujenje/.test(await tx("#tkeeph")), "kept 7 days; how much space, per wake, per day, per choice", await tx("#tkeeph"));
+await p.evaluate(() => { const i = document.getElementById("tkeep"); i.value = 2; i.dispatchEvent(new Event("input", { bubbles: true })); i.dispatchEvent(new Event("change", { bubbles: true })); });
+ok(await until(() => /31 dni/.test(document.getElementById("tkeepn").textContent), "31", 5000) && await (async () => { await p.waitForTimeout(1200); return sent.some(x => /termkeep \{"days":31\}/.test(x)); })(),
+   "the slider to 31 days: saved for this feeder", sent.slice(-2));
 a.wake(); await sync(); await p.waitForTimeout(3600);
 
 print("developer mode: every setting");

@@ -709,7 +709,13 @@ function plain(status, text) {
      POST /api/device/<id>/cancel         {id}: a command not yet done
      POST /api/device/<id>/prefs          {g_per_10s} - portal-only, per account
      GET  /api/device/<id>/term?after=<n> what the feeder's log sent (firmware 3.2,
-                                           /device/log) after row n: {rows, last}; owner only
+                                           /device/log) after row n: {rows, last}; owner only.
+                                           (2026-12-18) &from=&to= (seconds): only rows from
+                                           then; with from, also the saved-session list,
+                                           files and service reports of TERM_SIDE_S before
+     GET  /api/device/<id>/termdays?tz=<min> (2026-12-18) per local day: rows, bytes, wakes,
+                                           rows with a fault; how many days are kept, the bytes
+     POST /api/device/<id>/termkeep       {days: 1 | 7 | 31} how long the log stays here
      GET  /api/device/<id>/now?n=&seq=    (2026-12-15, the app at /naprava/) the light answer
                                            an open page asks for every 3-15 s: until when the
                                            feeder is ready, its next contact, the settings and
@@ -778,7 +784,7 @@ async function accountRoute(request, env, path) {
     if (m === "POST" && path === "/api/me/delete") return await deleteAccount(request, d, s);
     if (m === "GET" && path === "/api/devices") return json(await deviceList(d, s, now));
     if (path === "/api/fleet" || path === "/api/fleet/rollout") return isAdmin(env, s) ? await fleet(request, d, s, m, path, now) : json({ error: "not found" }, 404);
-    const dm = /^\/api\/device\/(HF-[0-9A-F]{6})(?:\/(cfg|cmd|cancel|prefs|term|now|year))?$/.exec(path);
+    const dm = /^\/api\/device\/(HF-[0-9A-F]{6})(?:\/(cfg|cmd|cancel|prefs|term|termdays|termkeep|now|year))?$/.exec(path);
     if (dm) return await deviceRoute(request, env, d, s, m, dm[1], dm[2] || "", now);
     return json({ error: "not found" }, 404);
   } catch (e) {
@@ -1271,7 +1277,7 @@ function pairCodeOf(s) {
    account): its history, settings, commands, portal notes and who could see it. The
    key row (device_keys) is the caller's business. */
 const DEVICE_DATA = ["device_access", "device_state", "device_samples", "device_log", "device_cfg", "device_cmds", "device_prefs",
-                     "device_term", "device_fw", "device_watch"];
+                     "device_term", "device_term_keep", "device_fw", "device_watch"];
 function forgetDevice(d, id) {
   return DEVICE_DATA.map(t => d.prepare("DELETE FROM " + t + " WHERE device_id = ?").bind(id));
 }
@@ -1881,7 +1887,16 @@ const LOG_MAX_TEXT = 65536;               // inflated
    then, every 20 s). Half a megabyte: with log.cloud_auto a feeder at "medium" sends ~8 KB of
    text per contact, so about a day and a half of them. */
 const LOG_POSTS_PER_HOUR = 900;           // per feeder
-const TERM_KEEP_BYTES = 524288;           // per feeder
+/* (2026-12-18, owner: "every wake kept under the account, a slider for how far back") The log
+   stays TERM_DAYS days (the owner picks 1, 7 or 31, device_term_keep), and never more than
+   TERM_KEEP_BYTES per feeder (the oldest go). Medium at a 15-min wake: ~9 KB a wake, ~0.9 MB a
+   day, 31 days ~27 MB; extra high ~40 KB a wake, so 32 MB is ~8 days of that (docs/cloud.md). */
+const TERM_KEEP_BYTES = 33554432;         // per feeder
+const TERM_DAYS = [1, 7, 31], TERM_DAYS_DEFAULT = 7;
+/* Counting the bytes reads every row the feeder has (D1 counts reads): at most once in this. */
+const TERM_BYTES_PRUNE_S = 21600;
+const termBytesPruned = new Map();
+const TERM_SIDE_S = 7 * 86400;            // a day asked by from: the sessions list, files, service reports of a week before
 /* Looking for the rows to drop reads every row the feeder has, and D1 counts reads: so a big
    piece always looks, small ones (the running log) once in TERM_PRUNE_S. */
 const TERM_PRUNE_S = 60;
@@ -1926,14 +1941,20 @@ async function deviceLog(request, env) {
       : d.prepare("INSERT INTO device_term (device_id, t, k, f, a, b, txt) SELECT ?,?,?,?,?,?,? WHERE NOT EXISTS " +
                   "(SELECT 1 FROM device_term WHERE device_id = ? AND k = ? AND f IS ? AND a = ? AND b = ? AND t >= ?)")
           .bind(id, nowS, h.k, f, h.a, h.b, txt, id, h.k, f, h.a, h.b, nowS - LOG_DUP_S);
-    /* the oldest rows go once the feeder's rows hold more than TERM_KEEP_BYTES */
-    const prune = d.prepare("DELETE FROM device_term WHERE device_id = ? AND id <= (SELECT id FROM (SELECT id, SUM(LENGTH(txt)) " +
-                            "OVER (ORDER BY id DESC) AS run FROM device_term WHERE device_id = ?) WHERE run > ? ORDER BY id DESC LIMIT 1)")
-      .bind(id, id, TERM_KEEP_BYTES);
+    /* the rows older than the feeder's days go (by time: the index, cheap); the oldest also once
+       the feeder's rows hold more than TERM_KEEP_BYTES (reads them all: rarely) */
+    const batch = [ins];
     if (txt.length >= TERM_PRUNE_CHARS || nowS - (termPruned.get(id) || 0) >= TERM_PRUNE_S) {
       termPruned.set(id, nowS);
-      await d.batch([ins, prune]);
-    } else await ins.run();
+      batch.push(termDayPrune(d, id, nowS));
+    }
+    if (nowS - (termBytesPruned.get(id) || 0) >= TERM_BYTES_PRUNE_S) {
+      termBytesPruned.set(id, nowS);
+      batch.push(d.prepare("DELETE FROM device_term WHERE device_id = ? AND id <= (SELECT id FROM (SELECT id, SUM(LENGTH(txt)) " +
+                           "OVER (ORDER BY id DESC) AS run FROM device_term WHERE device_id = ?) WHERE run > ? ORDER BY id DESC LIMIT 1)")
+        .bind(id, id, TERM_KEEP_BYTES));
+    }
+    if (batch.length > 1) await d.batch(batch); else await ins.run();
     logLine("device_log", { id, k: h.k, f, chars: txt.length, z: h.z, sent: bytes.length });
     return plain(200, "ok");
   } catch (e) {
@@ -2218,11 +2239,23 @@ async function deviceRoute(request, env, d, s, m, id, what, now) {
     const days = Math.min(Math.max(Number.isFinite(asked) ? asked : 30, 1), SYNC_KEEP_DAYS);
     return json(await deviceDetail(d, s, id, acc, days, nowS));
   }
-  if (m === "GET" && what === "term") {
+  if (m === "GET" && (what === "term" || what === "termdays")) {
     if (acc.role !== "owner") return json({ error: "role" }, 403);
     if (!devOpen(env, s, now)) return json({ error: "dev" }, 403);
-    const after = parseInt(new URL(request.url).searchParams.get("after") || "0", 10);
-    return json(await termRows(d, id, Number.isFinite(after) && after > 0 ? after : 0));
+    const q = new URL(request.url).searchParams, int = (k, v) => { const x = parseInt(q.get(k) || "", 10); return Number.isFinite(x) ? x : v; };
+    if (what === "termdays") return json(await termDays(d, id, Math.max(-840, Math.min(840, int("tz", 0))), nowS));
+    return json(await termRows(d, id, Math.max(0, int("after", 0)), Math.max(0, int("from", 0)), int("to", 0) > 0 ? int("to", 0) : 0));
+  }
+  if (m === "POST" && what === "termkeep") {
+    if (acc.role !== "owner") return json({ error: "role" }, 403);
+    if (!devOpen(env, s, now)) return json({ error: "dev" }, 403);
+    let b;
+    try { b = await request.json(); } catch (e) { return json({ error: "json" }, 400); }
+    if (!isObj(b) || !TERM_DAYS.includes(b.days)) return json({ error: "days", allowed: TERM_DAYS }, 400);
+    await d.batch([d.prepare("INSERT INTO device_term_keep (device_id, days, by, changed) VALUES (?,?,?,?) ON CONFLICT(device_id) DO UPDATE SET " +
+                             "days = excluded.days, by = excluded.by, changed = excluded.changed").bind(id, b.days, s.account_id, nowS),
+                   termDayPrune(d, id, nowS)]);
+    return json({ ok: true, keep: b.days });
   }
   if (m === "GET" && what === "now") return json(await deviceNow(new URL(request.url).searchParams, d, id, acc, nowS));
   if (m === "GET" && what === "year") return json(await deviceYear(d, id, nowS));
@@ -2309,10 +2342,36 @@ async function deviceDetail(d, s, id, acc, days, nowS) {
   };
 }
 
-async function termRows(d, id, after) {
-  const rows = (await d.prepare("SELECT id, t, k, f, a, b, txt FROM device_term WHERE device_id = ? AND id > ? ORDER BY id LIMIT 200")
-    .bind(id, after).all()).results || [];
+async function termRows(d, id, after, from, to) {
+  const rows = (from || to
+    ? await d.prepare("SELECT id, t, k, f, a, b, txt FROM device_term WHERE device_id = ? AND id > ? AND t < ? AND " +
+                      "(t >= ? OR (k IN ('ls', 'file', 'svc') AND t >= ?)) ORDER BY id LIMIT 200")
+        .bind(id, after, to || 4294967295, from, Math.max(0, from - TERM_SIDE_S)).all()
+    : await d.prepare("SELECT id, t, k, f, a, b, txt FROM device_term WHERE device_id = ? AND id > ? ORDER BY id LIMIT 200")
+        .bind(id, after).all()).results || [];
   return { rows, last: rows.length ? rows[rows.length - 1].id : after };
+}
+
+/* (2026-12-18) The rows of a feeder older than its days (device_term_keep, else TERM_DAYS_DEFAULT). */
+function termDayPrune(d, id, nowS) {
+  return d.prepare("DELETE FROM device_term WHERE device_id = ? AND t < ? - 86400 * COALESCE((SELECT days FROM device_term_keep WHERE device_id = ?), ?)")
+    .bind(id, nowS, id, TERM_DAYS_DEFAULT);
+}
+
+/* (2026-12-18) Per local day (tz: minutes east of UTC, the page's own): rows, bytes, how many
+   carry a wake ("[BOOT] wake reason:", sent at every log level) and how many a fault. One read
+   of the feeder's rows, only when the Terminal opens. */
+async function termDays(d, id, tz, nowS) {
+  const [r, k] = await Promise.all([
+    d.prepare("SELECT (t + ?) / 86400 AS day, COUNT(*) AS n, SUM(LENGTH(txt)) AS bytes, MIN(t) AS t0, MAX(t) AS t1, " +
+              "SUM(k = 'ram' AND instr(txt, '[BOOT] wake reason:') > 0) AS wakes, " +
+              "SUM(k = 'ram' AND (instr(txt, '[ERROR]') > 0 OR instr(txt, '❌') > 0 OR instr(txt, '🚨') > 0)) AS bad " +
+              "FROM device_term WHERE device_id = ? GROUP BY day ORDER BY day").bind(tz * 60, id).all(),
+    d.prepare("SELECT days FROM device_term_keep WHERE device_id = ?").bind(id).first()
+  ]);
+  const days = (r.results || []).map(x => ({ day: x.day, n: x.n, bytes: x.bytes || 0, t0: x.t0, t1: x.t1, wakes: x.wakes || 0, bad: x.bad || 0 }));
+  return { now: nowS, tz, keep: k ? k.days : TERM_DAYS_DEFAULT, keeps: TERM_DAYS, cap: TERM_KEEP_BYTES,
+           bytes: days.reduce((a, x) => a + x.bytes, 0), days };
 }
 
 /* What the portal shows of the wanted settings: the values, and which of them the
@@ -2587,6 +2646,9 @@ const SCHEMA = [
   "CREATE TABLE IF NOT EXISTS device_term (id INTEGER PRIMARY KEY AUTOINCREMENT, device_id TEXT NOT NULL, t INTEGER NOT NULL, " +
     "k TEXT NOT NULL, f INTEGER, a INTEGER NOT NULL, b INTEGER NOT NULL, txt TEXT NOT NULL)",
   "CREATE INDEX IF NOT EXISTS device_term_by_device ON device_term (device_id, id)",
+  /* (2026-12-18) how many days of the log stay (termkeep), and finding them by time */
+  "CREATE INDEX IF NOT EXISTS device_term_by_time ON device_term (device_id, t)",
+  "CREATE TABLE IF NOT EXISTS device_term_keep (device_id TEXT PRIMARY KEY, days INTEGER NOT NULL, by INTEGER, changed INTEGER)",
   "CREATE TABLE IF NOT EXISTS device_fw (device_id TEXT PRIMARY KEY, file TEXT NOT NULL, size INTEGER NOT NULL, " +
     "got INTEGER NOT NULL, t0 INTEGER NOT NULL, t INTEGER NOT NULL)",
   "INSERT OR IGNORE INTO device_access (device_id, account_id, role, since) " +

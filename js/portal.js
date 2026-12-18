@@ -1499,7 +1499,7 @@
     var out = [];
     String(txt || '').split('\n').forEach(function (l) {
       var m = /^([fs])0*(\d+)\.txt\s+(\d+)/.exec(l.trim());      /* s = a session without a fault (faultfs.cpp) */
-      if (m) out.push({ f: Number(m[2]), name: m[1] + m[2] + '.txt', size: Number(m[3]), fault: /\sF\s*$/.test(l.trim()) });
+      if (m) out.push({ f: Number(m[2]), name: m[1] + m[2] + '.txt', size: Number(m[3]), fault: /\sF(\||\s*$)/.test(l.trim()) });      /* 2026-12-18: fields after F|... */
     });
     return out;
   }

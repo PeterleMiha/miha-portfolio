@@ -514,7 +514,11 @@ export class SimFeeder {
       text = lines.length ? lines.join("\n") + "\n" : "";
       head = { k: "ram", a: from, b: s.logBase + s.log.length };
     } else if (a.k === "ls") {
-      text = s.files.map(x => "f" + String(x.num).padStart(6, "0") + ".txt " + Buffer.byteLength(x.txt) + " F").join("\n") + "\n";
+      /* as faultfs.cpp writes it since 2026-12-18: boot, time (HF epoch), wake, errors, end; then the days */
+      const hf = this.now() - 946684800;
+      text = s.files.map(x => "f" + String(x.num).padStart(6, "0") + ".txt " + Buffer.byteLength(x.txt) + " F|b=" + (s.boots || 1) + "|t=" + (hf - 600) +
+                              "|w=RTC_TIMER|s=1: E_MOTOR_JAM|e=deep sleep (RTC_CYCLE_DONE)").join("\n") + "\n" +
+             [3, 2, 1, 0].map(i => "D " + (Math.floor(hf / 86400) - i) + " " + (90 + i * 3) + " " + (i % 2) + " " + i).join("\n") + "\n";
       head = { k: "ls", a: 0, b: 0 };
     } else if (a.k === "svc") {
       text = this.report();

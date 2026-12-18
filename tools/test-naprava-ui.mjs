@@ -367,7 +367,8 @@ await sync();
 ok(a.s.cfg["sched.run_ms"] === 7000 && a.s.cfg["sms.alert_level_others"] === 3 && a.s.cfg["geo.enabled"] === true && a.s.cfg["cloud.sync_min"] === 15, "the feeder has all four", a.s.cfg);
 
 print("developer mode: history (3.3.1, the old portal's graphs) and a jam that threw nothing");
-a.event("feed", { ms: 5000, fs: 2.5, why: "sched", end: "stop", b: 80 });       /* 3.3.0: a stopped feed ... */
+a.event("feed", { ms: 3000, fs: 1.5, why: "sched", end: "ok", b: 81, lv: 66 });  /* the hopper model knows the hopper: lv */
+time.add(60); a.event("feed", { ms: 5000, fs: 2.5, why: "sched", end: "stop", b: 80, lv: 64 });       /* 3.3.0: a stopped feed ... */
 time.add(6); a.event("jam");                                                    /* ... and the jam flag after it */
 time.add(60); a.event("jam", { ms: 4200, why: "app", b: 80 });                  /* 3.3.1: the run itself is the jam */
 a.wake(); await sync(); await p.waitForTimeout(4000);
@@ -375,8 +376,20 @@ await go("/menu/history"); await p.waitForTimeout(1200);
 ok(await p.locator(".cl-devseg button", { hasText: "Zgodovina" }).count() === 1, "a Zgodovina tab in developer mode");
 ok(await p.evaluate(() => { const b = [...document.querySelectorAll(".cl-devseg button")], r = new Set(b.map(x => x.getBoundingClientRect().top)); return b.every(x => x.querySelector("svg")) && r.size === 2 && b.every(x => { const s = x.querySelector("span"); return s.scrollWidth <= s.clientWidth; }) && document.documentElement.scrollWidth <= innerWidth; }), "on a phone: tiles in two rows, every name whole, nothing sideways");
 ok(!(await p.locator("#vwfull").isVisible()) && !(await p.evaluate(() => document.getElementById("app").dataset.full)), "and no full-screen button on a phone");
-ok(await p.locator("#hbat .cl-svg path").count() === 1 && await p.locator("#hlvl .cl-svg path").count() === 1 && await p.locator("#hsig .cl-svg path").count() === 1,
-   "battery, feed sensor and signal over time are drawn");
+ok(await p.locator("#hbat .cl-svg path:not(.gap):not(.pt)").count() === 1 && await p.locator("#hlvl .cl-svg path:not(.gap):not(.pt)").count() === 1 && await p.locator("#hsig .cl-svg path:not(.gap):not(.pt)").count() === 1,
+   "battery, the predicted hopper and signal over time are drawn");
+ok(/≈ 64 %/.test(await tx("#hlvl .cl-chsub")) && /izmet ≈ \d+ % soda/.test(await tx("#hlvl .cl-chsub")) && /kalibraciji/.test(await tx("#hlvl .hint")),
+   "the hopper: the predicted level and throw, from the throws, and when it works", await tx("#hlvl .cl-chsub"));
+ok(await p.locator("#hbat .cl-xax span").count() >= 4 && /^\d+\. \d+\.$/.test(await tx("#hbat .cl-xax span")) && await p.locator("#hbat line.g.v").count() === 7,
+   "7 days: a date under each midnight", await p.locator("#hbat .cl-xax span").allTextContents());
+ok(await p.evaluate(() => { const C = HF.cloud;
+  return C.fwCmp("3.4.0-test1", "3.4.0-test3") < 0 && C.fwCmp("3.4.0-test3", "3.4.0") < 0 && C.fwCmp("3.4.0", "3.3.1") > 0 && C.fwCmp("3.4.0-test10", "3.4.0-test9") > 0 &&
+         C.fwCmp("3.4.0-test3", "3.4.0-test3") === 0 && C.fwAtLeast("3.4.0-test1", "3.4.0") ; }), "versions: 3.4.0-test1 is older than -test3, a test older than its release; features still gate on 3.4.0");
+ok(await p.evaluate(() => { const f = HF.cloud.dev.files("f000123.txt 31022 F|b=812|t=850755069|w=RTC_TIMER|s=2: E_MOTOR_JAM, E_BROWNOUT|e=deep sleep (RTC_CYCLE_DONE)\ns000124.txt 900\nD 9846 96 2 7\n");
+  const d = HF.cloud.dev.logDays("D 9846 96 2 7\nD 0 0 0 0\n");
+  return f.length === 2 && f[0].fault && f[0].b === 812 && f[0].t === 850755069 + 946684800 && f[0].w === "RTC_TIMER" && f[0].n === 2 && f[0].codes === "E_MOTOR_JAM, E_BROWNOUT" && /^deep sleep/.test(f[0].e) &&
+         !f[1].fault && f[1].n === undefined && d.length === 1 && d[0].w === 96 && d[0].k === 7 && Math.abs(HF.cloud.dev.pearson([1, 2, 3], [2, 4, 6]) - 1) < 1e-9; }),
+   "saved sessions: the new list line, the old one, the days");
 ok(/Zdaj \d+ % · najmanj \d+ %/.test(await tx("#hbat .cl-chsub")), "the battery says now and lowest", await tx("#hbat .cl-chsub"));
 const bb = await p.locator("#hbat .cl-svg").boundingBox();
 await p.mouse.move(bb.x + bb.width * 0.6, bb.y + bb.height / 2); await p.waitForTimeout(200);
@@ -385,9 +398,19 @@ ok(await p.locator("#hmot .cl-jam").count() >= 1 && /zagozdenj: 2/.test(await tx
 const ev0 = await p.locator("#hev .row").nth(0).textContent(), ev1 = await p.locator("#hev .row").nth(1).textContent();
 ok(/Zagozdenje/.test(ev0) && /4,2 s/.test(ev0) && /Zagozdenje/.test(ev1) && /nič vrženo/.test(ev1) && /5,0 s/.test(ev1),
    "events: the stopped feed with the jam after it is shown as that jam, nothing thrown", [ev0, ev1]);
+await p.locator("#hlvl").scrollIntoViewIfNeeded(); await p.waitForTimeout(300); await shot("14b-hopper");
 await p.locator("#hrange button", { hasText: "31 dni" }).click(); await p.waitForTimeout(300);
 ok(await p.locator("#hmot .cl-bar").count() === 31, "31 days: one bar a day");
 await shot("14b-history");
+const gapsvg = await p.evaluate(() => { const C = HF.cloud, s0 = C.det.samples; C.det.samples = [[C.sec() - 6 * 86400, 50], [C.sec() - 5.9 * 86400, 52], [C.sec() - 86400, 60], [C.sec() - 0.9 * 86400, 61]].map(r => [r[0], r[1], 3900, 0, 50]);
+  document.querySelector("#hbat")._k = ""; document.querySelector('#hrange [data-d="7"]').click(); const n = document.querySelectorAll("#hbat path.gap").length; C.det.samples = s0; document.querySelector("#hbat")._k = ""; return n; });
+ok(gapsvg === 1, "five days without data: one dashed line across them", gapsvg);
+await go("/menu/logs"); await p.waitForTimeout(600);
+await p.locator("#sls").click(); await p.waitForTimeout(400); await sync(); await sync(); await p.waitForTimeout(3600);
+ok(await until(() => document.querySelectorAll("#slist .cl-day").length === 1, "a day", 15000) && /Danes/.test(await tx("#slist .cl-day")) && /Bujenje z uro/.test(await tx("#slist .row .name")) &&
+   /1 napaka: E_MOTOR_JAM/.test(await tx("#slist .row .hint")), "Dnevniki: by day, named by its wake, its errors", await tx("#slist"));
+ok(/r = /.test(await tx("#sstat .banner")) && await p.locator("#sstat .cl-dr").count() === 4, "wakes against saved logs: the correlation, one line a day", await tx("#sstat"));
+await shot("14g-logs");
 await go("/stats"); await p.waitForTimeout(1200);
 const st0 = await p.locator("#ss-rows .row").nth(0).innerHTML(), st1 = await p.locator("#ss-rows .row").nth(1).innerHTML();
 ok(/class="bad"/.test(st0) && /class="bad"/.test(st1), "Statistika: both are jams, not throws", [st0.slice(0, 160), st1.slice(0, 160)]);

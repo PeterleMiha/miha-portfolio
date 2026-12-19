@@ -718,7 +718,7 @@ const pairF = async (f, code) => pair({ v: 1, id: f.id, code, key: f.key, fw: "3
 const pairOk = async (f, token) => { const r = await pairF(f, await codeOf(token)); if (r.status === 204) await confirmOf(token, f.id); return r; };
 const stateOf = id => JSON.parse(env.DB.q("SELECT state FROM device_state WHERE device_id = ?", id)[0].state);
 const DEV_TABLES = ["device_access", "device_state", "device_samples", "device_log", "device_cfg", "device_cmds", "device_prefs",
-                    "device_term", "device_fw"];
+                    "device_term", "device_wake", "device_fw"];
 
 console.log("a paired feeder syncs");
 {
@@ -865,7 +865,7 @@ console.log("a paired feeder syncs");
   ok((await pairOk(f, nov.token)).status === 204, "the feeder moves to another account");
   const left = DEV_TABLES.map(t => t + "=" + env.DB.q("SELECT COUNT(*) AS n FROM " + t + " WHERE device_id = ?", f.id)[0].n).join(" ");
   ok(left === "device_access=1 device_state=0 device_samples=0 device_log=0 device_cfg=0 device_cmds=0 device_prefs=0 " +
-              "device_term=0 device_fw=0" &&
+              "device_term=0 device_wake=0 device_fw=0" &&
      env.DB.q("SELECT account_id FROM device_access WHERE device_id = ?", f.id)[0].account_id ===
      env.DB.q("SELECT id FROM accounts WHERE email = 'novi@example.si'")[0].id, "the new owner starts from nothing", left);
   r = await sync(f);
@@ -1253,6 +1253,35 @@ console.log("firmware 3.2: terminal, restart and update over mobile data, partia
   tr = await api("GET", P + "/term?after=" + tr.json.last);
   ok(tr.status === 200 && tr.json.rows.length === 0, "?after=<last>: only what is new", tr.json);
   ok((await call("GET", P + "/term")).status === 401, "signed out: 401");
+  {
+    /* (2026-12-19) the calendar: every wake the running log brings, with its warnings and faults */
+    const wk = () => env.DB.q("SELECT w, e FROM device_wake WHERE device_id = ? ORDER BY id", f.id).map(x => x.w + "/" + x.e).join(" ");
+    const none = wk();
+    const a = "08:00:00 ⚠️ [GSM] weak signal\n08:00:01 🚀 [BOOT] wake reason: TIMER — feeding time (esp cause=4) | why=FEED\n" +
+              "08:00:02 ⚠️ [BATT] low\n08:00:03 🚀 [BOOT] wake reason: RING — call or SMS (esp cause=7) | why=RING\n" +
+              "08:00:04 ❌ [ERROR] E_GSM_REG: no network\n";
+    let r = await logPost(f, { k: "ram", a: 900000000, b: 900000000 + Buffer.byteLength(a), z: 0 }, a);
+    ok(none === "" && r.status === 200 && wk() === "1/0 1/0 0/1",
+       "a piece with two wake lines: the line before them goes to a wake of its own (the feeder had none), then one row a wake", [none, wk()]);
+    r = await logPost(f, { k: "ram", a: 900000000, b: 900000000 + Buffer.byteLength(a), z: 0 }, a);
+    ok(r.status === 200 && wk() === "1/0 1/0 0/1", "the same piece again: not counted twice", wk());
+    const b = "08:01:00 ⌛ [GSM] slow\n08:01:01 ⚡ [BATT] sag\n08:01:02 ⚠️ x\n08:01:03 ⚠️ y\n08:01:04 🚨 [CRIT] Guru Meditation\n08:01:05 fine\n";
+    r = await logPost(f, { k: "ram", a: 900001000, b: 900001000 + Buffer.byteLength(b), z: 1 }, zlib.deflateRawSync(b));
+    ok(r.status === 200 && wk() === "1/0 1/0 4/2", "a piece without a wake line: its lines count in the feeder's last wake", wk());
+    const today = Math.floor((sec() + 3600) / 86400), ago = today - 2;
+    env.DB.q("UPDATE device_wake SET t = t - 2 * 86400 WHERE id IN (SELECT id FROM device_wake WHERE device_id = ? ORDER BY id LIMIT 2)", f.id);
+    env.DB.q("UPDATE device_term SET t = t - 2 * 86400 WHERE id = (SELECT MIN(id) FROM device_term WHERE device_id = ?)", f.id);
+    let dd = await api("GET", P + "/termdays?tz=60");
+    const lvOf = d => (dd.json.days.find(x => x.day === d) || {}).lv;
+    ok(dd.status === 200 && lvOf(ago) === 1 && lvOf(today) === 4, "termdays: whole days (G16), lv a day's worst wake (warnings, a fault 4)",
+       dd.json.days.map(x => x.day + ":" + x.lv));
+    env.DB.q("DELETE FROM device_wake WHERE device_id = ? AND t > ?", f.id, sec() - 86400);
+    dd = await api("GET", P + "/termdays?tz=60");
+    ok(lvOf(ago) === 1 && lvOf(today) === null, "a day whose log came before wakes were counted: lv null", dd.json.days.map(x => x.day + ":" + x.lv));
+    await api("POST", P + "/termkeep", { days: 1 });
+    ok(wk() === "", "termkeep 1: the wakes of 2 days ago go with their log", wk());
+    await api("POST", P + "/termkeep", { days: 7 });
+  }
 
   /* GET /device/fw: the update in pieces, through the Worker */
   const img = crypto.getRandomValues(new Uint8Array(10000));

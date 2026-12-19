@@ -1277,7 +1277,7 @@ function pairCodeOf(s) {
    account): its history, settings, commands, portal notes and who could see it. The
    key row (device_keys) is the caller's business. */
 const DEVICE_DATA = ["device_access", "device_state", "device_samples", "device_log", "device_cfg", "device_cmds", "device_prefs",
-                     "device_term", "device_term_keep", "device_fw", "device_watch"];
+                     "device_term", "device_term_keep", "device_wake", "device_fw", "device_watch"];
 function forgetDevice(d, id) {
   return DEVICE_DATA.map(t => d.prepare("DELETE FROM " + t + " WHERE device_id = ?").bind(id));
 }
@@ -1946,7 +1946,7 @@ async function deviceLog(request, env) {
     const batch = [ins];
     if (txt.length >= TERM_PRUNE_CHARS || nowS - (termPruned.get(id) || 0) >= TERM_PRUNE_S) {
       termPruned.set(id, nowS);
-      batch.push(termDayPrune(d, id, nowS));
+      batch.push(...termDayPrune(d, id, nowS));
     }
     if (nowS - (termBytesPruned.get(id) || 0) >= TERM_BYTES_PRUNE_S) {
       termBytesPruned.set(id, nowS);
@@ -1954,13 +1954,48 @@ async function deviceLog(request, env) {
                            "OVER (ORDER BY id DESC) AS run FROM device_term WHERE device_id = ?) WHERE run > ? ORDER BY id DESC LIMIT 1)")
         .bind(id, id, TERM_KEEP_BYTES));
     }
-    if (batch.length > 1) await d.batch(batch); else await ins.run();
-    logLine("device_log", { id, k: h.k, f, chars: txt.length, z: h.z, sent: bytes.length });
+    const res = batch.length > 1 ? (await d.batch(batch))[0] : await ins.run();
+    /* (2026-12-19) the wakes in it and their warnings, for the calendar: only a piece kept now
+       (not the same one again), a second call only when there is something to count */
+    let wakes = 0;
+    if (h.k === "ram" && res && res.meta && res.meta.changes > 0) {
+      const wk = wakeCounts(d, id, nowS, txt);
+      if (wk.st.length) await d.batch(wk.st);
+      wakes = wk.n;
+    }
+    logLine("device_log", { id, k: h.k, f, chars: txt.length, z: h.z, sent: bytes.length, wakes });
     return plain(200, "ok");
   } catch (e) {
     logLine("log_error", { id, msg: errText(e) });
     return plain(500, "server");
   }
+}
+
+/* (2026-12-19, owner: the calendar of days coloured by warnings) A wake's warnings (w) and faults
+   (e), counted from the running log as it comes, by the rules of the page's wakesOf (the firmware
+   repository's ui/src/cloud/40-dev.js): a "[BOOT] wake reason:" line (sent at every log level)
+   starts a wake; a line with 🚨 [CRIT] Guru Meditation panic ❌ [ERROR] is a fault, else one with
+   ⚠ ⌛ ⚡ a warning. Lines before the piece's first wake line belong to the feeder's last wake (one
+   is started when it has none). Returns the statements and how many wakes started. */
+const WAKE_LINE_RX = /\[BOOT\] wake reason: [A-Z_]+/, FAULT_LINE_RX = /🚨|\[CRIT\]|Guru Meditation|panic|❌|\[ERROR\]/,
+      WARN_LINE_RX = /⚠|⌛|⚡/;
+const WAKES_PER_PIECE = 50;
+function wakeCounts(d, id, nowS, txt) {
+  const head = { w: 0, e: 0 }, out = [];
+  for (const l of txt.split("\n")) {
+    if (WAKE_LINE_RX.test(l) && out.length < WAKES_PER_PIECE) out.push({ w: 0, e: 0 });
+    const c = out.length ? out[out.length - 1] : head;
+    if (FAULT_LINE_RX.test(l)) c.e++; else if (WARN_LINE_RX.test(l)) c.w++;
+  }
+  const st = [];
+  if (head.w || head.e) {
+    st.push(d.prepare("INSERT INTO device_wake (device_id, t, w, e) SELECT ?, ?, 0, 0 WHERE NOT EXISTS (SELECT 1 FROM device_wake WHERE device_id = ?)")
+              .bind(id, nowS, id),
+            d.prepare("UPDATE device_wake SET w = w + ?, e = e + ? WHERE id = (SELECT MAX(id) FROM device_wake WHERE device_id = ?)")
+              .bind(head.w, head.e, id));
+  }
+  for (const c of out) st.push(d.prepare("INSERT INTO device_wake (device_id, t, w, e) VALUES (?,?,?,?)").bind(id, nowS, c.w, c.e));
+  return { st, n: out.length };
 }
 
 /* "" when a log piece's JSON line is well-formed, else the first part that is not. */
@@ -2254,7 +2289,7 @@ async function deviceRoute(request, env, d, s, m, id, what, now) {
     if (!isObj(b) || !TERM_DAYS.includes(b.days)) return json({ error: "days", allowed: TERM_DAYS }, 400);
     await d.batch([d.prepare("INSERT INTO device_term_keep (device_id, days, by, changed) VALUES (?,?,?,?) ON CONFLICT(device_id) DO UPDATE SET " +
                              "days = excluded.days, by = excluded.by, changed = excluded.changed").bind(id, b.days, s.account_id, nowS),
-                   termDayPrune(d, id, nowS)]);
+                   ...termDayPrune(d, id, nowS)]);
     return json({ ok: true, keep: b.days });
   }
   if (m === "GET" && what === "now") return json(await deviceNow(new URL(request.url).searchParams, d, id, acc, nowS));
@@ -2352,24 +2387,34 @@ async function termRows(d, id, after, from, to) {
   return { rows, last: rows.length ? rows[rows.length - 1].id : after };
 }
 
-/* (2026-12-18) The rows of a feeder older than its days (device_term_keep, else TERM_DAYS_DEFAULT). */
+/* (2026-12-18) The rows of a feeder older than its days (device_term_keep, else TERM_DAYS_DEFAULT),
+   and (2026-12-19) its wakes of those days (device_wake): two statements, for a batch. */
 function termDayPrune(d, id, nowS) {
-  return d.prepare("DELETE FROM device_term WHERE device_id = ? AND t < ? - 86400 * COALESCE((SELECT days FROM device_term_keep WHERE device_id = ?), ?)")
-    .bind(id, nowS, id, TERM_DAYS_DEFAULT);
+  return ["device_term", "device_wake"].map(tb =>
+    d.prepare("DELETE FROM " + tb + " WHERE device_id = ? AND t < ? - 86400 * COALESCE((SELECT days FROM device_term_keep WHERE device_id = ?), ?)")
+      .bind(id, nowS, id, TERM_DAYS_DEFAULT));
 }
 
 /* (2026-12-18) Per local day (tz: minutes east of UTC, the page's own): rows, bytes, how many
    carry a wake ("[BOOT] wake reason:", sent at every log level) and how many a fault. One read
-   of the feeder's rows, only when the Terminal opens. */
+   of the feeder's rows, only when the Terminal opens. (2026-12-19) lv: the day's worst wake from
+   device_wake (a fault 4, else its warnings, 4 at most: the calendar's colour), null on a day
+   whose log came before the Worker counted wakes.
+   (2026-12-19, G16) CAST: D1 binds a JS number as REAL, so (t + ?) / 86400 was a fraction of a day
+   (20805.98) that the page showed as the next day. */
 async function termDays(d, id, tz, nowS) {
-  const [r, k] = await Promise.all([
-    d.prepare("SELECT (t + ?) / 86400 AS day, COUNT(*) AS n, SUM(LENGTH(txt)) AS bytes, MIN(t) AS t0, MAX(t) AS t1, " +
+  const [r, k, wv] = await Promise.all([
+    d.prepare("SELECT (t + CAST(? AS INTEGER)) / 86400 AS day, COUNT(*) AS n, SUM(LENGTH(txt)) AS bytes, MIN(t) AS t0, MAX(t) AS t1, " +
               "SUM(k = 'ram' AND instr(txt, '[BOOT] wake reason:') > 0) AS wakes, " +
               "SUM(k = 'ram' AND (instr(txt, '[ERROR]') > 0 OR instr(txt, '❌') > 0 OR instr(txt, '🚨') > 0)) AS bad " +
               "FROM device_term WHERE device_id = ? GROUP BY day ORDER BY day").bind(tz * 60, id).all(),
-    d.prepare("SELECT days FROM device_term_keep WHERE device_id = ?").bind(id).first()
+    d.prepare("SELECT days FROM device_term_keep WHERE device_id = ?").bind(id).first(),
+    d.prepare("SELECT (t + CAST(? AS INTEGER)) / 86400 AS day, MAX(CASE WHEN e > 0 OR w > 4 THEN 4 ELSE w END) AS lv " +
+              "FROM device_wake WHERE device_id = ? GROUP BY day").bind(tz * 60, id).all()
   ]);
-  const days = (r.results || []).map(x => ({ day: x.day, n: x.n, bytes: x.bytes || 0, t0: x.t0, t1: x.t1, wakes: x.wakes || 0, bad: x.bad || 0 }));
+  const lv = new Map((wv.results || []).map(x => [x.day, x.lv]));
+  const days = (r.results || []).map(x => ({ day: x.day, n: x.n, bytes: x.bytes || 0, t0: x.t0, t1: x.t1, wakes: x.wakes || 0, bad: x.bad || 0,
+                                             lv: lv.has(x.day) ? lv.get(x.day) : null }));
   return { now: nowS, tz, keep: k ? k.days : TERM_DAYS_DEFAULT, keeps: TERM_DAYS, cap: TERM_KEEP_BYTES,
            bytes: days.reduce((a, x) => a + x.bytes, 0), days };
 }
@@ -2649,6 +2694,12 @@ const SCHEMA = [
   /* (2026-12-18) how many days of the log stay (termkeep), and finding them by time */
   "CREATE INDEX IF NOT EXISTS device_term_by_time ON device_term (device_id, t)",
   "CREATE TABLE IF NOT EXISTS device_term_keep (device_id TEXT PRIMARY KEY, days INTEGER NOT NULL, by INTEGER, changed INTEGER)",
+  /* (2026-12-19) one row per wake the running log brought: its warnings w and faults e, for the
+     Terminal's calendar (wakeCounts, termDays lv); kept the same days as device_term */
+  "CREATE TABLE IF NOT EXISTS device_wake (id INTEGER PRIMARY KEY AUTOINCREMENT, device_id TEXT NOT NULL, t INTEGER NOT NULL, " +
+    "w INTEGER NOT NULL DEFAULT 0, e INTEGER NOT NULL DEFAULT 0)",
+  "CREATE INDEX IF NOT EXISTS device_wake_by_device ON device_wake (device_id, id)",
+  "CREATE INDEX IF NOT EXISTS device_wake_by_time ON device_wake (device_id, t)",
   "CREATE TABLE IF NOT EXISTS device_fw (device_id TEXT PRIMARY KEY, file TEXT NOT NULL, size INTEGER NOT NULL, " +
     "got INTEGER NOT NULL, t0 INTEGER NOT NULL, t INTEGER NOT NULL)",
   "INSERT OR IGNORE INTO device_access (device_id, account_id, role, since) " +

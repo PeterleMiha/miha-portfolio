@@ -1,13 +1,13 @@
 {
   "product": "HuntersFeeder",
-  "ver": "3.3.1",
-  "file": "HuntersFeeder-3.3.1.hfu",
-  "size": 1357513,
-  "sha256": "44e7f43486eab9d559258ceae61c2d4659ca1b434e60b9aaf4656940e794cdcb",
-  "date": "2026-12-16",
+  "ver": "3.4.0",
+  "file": "HuntersFeeder-3.4.0.hfu",
+  "size": 1376329,
+  "sha256": "c227f1d080dee924a8e219899c1d7beb73a8806aba87b23255473de6d87ae438",
+  "date": "2026-12-19",
   "key": 1,
   "notes": {
-    "sl": "Zagozden izmet se ne šteje več kot vržena krma. Posodobitev prek mobilnih podatkov ne pošilja več odvečnih podatkov.",
-    "en": "A run that jams no longer counts as food thrown. An update over mobile data no longer sends needless data along."
+    "sl": "Servis na daljavo s poročilom meritev. Dnevnik je hitrejši, vsako bujenje pove svoj razlog (SMS ukaz, ura hranjenja, reset). Pričakovani odgovori modema niso več napake.",
+    "en": "Servicing from afar with a report of measurements. A faster log, and every wake says why (SMS command, feeding time, reset). Expected modem answers are no longer faults."
   }
 }

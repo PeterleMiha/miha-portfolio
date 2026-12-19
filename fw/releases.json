@@ -1,6 +1,19 @@
 [
   {
     "product": "HuntersFeeder",
+    "ver": "3.4.0",
+    "file": "HuntersFeeder-3.4.0.hfu",
+    "size": 1376329,
+    "sha256": "c227f1d080dee924a8e219899c1d7beb73a8806aba87b23255473de6d87ae438",
+    "date": "2026-12-19",
+    "key": 1,
+    "notes": {
+      "sl": "Servis na daljavo s poročilom meritev. Dnevnik je hitrejši, vsako bujenje pove svoj razlog (SMS ukaz, ura hranjenja, reset). Pričakovani odgovori modema niso več napake.",
+      "en": "Servicing from afar with a report of measurements. A faster log, and every wake says why (SMS command, feeding time, reset). Expected modem answers are no longer faults."
+    }
+  },
+  {
+    "product": "HuntersFeeder",
     "ver": "3.3.1",
     "file": "HuntersFeeder-3.3.1.hfu",
     "size": 1357513,
@@ -62,7 +75,8 @@
     "notes": {
       "sl": "Krmilnik, ki je buden, vsaki 2 minuti prevzame nove ukaze s portala. Zanesljivejša posodobitev prek mobilnih podatkov.",
       "en": "An awake feeder takes new portal commands every 2 minutes. A more reliable update over mobile data."
-    }
+    },
+    "gone": true
   },
   {
     "product": "HuntersFeeder",

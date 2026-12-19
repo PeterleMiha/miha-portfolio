@@ -349,28 +349,52 @@ await shot("14f-terminal-auto");
 await p.reload();
 ok(await until(() => /while nobody watched/.test((document.getElementById("tpre") || {}).textContent || ""), "the log after a reload", 8000), "the page loaded again right here: the log is back at once");
 
-print("developer mode: the log by day and by wake (owner, 2026-12-18)");
+print("developer mode: the log by day and by wake (owner, 2026-12-18), the calendar and the real reasons (2026-12-19)");
 a.logRaw("🚀 [BOOT] wake reason: RTC_TIMER — RTC timer: scheduled wake (esp cause=4)\n💾 [STORE] boot #41, schema v9\n✅ [CLOUD] exchange ok");
 a.logRaw("🚀 [BOOT] wake reason: RING — EXT0: SIM7070G RI pulled GPIO35 LOW (SMS/call)\n⚠️ [SIM] slow answer\n❌ [ERROR] E_MOTOR_JAM param=3");
+a.logRaw("🚀 [BOOT] wake reason: RTC_TIMER — RTC timer: scheduled wake (esp cause=4) | why=FEED\n⚠️ [BATT] sag one\n⚡ [BATT] sag two\n✅ [FEED] done");
+a.logRaw("🚀 [BOOT] wake reason: RING — EXT0: SIM7070G RI pulled GPIO35 LOW (SMS/call) (esp cause=2) | why=RING\n✉️ [SMS] from +386*****567: \"INFO\" -> INFO (reply ok)");
 await sync();
-ok(await until(() => document.querySelectorAll("#twakes .cl-wk.lv2").length === 1, "the wakes", 25000) && /Danes/.test(await p.locator("#tday option:checked").textContent()),
-   "today is chosen, its wakes listed", await tx("#twakes"));
+const wkOf = s => p.locator("#twakes .cl-wk", { hasText: s }).first();
+ok(await until(() => [...document.querySelectorAll("#twakes .cl-wk")].some(b => /SMS ukaz/.test(b.textContent)), "the wakes", 25000) &&
+   /Danes/.test(await tx("#tdayn")) && await p.locator("#tcal .cl-cd.now.sel.lv4").count() === 1,
+   "the calendar: today chosen and red (a wake had an error), its wakes listed", [await tx("#tdayn"), await p.locator("#tcal .cl-cd.now").getAttribute("class")]);
+ok(await p.locator("#tcal .cl-cd").count() >= 28 && await p.locator("#tcal .cl-cd.now ~ .cl-cd:not([disabled])").count() === 0 && await p.locator("#tleg .cl-cd").count() === 7 &&
+   await p.locator("#tmnext").isDisabled(), "a month of days, none after today can be chosen, the legend, no month after this one");
 const wk = await p.locator("#twakes .cl-wk").allTextContents();
 ok(wk.some(x => /Bujenje \d+ · \d\d:\d\d · Bujenje z uro/.test(x) && /Brez težav/.test(x) && /zagon #41/.test(x)) &&
-   /Klic ali SMS/.test(await tx("#twakes .cl-wk.lv2")) && /E_MOTOR_JAM/.test(await tx("#twakes .cl-wk.lv2")) && /1 opozorilo/.test(await tx("#twakes .cl-wk.lv2")),
-   "each wake: its number, time, reason, errors; the one with an error orange, the clean one green", wk);
-await p.locator("#twakes .cl-wk.lv2").click(); await p.waitForTimeout(300);
+   /E_MOTOR_JAM/.test(await wkOf("Klic ali SMS").textContent()) && /1 opozorilo/.test(await wkOf("Klic ali SMS").textContent()) &&
+   /\blv4\b/.test(await wkOf("Klic ali SMS").getAttribute("class")),
+   "each wake: its number, time, reason, errors; an older feeder's (no why=) by its three words; one with an error red", wk);
+ok(/\blv2\b/.test(await wkOf("Ura hranjenja").getAttribute("class")) && /2 opozorili/.test(await wkOf("Ura hranjenja").textContent()) &&
+   /\blv0\b/.test(await wkOf("SMS ukaz").getAttribute("class")),
+   "3.4.0 says why: Ura hranjenja (two warnings: yellow-orange), SMS ukaz (an [SMS] from line in it, green)", wk);
+await wkOf("Klic ali SMS").click(); await p.waitForTimeout(300);
 ok(/E_MOTOR_JAM/.test(await tx("#tpre")) && !/exchange ok/.test(await tx("#tpre")), "one wake chosen: the terminal shows only it", (await tx("#tpre")).slice(0, 200));
+const prb = await p.locator("#twakes .cl-probs li").allTextContents();
+ok(prb.length === 2 && /^Opozorilo · \d\d:\d\d:\d\d/.test(prb[0]) && /slow answer/.test(prb[0]) && /^Napaka/.test(prb[1]) && /E_MOTOR_JAM/.test(prb[1]),
+   "under it, its warnings and errors, so it is clear whether to read the terminal", prb);
+ok(/Klic ali SMS/.test(await tx("#tvt")) && await p.locator("#tallday").isVisible(), "above the terminal: the day and the wake shown, and the way back to the whole day", await tx("#tvt"));
+await wkOf("SMS ukaz").click(); await p.waitForTimeout(300);
+ok(/Brez napak in opozoril/.test(await tx("#twakes .cl-probs")), "a clean wake says so", await tx("#twakes .cl-probs"));
 await p.locator("#tonly").check(); await p.waitForTimeout(200);
-ok(!(await p.locator("#twakes .cl-wk.lv0").count()) && await p.locator("#twakes .cl-wk.lv2").count() === 1, "only the wakes with problems");
+ok(!(await p.locator("#twakes .cl-wk.lv0:not(.all)").count()) && await p.locator("#twakes .cl-wk.lv4").count() >= 1, "only the wakes with problems");
 await p.locator("#tonly").uncheck();
-await p.locator("#twakes .cl-wk.all").click(); await p.waitForTimeout(300);
-ok(/E_MOTOR_JAM/.test(await tx("#tpre")) && /exchange ok/.test(await tx("#tpre")), "Cel dan: all of today again");
+await p.locator("#tallday").click(); await p.waitForTimeout(300);
+ok(/E_MOTOR_JAM/.test(await tx("#tpre")) && /exchange ok/.test(await tx("#tpre")) && !(await p.locator("#tallday").isVisible()), "Cel dan: all of today again");
+const f2 = await p.evaluate(() => { document.querySelector('#tcats [data-quick="all"]').click(); const b = [...document.querySelectorAll("#tcats .cl-cat[data-cat]")].slice(0, 2); b.forEach(x => x.click()); return b.filter(x => x.classList.contains("on") || x.getAttribute("aria-pressed") === "true").length; });
+ok(f2 === 2, "two filters at once", f2);
+await p.locator('#tcats [data-quick="all"]').click(); await p.waitForTimeout(200);
 await shot("14h-terminal-days");
-ok(/7 dni/.test(await tx("#tkeepn")) && /31 dni ≈/.test(await tx("#tkeeph")) && /na bujenje/.test(await tx("#tkeeph")), "kept 7 days; how much space, per wake, per day, per choice", await tx("#tkeeph"));
-await p.evaluate(() => { const i = document.getElementById("tkeep"); i.value = 2; i.dispatchEvent(new Event("input", { bubbles: true })); i.dispatchEvent(new Event("change", { bubbles: true })); });
-ok(await until(() => /31 dni/.test(document.getElementById("tkeepn").textContent), "31", 5000) && await (async () => { await p.waitForTimeout(1200); return sent.some(x => /termkeep \{"days":31\}/.test(x)); })(),
-   "the slider to 31 days: saved for this feeder", sent.slice(-2));
+ok(/^7 dni$/.test(await tx("#tkeep .on")) && /31 dni ≈/.test(await tx("#tkeeph")) && /na bujenje/.test(await tx("#tkeeph")) && /Shranjeno/.test(await tx("#tkeeps")),
+   "kept 7 days (three buttons); how much space, per wake, per day, per choice, folded under one line", [await tx("#tkeep .on"), await tx("#tkeeps")]);
+await p.locator('#tkeep [data-k="31"]').click();
+ok(await until(() => /31 dni/.test(document.querySelector("#tkeep .on").textContent), "31", 5000) && await (async () => { await p.waitForTimeout(1200); return sent.some(x => /termkeep \{"days":31\}/.test(x)); })(),
+   "31 days: saved for this feeder, without asking (nothing is thrown away)", sent.slice(-2));
+await p.locator('#tkeep [data-k="7"]').click(); await p.waitForTimeout(400);
+ok(await p.locator("#sheet.on").count() === 1, "fewer days: asked first, the older ones go at once", await tx("#sheet"));
+await yes(); await p.waitForTimeout(1500);
+ok(sent.some(x => /termkeep \{"days":7\}/.test(x)), "and then saved", sent.slice(-2));
 a.wake(); await sync(); await p.waitForTimeout(3600);
 
 print("developer mode: every setting");
@@ -456,7 +480,31 @@ await q.screenshot({ path: path.join(outDir, "17-computer-dev.png") });
 const app = () => q.evaluate(() => { const e = document.getElementById("app"), r = e.getBoundingClientRect(); return { full: e.dataset.full, w: r.width, h: r.height, side: e.querySelector("#navbar").getBoundingClientRect().height > 500 }; });
 let v = await app();
 ok(v.full === "1" && v.w === 1280 && v.h === 900 && v.side, "a computer: the app fills the window, the tabs are on the left", v);
-ok(await q.evaluate(() => { const b = [...document.querySelectorAll(".cl-devseg button")]; return b.length === 7 && b.every(x => x.querySelector("svg.cl-ic") && x.textContent && x.getBoundingClientRect().top === b[0].getBoundingClientRect().top); }), "seven pages as tiles with a picture, in one row");
+ok(await q.evaluate(() => { const b = [...document.querySelectorAll("#app .topbar .cl-devtabs button")], top = document.querySelector("#app .topbar").getBoundingClientRect();
+  return b.length === 7 && b.every(x => x.querySelector("svg.cl-ic") && x.textContent && x.getBoundingClientRect().top === b[0].getBoundingClientRect().top && x.getBoundingClientRect().bottom <= top.bottom) &&
+         document.querySelector(".content .cl-devseg").offsetParent === null && document.querySelectorAll(".cl-devtabs").length === 1; }),
+   "(2026-12-19) a computer: the seven pages are tabs in the top bar, the tiles gone, the terminal has the room");
+const pan = () => q.evaluate(() => ["#tleft", "#tmid", "#tright"].map(s => { const r = document.querySelector(s).getBoundingClientRect(); return [Math.round(r.left), Math.round(r.width), Math.round(r.top)]; }));
+let pn = await pan();
+ok(pn[0][0] < pn[1][0] && pn[1][0] < pn[2][0] && pn[0][2] === pn[1][2] && pn[1][2] === pn[2][2] && pn[1][1] > pn[0][1] && await q.locator("#tcal .cl-cd").count() >= 28,
+   "settings and the calendar on the left, filters and the terminal in the middle, the wakes on the right", pn);
+const spl = await q.locator("#tsl").boundingBox();
+await q.mouse.move(spl.x + 3, spl.y + 40); await q.mouse.down(); await q.mouse.move(spl.x + 83, spl.y + 40, { steps: 4 }); await q.mouse.up(); await q.waitForTimeout(200);
+let pn2 = await pan();
+ok(Math.abs(pn2[0][1] - pn[0][1] - 80) <= 2 && pn2[1][1] < pn[1][1], "the edge dragged 80 px: the left panel wider, the terminal narrower", [pn[0][1], pn2[0][1]]);
+await q.locator("#tlay_l").click(); await q.waitForTimeout(200);
+ok(!(await q.locator("#tleft").isVisible()) && (await pan())[1][1] > pn2[1][1], "the left panel hidden with its button: the terminal takes the room");
+await q.reload(); await q.waitForTimeout(2500);
+ok(!(await q.locator("#tleft").isVisible()), "kept after a reload");
+await q.locator("#tlay_0").click(); await q.waitForTimeout(200);
+pn2 = await pan();
+ok(await q.locator("#tleft").isVisible() && Math.abs(pn2[0][1] - 330) <= 2 && Math.abs(pn2[2][1] - 340) <= 2, "the reset button: both panels back at their first width", pn2);
+await q.screenshot({ path: path.join(outDir, "17b-computer-terminal.png") });
+await q.evaluate(() => { location.hash = "#/menu/history"; }); await q.waitForTimeout(800);
+ok(await q.locator(".topbar .cl-devtabs button.active", { hasText: "History" }).count() === 1 && await q.locator(".cl-devtabs").count() === 1, "another page: its own tabs, the current one marked, never two bars");
+await q.evaluate(() => { location.hash = "#/overview"; }); await q.waitForTimeout(600);
+ok(await q.locator(".cl-devtabs").count() === 0, "outside developer mode: no tabs in the top bar");
+await q.evaluate(() => { location.hash = "#/menu/dev"; }); await q.waitForTimeout(1200);
 for (const r of ["/menu", "/stats", "/menu/service", "/menu/settings", "/menu/logs", "/menu/history", "/menu/versions", "/menu/data"]) {
   await q.evaluate(x => { location.hash = "#" + x; }, r); await q.waitForTimeout(500);
   const bad = await q.evaluate(() => [...document.querySelectorAll(".content, .content *")].filter(e => e.scrollWidth > e.clientWidth + 1 && e.clientWidth && getComputedStyle(e).overflowX !== "visible" && !e.closest(".cl-term")).map(e => e.className || e.id || e.tagName).slice(0, 4));

@@ -23,7 +23,7 @@ const print = console.log.bind(console);
 console.log = (...a) => { if (!/^\{"t":"/.test(String(a[0]))) print(...a); };      /* the Worker's own log lines */
 
 /* ---- an account with two feeders: one 45 days old with 3.3, one still on 3.2.4 ---- */
-const k = await stack({ DEV_CODE: "Srna-42" });
+const k = await stack({ DEV_CODE: "Srna-42", ADMIN_EMAILS: "podjetje@example.si" });
 k.files.set("latest.json", Buffer.from(JSON.stringify({ ver: "3.3.1", file: "HuntersFeeder-3.3.1.hfu", size: 60000, notes: { sl: "Poskusna nova različica.", en: "A test version." } })));
 k.files.set("HuntersFeeder-3.3.1.hfu", Buffer.alloc(60000, 7));
 time.add(-45 * 86400);
@@ -676,9 +676,125 @@ await s1.click("#mddel"); await s1.fill("#mdmail", "novinec@example.si"); await 
 ok(/izbrisan/.test(await s1.locator("#sheet").textContent()), "deleted: it says so");
 await s1.click("#sheetsave"); await s1.waitForTimeout(1500);
 ok(!/naprava|racun/.test(s1.url()), "and leaves for the site's first page", s1.url());      /* it asks for https, which is not here */
-await s1.goto(k.BASE + "/naprava/");
+await s1.goto(k.BASE + "/naprava/").catch(async () => { await s1.waitForTimeout(1500); await s1.goto(k.BASE + "/naprava/"); });      /* that https page may still be failing to load */
 ok(await at(/racun\.html/) && await on("#fMail:visible"), "nobody is signed in any more", s1.url());
 ok((await k.call("POST", "/auth/email", { body: { email: "novinec@example.si", lang: "sl" } })).status === 200 && k.mails.length > 0, "(the server is fine after it)");
+
+print("support access: the customer lets the company in");
+{
+  const page = async (token, opt = {}) => {
+    const cx = await br.newContext(Object.assign({ viewport: { width: 390, height: 844 }, locale: "sl-SI", hasTouch: true, permissions: ["clipboard-read", "clipboard-write"] }, opt));
+    await cx.addInitScript(t => { if (!/^http/.test(location.href)) return; localStorage.setItem("hf_session", JSON.stringify({ t, exp: Date.now() + 864e5 })); localStorage.setItem("hf_lang", "sl"); }, token);
+    await k.route(cx);
+    await cx.route(/openstreetmap/, r => r.fulfill({ contentType: "text/html", body: "map" }));
+    const q = await cx.newPage();
+    q.on("pageerror", e => errors.push("support: " + e));
+    q.on("console", m => { if (m.type() === "error" && !/favicon|Failed to load resource/.test(m.text())) errors.push("support: " + m.text()); });
+    return q;
+  };
+  const see = (q, s, ms = 9000) => q.waitForSelector(s, { timeout: ms }).then(() => true, () => false);
+  const text = (q, s) => q.locator(s).first().textContent();
+  const at = async (q, r) => { await q.goto("about:blank"); await q.goto(k.BASE + "/naprava/#" + r); };
+  const snap = (q, n) => q.screenshot({ path: path.join(outDir, n + ".png") });
+  const PASS = "Hrast in jelen 1987";
+  const cu = await k.login("lovec@example.si"), co = await k.login("podjetje@example.si"), empty = await k.login("brez@example.si");
+  await k.call("POST", "/api/me", { token: cu.token, body: { name: "Janez Gozdni", phone: "041 000 000", place: "Kras" } });
+  const c = await page(cu.token), s = await page(co.token);
+
+  /* the customer */
+  await at(c, "/menu/account");
+  ok(await see(c, '[data-go="/menu/account/support"]') && await c.locator('[data-go="/menu/support"]').count() === 0, "Account: Dostop za podporo, and nothing of the company's");
+  await c.click('[data-go="/menu/account/support"]');
+  ok(await see(c, "#spyes:visible") && /^\d{4}-\d{4}$/.test(await text(c, "#spno")) && /vse v tvojem računu/.test(await text(c, "#spask")), "the number, and what one agrees to", await text(c, "#spno"));
+  await snap(c, "30-support-ask");
+  await c.click("#spyes");
+  ok(await see(c, "#spcode:visible") && /^[0-9A-Z]{4}-[0-9A-Z]{4}$/.test(await text(c, "#spcode")) && /15 min/.test(await text(c, "#spleft")), "a code for 15 minutes", await text(c, "#spleft"));
+  await c.click("#spmsg"); await c.waitForTimeout(200);
+  const msg = await c.evaluate(() => navigator.clipboard.readText());
+  ok(msg.includes(await text(c, "#spno")) && msg.includes(await text(c, "#spcode")), "one message with both, ready to paste", msg);
+  await snap(c, "31-support-code");
+
+  /* the company: no password set, then a wrong one, then in. It has no feeder of its own. */
+  await at(s, "/menu/support");
+  ok(await see(s, "#cooff:visible") && /ADMIN_PASS/.test(await text(s, "#cooff")), "no ADMIN_PASS: the page says what is missing");
+  k.env.ADMIN_PASS = PASS;
+  await at(s, "/menu/account");
+  ok(await see(s, '[data-go="/menu/support"]'), "an account without a feeder gets there from Account");
+  await s.click('[data-go="/menu/support"]');
+  ok(await see(s, "#copass:visible") && await s.locator("#coopen:visible, #colist:visible").count() === 0, "the password first");
+  await snap(s, "32-support-pass");
+  await s.fill("#copass", "napacno geslo"); await s.press("#copass", "Enter"); await s.waitForTimeout(500);
+  ok(/Napačno geslo.*2/.test(await text(s, "#toast")), "a wrong one: how many tries are left", await text(s, "#toast"));
+  await s.fill("#copass", PASS); await s.press("#copass", "Enter");
+  ok(await see(s, "#cono:visible") && /Nobena stranka/.test(await text(s, "#colist")), "in: number and code, an empty list");
+  await s.fill("#cono", "1234"); await s.click("#coopen [type=submit]"); await s.waitForTimeout(300);
+  ok(/8 števk/.test(await text(s, "#toast")), "a number too short is not sent");
+  await s.fill("#cono", msg);
+  ok(msg.includes(await s.inputValue("#cono")) && msg.includes(await s.inputValue("#cocode")) && (await s.inputValue("#cocode")).length === 9, "the pasted message fills both fields", [await s.inputValue("#cono"), await s.inputValue("#cocode")]);
+  await snap(s, "33-support-open");
+  await s.click("#coopen [type=submit]");
+  ok(await see(s, "#supband") && await s.waitForFunction(() => /Srnjak 1|Jelen Krim/.test(document.getElementById("title").textContent), null, { timeout: 9000 }).then(() => true, () => false), "the customer's app opens", await text(s, "#title"));
+  ok(/Podpora: Janez Gozdni · \d{4}-\d{4}/.test(await text(s, "#supband span")) && /%/.test(await text(s, "#ovbeam")), "with a band that says whose it is, and the feeder's figures", await text(s, "#supband span"));
+  await snap(s, "34-support-in");
+  ok(await see(c, "#spon:visible") && /Podpora ima dostop/.test(await text(c, "#spsince")) && !await c.locator("#splive:visible").count(), "the customer's page says so by itself");
+  await snap(c, "35-support-on");
+
+  /* what works there */
+  const hash = async r => { await s.evaluate(x => { location.hash = "#" + x; }, r); await s.waitForTimeout(500); };
+  await hash("/menu/dev");
+  ok(await see(s, "#tterm, .cl-term") && !await s.locator("#dvcode:visible").count(), "the terminal is open without the developer code");
+  await hash("/menu/sim");
+  await s.locator('[data-min="30"]').click(); await s.waitForTimeout(1500);
+  ok(k.env.DB.q("SELECT want FROM device_cfg WHERE device_id IN ('HF-0A0001','HF-0B0002') ORDER BY changed DESC")[0].want.includes('"cloud.sync_min":[30,'), "a setting changed there goes to the customer's feeder");
+  await hash("/menu/account");
+  ok(/lovec@example\.si/.test(await text(s, "#acmail")) && !await s.locator("#acout:visible, #acoutall:visible").count() && !await s.locator('[data-go="/menu/account/support"]').count(), "the customer's account: no sign-out there, no code to give out");
+  await hash("/menu/account/profile");
+  await s.click("#prplace"); await s.waitForTimeout(200); await s.fill("#sheetinput", "Snežnik"); await s.click("#sheetsave"); await s.waitForTimeout(700);
+  const prof = (await k.call("GET", "/api/me", { token: cu.token })).json;
+  ok(prof.place === "Snežnik" && prof.phone === "041 000 000", "the profile changes, the phone number stays", [prof.place, prof.phone]);
+  await hash("/menu/account/data");
+  ok(await s.locator("#mdexp:visible").count() === 1 && !await s.locator("#mddelw:visible").count(), "no deleting there");
+  await hash("/menu/devices");
+  await s.locator('#dvlist [data-dev]:not(.on)').click();
+  ok(await see(s, "#supband") && await s.waitForFunction(() => location.hash === "#/overview" && window.HF && HF.cloud.det, null, { timeout: 9000 }).then(() => true, () => false) &&
+     await s.evaluate(() => localStorage.getItem("hf_dev") === null && !!sessionStorage.getItem("hf_as_dev")), "the customer's other feeder; our own choice is not touched");
+  const s2 = await s.context().newPage();
+  await s2.goto(k.BASE + "/naprava/#/menu/account");
+  ok(await see(s2, "#acmail") && await s2.waitForFunction(() => /podjetje@/.test(document.getElementById("acmail").textContent), null, { timeout: 9000 }).then(() => true, () => false) && !await s2.locator("#supband").count(), "another tab stays our own account", await text(s2, "#acmail"));
+  await s2.close();
+
+  /* out and in again without a code, the list; a computer's screen */
+  await s.setViewportSize({ width: 1440, height: 900 }); await s.waitForTimeout(400);
+  await snap(s, "36-support-wide");
+  const boxes = await s.evaluate(() => { const r = q => document.querySelector(q).getBoundingClientRect(); return [r("#supband"), r("#rdy"), r(".topbar")].map(x => [Math.round(x.top), Math.round(x.bottom)]); });
+  ok(boxes[0][1] <= boxes[1][0] + 1 && boxes[1][1] <= boxes[2][0] + 1, "band, bar and title one under the other", boxes);
+  await s.click("#supband button");
+  ok(await see(s, "[data-in]:visible") && !await s.locator("#supband").count() && /lovec@example\.si/.test(await text(s, "#colist")) && /041 000 000/.test(await text(s, "#colist")) && /Srnjak 1/.test(await text(s, "#colist")), "Končaj: back to the list, with who, the phone and the feeders", await text(s, "#colist"));
+  await snap(s, "37-support-list");
+  await s.click("[data-in]");
+  ok(await see(s, "#supband"), "open again from the list, no code");
+
+  /* the customer ends it while we look */
+  await s.waitForFunction(() => window.HF && HF.cloud.det, null, { timeout: 9000 }).catch(() => {});
+  await c.click("#spoff"); await c.waitForTimeout(250); await c.click("#sheetsave");
+  ok(await see(c, "#spyes:visible"), "the customer takes the access back");
+  ok(await see(s, "#cowhy:visible", 20000) && /preklicala/.test(await text(s, "#cowhy")) && !await s.locator("#supband").count(), "we are out at the next request, and told why", s.url());
+  ok(await s.evaluate(() => !!localStorage.getItem("hf_session")), "our own sign-in stays");
+
+  /* a customer without a feeder */
+  const e = await page(empty.token);
+  await at(e, "/menu/account");
+  ok(await see(e, '[data-go="/menu/account/support"]') && await e.waitForFunction(() => /brez@/.test(document.getElementById("acmail").textContent), null, { timeout: 6000 }).then(() => true, () => false), "an account without a feeder, opened by its address: who is signed in, and the support line", await text(e, "#acmail"));
+  await e.click('[data-go="/menu/account/support"]'); await e.click("#spyes"); await see(e, "#spcode:visible");
+  await s.fill("#cono", await text(e, "#spno")); await s.fill("#cocode", (await text(e, "#spcode")).toLowerCase());
+  await s.click("#coopen [type=submit]");
+  ok(await see(s, "#supband") && await see(s, "#admk"), "opens too: the band, and Add a feeder");
+  await snap(s, "38-support-nofeeder");
+  await s.click("#supband button");
+  await see(s, "#colocknow:visible"); await s.click("#colocknow");
+  ok(await see(s, "#copass:visible") && !await s.locator("#colist:visible").count(), "Zakleni: the password again");
+  for (const q of [c, s, e]) await q.context().close();
+}
 
 print("an update downloads: the bar on top and the page say the same");
 const u = await open();

@@ -125,12 +125,14 @@ export async function stack(extraEnv = {}) {
     const q = rt.request(), u = new URL(q.url()), m = q.method(), h = { Origin: "https://huntersfeeder.com", "CF-Connecting-IP": "10.2.0.1" };
     const auth = await q.headerValue("authorization");
     if (auth) h.Authorization = auth;
+    const as = await q.headerValue("x-hf-as");
+    if (as) h["X-HF-As"] = as;
     const ct = await q.headerValue("content-type");
     if (ct) h["Content-Type"] = ct;
     const res = await worker.fetch(new Request("https://w.test" + u.pathname + u.search, { method: m, headers: h, body: m === "GET" || m === "OPTIONS" ? undefined : q.postData() || undefined }), env, cx);
     const headers = Object.fromEntries(res.headers);
     headers["access-control-allow-origin"] = "*";
-    headers["access-control-allow-headers"] = "*, authorization, content-type";
+    headers["access-control-allow-headers"] = "*, authorization, content-type, x-hf-as";
     await rt.fulfill({ status: res.status, headers, body: Buffer.from(await res.arrayBuffer()) }).catch(() => {});
   });
   return { env, call, login, feeder, sim, KEY_HEX, files, mails, route, BASE: "http://127.0.0.1:" + srv.address().port, close: () => srv.close() };

@@ -724,11 +724,17 @@ function plain(status, text) {
      GET  /api/device/<id>/year           throws per month: {months: [[y, m, count, fs], ...]}
      POST /api/me/dev      {code} | {off: 1}: the developer mode's code (secret DEV_CODE),
                            held by this sign-in for DEV_DAYS; without the secret it is open
+     POST /api/me/support  {on: 1} -> {code, exp}: the customer lets the company in; {off: 1} ends it
+                           (support access, further below)
    The company's own (secret ADMIN_EMAILS, "a@b.si, c@d.si"); anyone else gets 404:
      GET  /api/fleet                      every feeder: id, fw, last contact, battery, faults;
                                            never a name, an owner or a place
      POST /api/fleet/rollout              {v, stage: mine | ten | all | stop}: who gets
                                            version v by itself (autoUpdate)
+     GET  /api/support                    {on, open, wait, list}: the customers who let us in
+     POST /api/support/unlock             {pass} | {off: 1}: the company's password (ADMIN_PASS)
+     POST /api/support/open               {no, code}: the customer's account number and code
+     POST /api/support/end                {no}: gives the access back
    A feeder the account cannot see answers 404 {error: "device"}, like one that does
    not exist; a member's write 403 {error: "role"}.                                    */
 const GOOGLE_ISS = ["accounts.google.com", "https://accounts.google.com"];
@@ -772,25 +778,36 @@ async function accountRoute(request, env, path) {
     if (m === "POST" && path === "/auth/email") return mail ? await emailStart(request, env, d, mail, now) : json({ error: "off" }, 503);
     if (m === "POST" && path === "/auth/email/code") return mail ? await emailFinish(request, d, now) : json({ error: "off" }, 503);
     if (m === "POST" && path === "/auth/google") return google ? await googleLogin(request, env, d, now) : json({ error: "off" }, 503);
-    const s = await sessionOf(request, d, now);
-    if (!s) return json({ error: "signed out" }, 401);
-    if (m === "POST" && path === "/auth/logout") return await logout(request, d, s);
-    if (m === "GET" && path === "/api/me") return json(Object.assign(await profile(d, s, now), { admin: isAdmin(env, s), dev: devView(env, s, now) }));
-    if (m === "POST" && path === "/api/me") return await saveProfile(request, d, s, now);
-    if (m === "POST" && path === "/api/me/dev") return await devUnlock(request, env, d, s, now);
-    if (m === "POST" && path === "/api/me/pair") { await newPairCode(d, s.account_id, now); return json(await profile(d, s, now)); }
-    if (m === "POST" && path === "/api/me/confirm") return await confirmDevice(request, d, s, now);
-    if (m === "POST" && path === "/api/me/unpair") return await unpair(request, d, s, now);
-    if (m === "POST" && path === "/api/me/delete") return await deleteAccount(request, d, s);
-    if (m === "GET" && path === "/api/devices") return json(await deviceList(d, s, now));
-    if (path === "/api/fleet" || path === "/api/fleet/rollout") return isAdmin(env, s) ? await fleet(request, d, s, m, path, now) : json({ error: "not found" }, 404);
-    const dm = /^\/api\/device\/(HF-[0-9A-F]{6})(?:\/(cfg|cmd|cancel|prefs|term|termdays|termkeep|now|year))?$/.exec(path);
-    if (dm) return await deviceRoute(request, env, d, s, m, dm[1], dm[2] || "", now);
-    return json({ error: "not found" }, 404);
+    const own = await sessionOf(request, d, now);
+    if (!own) return json({ error: "signed out" }, 401);
+    if (path === "/api/support" || path.startsWith("/api/support/"))
+      return isAdmin(env, own) && !request.headers.has("X-HF-As") ? await supportRoute(request, env, d, own, m, path, now) : json({ error: "not found" }, 404);
+    if (request.headers.has("X-HF-As")) return await supportAs(request, env, d, own, m, path, now);
+    return await signedIn(request, env, d, own, m, path, now);
   } catch (e) {
     logLine("account_error", { path, msg: errText(e) });
     return json({ error: "server" }, 500);
   }
+}
+
+/* Every route of a signed-in account. s: whose account it is; in support access that is the
+   customer, and s.actor is who of the company is there (supportAs). */
+async function signedIn(request, env, d, s, m, path, now) {
+  if (m === "POST" && path === "/auth/logout") return await logout(request, d, s);
+  if (m === "GET" && path === "/api/me") return json(Object.assign(await profile(d, s, now), { admin: !s.actor && isAdmin(env, s), dev: devView(env, s, now) },
+                                                                      s.actor ? { acting: true } : {}));
+  if (m === "POST" && path === "/api/me") return await saveProfile(request, d, s, now);
+  if (m === "POST" && path === "/api/me/dev") return await devUnlock(request, env, d, s, now);
+  if (m === "POST" && path === "/api/me/support") return await supportAllow(request, d, s, now);
+  if (m === "POST" && path === "/api/me/pair") { await newPairCode(d, s.account_id, now); return json(await profile(d, s, now)); }
+  if (m === "POST" && path === "/api/me/confirm") return await confirmDevice(request, d, s, now);
+  if (m === "POST" && path === "/api/me/unpair") return await unpair(request, d, s, now);
+  if (m === "POST" && path === "/api/me/delete") return await deleteAccount(request, d, s);
+  if (m === "GET" && path === "/api/devices") return json(await deviceList(d, s, now));
+  if (path === "/api/fleet" || path === "/api/fleet/rollout") return isAdmin(env, s) ? await fleet(request, d, s, m, path, now) : json({ error: "not found" }, 404);
+  const dm = /^\/api\/device\/(HF-[0-9A-F]{6})(?:\/(cfg|cmd|cancel|prefs|term|termdays|termkeep|now|year))?$/.exec(path);
+  if (dm) return await deviceRoute(request, env, d, s, m, dm[1], dm[2] || "", now);
+  return json({ error: "not found" }, 404);
 }
 
 /* "on": mail can go to anyone (NOTIFY_FROM is on a domain verified in Resend);
@@ -940,15 +957,18 @@ async function sessionOf(request, d, now) {
   const m = /^Bearer ([A-Za-z0-9_-]{43})$/.exec(request.headers.get("Authorization") || "");
   if (!m) return null;
   return await d.prepare(
-    "SELECT s.token_hash, s.account_id, s.dev, a.customer_id, a.email FROM sessions s JOIN accounts a ON a.id = s.account_id " +
+    "SELECT s.token_hash, s.account_id, s.dev, s.adm, a.customer_id, a.email FROM sessions s JOIN accounts a ON a.id = s.account_id " +
     "WHERE s.token_hash = ? AND s.expires > ?"
   ).bind(await sha256hex(m[1]), now).first();
 }
 
-/* (2026-12-15) The company's accounts: the list of all feeders, the staged release. */
+/* (2026-12-15) The company's accounts: the list of all feeders, the staged release, and
+   (2026-12-21) support access. By mailbox: Gmail's a.b@ and ab@ are one person's. */
 function isAdmin(env, s) {
-  return String(env.ADMIN_EMAILS || "").toLowerCase().split(/[,;\s]+/).filter(Boolean).includes(String(s.email).toLowerCase());
+  return String(env.ADMIN_EMAILS || "").split(/[,;\s]+/).filter(Boolean).map(inbox).includes(inbox(s.email));
 }
+/* Who did it, for the records: in support access the company's account, not the customer's. */
+const doer = s => s.actor || s.account_id;
 
 /* (2026-12-15, owner: "kar je sedaj napredno, naj gre pod razvijalski način") The terminal,
    the saved sessions, the log detail and the install of any version are for who knows the
@@ -978,7 +998,7 @@ async function devUnlock(request, env, d, s, now) {
 
 async function profile(d, s, now) {
   const p = await d.prepare(
-    "SELECT a.email, a.pair_code, a.pair_exp, a.google_sub, c.name, c.phone, c.place, c.lang, c.news, a.created, " +
+    "SELECT a.email, a.pair_code, a.pair_exp, a.google_sub, a.acct_no, a.support_exp, a.support_since, c.name, c.phone, c.place, c.lang, c.news, a.created, " +
     "(SELECT COUNT(*) FROM sessions WHERE account_id = a.id AND expires > ?) AS sessions " +
     "FROM accounts a JOIN customers c ON c.id = a.customer_id WHERE a.id = ?"
   ).bind(now, s.account_id).first();
@@ -991,6 +1011,8 @@ async function profile(d, s, now) {
   return { email: p.email, name: p.name || "", phone: p.phone || "", place: p.place || "", lang: p.lang || "sl",
            news: p.news === 1, since: p.created, sessions: p.sessions, google: !!p.google_sub,
            pair: live ? p.pair_code : "", pair_exp: live ? p.pair_exp : null,
+           no: p.acct_no || await accountNo(d, s.account_id),
+           support: { since: p.support_since || null, exp: p.support_exp > now ? p.support_exp : null },
            devices: (dev.results || []).map(r => {
              const pend = r.pending === 1 && r.account_id === s.account_id;
              return { id: r.id, fw: r.fw, seen: r.last_seen, paired: r.paired || null, pending: pend, check: pend ? r.check_code : null };
@@ -1674,6 +1696,190 @@ function nextContact(state, seen) {
   return seen + (intIn(15, 1440)(m) ? m * 60 : SYNC_NEXT_S);
 }
 
+/* ---------- support access: the company in a customer's account (2026-12-21) ----------
+   Owner: "the customer lets me in and sends me a temporary code; then I see and manage
+   everything until it is taken back; I enter only the account number and the code; one admin
+   password for the company". HuntersFeeder-V3 plan/podpora-dostop-do-naprave-2026-12-21.md.
+
+     1. Every account has a number (acct_no, 8 random digits). It opens nothing by itself.
+     2. The customer asks for a code: good once, SUPPORT_CODE_MIN minutes. Only its hash is kept.
+     3. Somebody of the company (ADMIN_EMAILS), with the company's password (ADMIN_PASS, asked
+        again every ADMIN_HOURS), enters the number and the code. The access then stands until
+        either side ends it (support_since).
+     4. Every request made there is the company's own sign-in plus "X-HF-As: <number>".
+        supportAs checks all of the above on each request and runs the ordinary routes for the
+        customer's account, so an ended access stops at the next request. The customer's own
+        sign-in is never used and never handed out.
+
+   Not in there: deleting the account, signing the customer out, giving out a code, the
+   company's own lists. What the company changes carries its own account (doer) and is written
+   down in support_log for SUPPORT_LOG_DAYS.
+   Without ADMIN_PASS, or with one shorter than ADMIN_PASS_MIN, all of this is off. */
+const SUPPORT_CODE_MIN = 15;
+const ADMIN_PASS_MIN = 12;
+const ADMIN_HOURS = 12;
+const SUPPORT_LOG_DAYS = 366;
+/* Wrong codes from one address: 3, then 5 min of nothing, 3, 15 min, 3, a day (owner). */
+const TRIES_STEP = 3;
+const TRIES_WAIT_S = [5 * 60, 15 * 60, 24 * 3600];
+const adminPass = env => { const p = String(env.ADMIN_PASS || "").trim(); return p.length >= ADMIN_PASS_MIN ? p : ""; };
+
+/* The account's number, drawn when it is first asked for. */
+async function accountNo(d, id) {
+  for (let i = 0; ; i++) {
+    const no = String(10000000 + crypto.getRandomValues(new Uint32Array(1))[0] % 90000000);
+    try {
+      await d.prepare("UPDATE accounts SET acct_no = ? WHERE id = ? AND acct_no IS NULL").bind(no, id).run();
+      return (await d.prepare("SELECT acct_no FROM accounts WHERE id = ?").bind(id).first()).acct_no;
+    } catch (e) { if (i >= 3 || !/UNIQUE/i.test(errText(e))) throw e; }
+  }
+}
+const accountNoOf = v => { const n = String(v == null ? "" : v).replace(/[\s-]/g, ""); return /^\d{8}$/.test(n) ? n : ""; };
+const supportHash = (no, code) => sha256hex("support|" + no + "|" + code);
+
+/* One try of a code or a password, counted BEFORE it is looked at and in one statement, so
+   parallel guesses gain nothing. In D1, not in memory: a wait of a day outlives an instance.
+   -> {ok, left} or {ok: false, wait: seconds}. A day without a try starts from the beginning. */
+async function tryCode(d, key, now) {
+  const day = 86400000;
+  const w = TRIES_WAIT_S.map((s, i) => "WHEN " + (TRIES_STEP * (i + 1)) + " THEN " + s * 1000).join(" ");
+  const row = await d.prepare(
+    "INSERT INTO code_tries (key, n, until, last) VALUES (?1, 1, 0, ?2) ON CONFLICT(key) DO UPDATE SET " +
+    "n = CASE WHEN last <= ?2 - " + day + " THEN 1 ELSE n + 1 END, " +
+    "until = CASE WHEN last <= ?2 - " + day + " THEN 0 ELSE ?2 + (CASE n + 1 " + w + " ELSE 0 END) END, last = ?2 " +
+    "WHERE until <= ?2 RETURNING n, until").bind(key, now).first();
+  if (!row) return { ok: false, wait: await tryWait(d, key, now) };
+  return { ok: true, left: (TRIES_STEP - row.n % TRIES_STEP) % TRIES_STEP, wait: row.until > now ? Math.ceil((row.until - now) / 1000) : 0 };
+}
+async function tryWait(d, key, now) {
+  const r = await d.prepare("SELECT until FROM code_tries WHERE key = ?").bind(key).first();
+  return r && r.until > now ? Math.ceil((r.until - now) / 1000) : 0;
+}
+const tryGood = (d, keys, now) => d.batch([...keys.map(k => d.prepare("DELETE FROM code_tries WHERE key = ?").bind(k)),
+                                           d.prepare("DELETE FROM code_tries WHERE last < ?").bind(now - 2 * 86400000)]);
+/* Its hash, not the address itself; an IPv6 customer has a whole /64. */
+async function tryKey(kind, request) {
+  const a = ipOf(request);
+  return kind + "|" + await sha256hex("try|" + (a.includes(":") ? net64(a) : a));
+}
+function net64(a) {
+  const [l, r] = a.toLowerCase().split("::"), left = l ? l.split(":") : [], right = r ? r.split(":") : [];
+  const all = r === undefined ? left : [...left, ...Array(Math.max(0, 8 - left.length - right.length)).fill("0"), ...right];
+  return all.slice(0, 4).map(x => x.replace(/^0+(?=.)/, "")).join(":");
+}
+
+function supportNote(d, now, actor, account, what, id) {
+  return [d.prepare("INSERT INTO support_log (t, actor, account_id, what, device_id) VALUES (?,?,?,?,?)").bind(now, actor, account, what.slice(0, 200), id || null),
+          d.prepare("DELETE FROM support_log WHERE t < ?").bind(now - SUPPORT_LOG_DAYS * 86400000)];
+}
+
+/* The customer: a code for the company, or the access taken back. */
+async function supportAllow(request, d, s, now) {
+  if (!allow(saveHits, String(s.account_id), now, SAVES_PER_HOUR)) return json({ error: "busy" }, 429);
+  const b = await smallJson(request);
+  if (!b || !(b.on || b.off)) return json({ error: "bad request" }, 400);
+  if (b.off) {
+    await d.batch([d.prepare("UPDATE accounts SET support_since = NULL, support_code = NULL, support_exp = NULL WHERE id = ?").bind(s.account_id),
+                   ...supportNote(d, now, s.account_id, s.account_id, "customer: ended")]);
+    logLine("support_ended", { account: s.account_id, by: s.account_id });
+    return json(await profile(d, s, now));
+  }
+  const no = (await profile(d, s, now)).no;
+  const code = Array.from(crypto.getRandomValues(new Uint8Array(8)), x => PAIR_ALPHABET[x & 31]).join("");
+  await d.batch([d.prepare("UPDATE accounts SET support_code = ?, support_exp = ? WHERE id = ?").bind(await supportHash(no, code), now + SUPPORT_CODE_MIN * 60000, s.account_id),
+                 ...supportNote(d, now, s.account_id, s.account_id, "customer: agreed, code made")]);
+  return json(Object.assign(await profile(d, s, now), { support_code: code }));       // shown now, never again
+}
+
+/* The company's side. */
+async function supportRoute(request, env, d, s, m, path, now) {
+  const pass = adminPass(env), open = !!pass && s.adm > now;
+  const view = async (o, x) => json(Object.assign({ on: !!pass, open: o, until: o ? s.adm : null, list: o ? await supportList(d) : [] }, x || {}));
+  if (m === "GET" && path === "/api/support") return await view(open);
+  if (m !== "POST") return json({ error: "not found" }, 404);
+  if (!pass) return json({ error: "off" }, 503);
+  const b = await smallJson(request);
+  if (!b) return json({ error: "bad request" }, 400);
+  if (path === "/api/support/unlock") {
+    let until = 0;
+    if (!b.off) {
+      const keys = [await tryKey("pass", request), "pass|account " + s.account_id];       // one address; and one account from many addresses
+      const t = [];
+      for (const k of keys) t.push(await tryCode(d, k, now));
+      if (t.some(x => !x.ok)) return json({ error: "wait", s: Math.max(...t.map(x => x.wait)) }, 429);
+      if (await sha256hex("adm|" + String(b.pass || "").trim()) !== await sha256hex("adm|" + pass)) {
+        logLine("support_pass_refused", { account: s.account_id });
+        const wait = Math.max(...t.map(x => x.wait));
+        return json(wait ? { error: "wait", s: wait } : { error: "pass", left: Math.min(...t.map(x => x.left)) }, wait ? 429 : 403);
+      }
+      await tryGood(d, keys, now);
+      until = now + ADMIN_HOURS * 3600000;
+    }
+    await d.prepare("UPDATE sessions SET adm = ? WHERE token_hash = ?").bind(until, s.token_hash).run();
+    s.adm = until;
+    return await view(until > now);
+  }
+  if (!open) return json({ error: "pass" }, 403);
+  if (path === "/api/support/open") {
+    const key = await tryKey("code", request), t = await tryCode(d, key, now);
+    if (!t.ok) return json({ error: "wait", s: t.wait }, 429);
+    const no = accountNoOf(b.no), code = pairCodeOf(b.code);
+    /* used up by the statement that checks it; an unknown number, a wrong and an old code answer the same */
+    const row = no && code ? await d.prepare("UPDATE accounts SET support_since = ?, support_code = NULL, support_exp = NULL " +
+      "WHERE acct_no = ? AND support_code = ? AND support_exp > ? RETURNING id").bind(now, no, await supportHash(no, code), now).first() : null;
+    if (!row) {
+      logLine("support_code_refused", { account: s.account_id });
+      return json(t.wait ? { error: "wait", s: t.wait } : { error: "code", left: t.left }, t.wait ? 429 : 403);
+    }
+    await tryGood(d, [key], now);
+    await d.batch(supportNote(d, now, s.account_id, row.id, "came in with a code"));
+    logLine("support_open", { account: row.id, by: s.account_id });
+    return await view(true, { no });
+  }
+  if (path === "/api/support/end") {
+    const row = await d.prepare("UPDATE accounts SET support_since = NULL, support_code = NULL, support_exp = NULL " +
+                                "WHERE acct_no = ? AND support_since IS NOT NULL RETURNING id").bind(accountNoOf(b.no)).first();
+    if (row) await d.batch(supportNote(d, now, s.account_id, row.id, "ended"));
+    return await view(true);
+  }
+  return json({ error: "not found" }, 404);
+}
+
+async function supportList(d) {
+  const rows = (await d.prepare("SELECT a.id, a.acct_no, a.email, a.support_since, c.name, c.phone, c.place FROM accounts a " +
+    "JOIN customers c ON c.id = a.customer_id WHERE a.support_since IS NOT NULL ORDER BY a.support_since DESC LIMIT 200").all()).results || [];
+  const dev = rows.length ? (await d.prepare("SELECT x.account_id, x.device_id AS id, st.seen, json_extract(st.state, '$.\"sys.name\"') AS name FROM device_access x " +
+    "JOIN accounts a ON a.id = x.account_id AND a.support_since IS NOT NULL LEFT JOIN device_state st ON st.device_id = x.device_id " +
+    "ORDER BY x.since, x.device_id").all()).results || [] : [];
+  return rows.map(r => ({ no: r.acct_no, email: r.email, name: r.name || "", phone: r.phone || "", place: r.place || "", since: r.support_since,
+                          devices: dev.filter(x => x.account_id === r.id).map(x => ({ id: x.id, name: x.name || "", seen: x.seen || null })) }));
+}
+
+/* A request with X-HF-As: the ordinary routes, for the customer's account. 403 "support" and
+   never 401: the company's own sign-in is good, only this customer is not open to it. */
+const SUPPORT_NOT = ["/auth/logout", "/api/me/delete", "/api/me/support", "/api/me/dev", "/api/fleet", "/api/fleet/rollout"];
+async function supportAs(request, env, d, own, m, path, now) {
+  const no = accountNoOf(request.headers.get("X-HF-As"));
+  if (!isAdmin(env, own) || !no) return json({ error: "support" }, 403);
+  if (!adminPass(env) || !(own.adm > now)) return json({ error: "support", why: "pass" }, 403);
+  const a = await d.prepare("SELECT id, customer_id, email FROM accounts WHERE acct_no = ? AND support_since IS NOT NULL").bind(no).first();
+  if (!a) return json({ error: "support", why: "ended" }, 403);
+  if (SUPPORT_NOT.includes(path)) return json({ error: "support", why: "not here" }, 403);
+  /* the developer mode is open there, also when customers need a code for it */
+  const s = { token_hash: own.token_hash, account_id: a.id, customer_id: a.customer_id, email: a.email, dev: Infinity, adm: 0, actor: own.account_id };
+  const copy = m === "POST" ? request.clone() : null;
+  const res = await signedIn(request, env, d, s, m, path, now);
+  if (copy && res.status === 200) {
+    const b = (await smallJson(copy)) || {}, id = (/^\/api\/device\/(HF-[0-9A-F]{6})\//.exec(path) || [])[1] || (typeof b.id === "string" ? b.id.slice(0, 9) : null);
+    const what = path.replace(/^\/api\/(device\/[^/]+\/)?/, "") + (typeof b.c === "string" ? " " + b.c : isObj(b.set) ? " " + Object.keys(b.set).join(" ") : "");
+    await d.batch(supportNote(d, now, own.account_id, a.id, what, id));
+  } else if (m === "GET" && path === "/api/me") {                       /* the app was opened; once an hour is enough */
+    const seen = await d.prepare("SELECT 1 AS x FROM support_log WHERE account_id = ? AND actor = ? AND what = 'looked' AND t > ?").bind(a.id, own.account_id, now - 3600000).first();
+    if (!seen) await d.batch(supportNote(d, now, own.account_id, a.id, "looked"));
+  }
+  return res;
+}
+
 /* ---------- automatic updates (2026-12-15, firmware 3.3) ----------
    Owner: off by default, the user may switch them on (ota.auto). Decided here, not on the
    feeder: by day, when the battery is warmer and somebody is up; a good battery; no feeding
@@ -2288,7 +2494,7 @@ async function deviceRoute(request, env, d, s, m, id, what, now) {
     try { b = await request.json(); } catch (e) { return json({ error: "json" }, 400); }
     if (!isObj(b) || !TERM_DAYS.includes(b.days)) return json({ error: "days", allowed: TERM_DAYS }, 400);
     await d.batch([d.prepare("INSERT INTO device_term_keep (device_id, days, by, changed) VALUES (?,?,?,?) ON CONFLICT(device_id) DO UPDATE SET " +
-                             "days = excluded.days, by = excluded.by, changed = excluded.changed").bind(id, b.days, s.account_id, nowS),
+                             "days = excluded.days, by = excluded.by, changed = excluded.changed").bind(id, b.days, doer(s), nowS),
                    ...termDayPrune(d, id, nowS)]);
     return json({ ok: true, keep: b.days });
   }
@@ -2462,11 +2668,11 @@ async function saveCfg(request, d, s, id, now, dev) {
     for (const [k, v] of Object.entries(b.set)) want[k] = [v, rev];
     const res = row
       ? await d.prepare("UPDATE device_cfg SET rev = ?, want = ?, changed = ?, changed_by = ? WHERE device_id = ? AND rev = ?")
-          .bind(rev, JSON.stringify(want), nowS, s.account_id, id, row.rev).run()
+          .bind(rev, JSON.stringify(want), nowS, doer(s), id, row.rev).run()
       : await d.prepare("INSERT OR IGNORE INTO device_cfg (device_id, rev, want, changed, changed_by) VALUES (?,?,?,?,?)")
-          .bind(id, rev, JSON.stringify(want), nowS, s.account_id).run();
+          .bind(id, rev, JSON.stringify(want), nowS, doer(s)).run();
     if (res.meta && res.meta.changes === 1) {
-      logLine("device_cfg", { id, rev, keys: Object.keys(b.set), account: s.account_id });
+      logLine("device_cfg", { id, rev, keys: Object.keys(b.set), account: doer(s) });
       return json({ cfg: cfgView(await d.prepare("SELECT * FROM device_cfg WHERE device_id = ?").bind(id).first()) });
     }
   }
@@ -2495,8 +2701,8 @@ async function sendCmd(request, d, s, id, now, dev) {
     .bind(id, nowS).first();
   if (q.n >= CMDS_WAITING_MAX) return json({ error: "queue" }, 429);
   const row = await d.prepare("INSERT INTO device_cmds (device_id, cmd, args, made_by, created, expires) VALUES (?,?,?,?,?,?) RETURNING id")
-    .bind(id, b.c, JSON.stringify(a), s.account_id, nowS, nowS + ttl).first();
-  logLine("device_cmd", { id, cmd: b.c, cmd_id: row.id, account: s.account_id });
+    .bind(id, b.c, JSON.stringify(a), doer(s), nowS, nowS + ttl).first();
+  logLine("device_cmd", { id, cmd: b.c, cmd_id: row.id, account: doer(s) });
   return json({ cmds: await cmdList(d, id) });
 }
 
@@ -2636,10 +2842,19 @@ const SCHEMA = [
      sign-in mails of a day (UTC) against Resend's daily limit. */
   "CREATE TABLE IF NOT EXISTS accounts (id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT NOT NULL UNIQUE, " +
     "customer_id INTEGER NOT NULL REFERENCES customers(id), google_sub TEXT UNIQUE, pair_code TEXT UNIQUE, " +
-    "created INTEGER NOT NULL, last_login INTEGER NOT NULL, pair_exp INTEGER)",
+    "created INTEGER NOT NULL, last_login INTEGER NOT NULL, pair_exp INTEGER, " +
+    "acct_no TEXT, support_code TEXT, support_exp INTEGER, support_since INTEGER)",
+  /* (2026-12-21) support access: the account's number, SHA-256 of the customer's code and its
+     end, since when the company may come in (NULL = it may not). code_tries: wrong codes and
+     passwords per address (tryCode); support_log: what the company did there. */
+  "CREATE UNIQUE INDEX IF NOT EXISTS accounts_by_no ON accounts (acct_no)",
+  "CREATE TABLE IF NOT EXISTS code_tries (key TEXT PRIMARY KEY, n INTEGER NOT NULL, until INTEGER NOT NULL, last INTEGER NOT NULL)",
+  "CREATE TABLE IF NOT EXISTS support_log (id INTEGER PRIMARY KEY AUTOINCREMENT, t INTEGER NOT NULL, actor INTEGER NOT NULL, " +
+    "account_id INTEGER NOT NULL, what TEXT NOT NULL, device_id TEXT)",
+  "CREATE INDEX IF NOT EXISTS support_log_by_account ON support_log (account_id, t)",
   "CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, " +
     "account_id INTEGER NOT NULL REFERENCES accounts(id), created INTEGER NOT NULL, expires INTEGER NOT NULL, " +
-    "dev INTEGER NOT NULL DEFAULT 0)",      // dev: until when (ms) the developer mode is unlocked
+    "dev INTEGER NOT NULL DEFAULT 0, adm INTEGER NOT NULL DEFAULT 0)",   // until when (ms) the developer mode / ADMIN_PASS is unlocked
   "CREATE INDEX IF NOT EXISTS sessions_by_account ON sessions (account_id)",
   "CREATE INDEX IF NOT EXISTS devices_by_customer ON devices (customer_id)",
   "CREATE TABLE IF NOT EXISTS login_codes (email TEXT PRIMARY KEY, code_hash TEXT NOT NULL, link_hash TEXT NOT NULL UNIQUE, " +
@@ -2729,7 +2944,10 @@ const ADDED_COLUMNS = [["device_keys", "key_enc", "TEXT"], ["device_keys", "pend
                        ["device_keys", "check_code", "TEXT"], ["accounts", "pair_exp", "INTEGER"],
                        /* 2026-12-15, firmware 3.3 and the app at /naprava/ */
                        ["device_state", "ready_until", "INTEGER NOT NULL DEFAULT 0"], ["device_watch", "touch", "INTEGER NOT NULL DEFAULT 0"],
-                       ["sessions", "dev", "INTEGER NOT NULL DEFAULT 0"]];
+                       ["sessions", "dev", "INTEGER NOT NULL DEFAULT 0"],
+                       /* 2026-12-21, support access */
+                       ["sessions", "adm", "INTEGER NOT NULL DEFAULT 0"], ["accounts", "acct_no", "TEXT"], ["accounts", "support_code", "TEXT"],
+                       ["accounts", "support_exp", "INTEGER"], ["accounts", "support_since", "INTEGER"]];
 async function migrateDeviceKeys(D) {
   for (const [table, col, type] of ADDED_COLUMNS) {
     try {
@@ -2869,7 +3087,7 @@ function cors(res, request) {
   res.headers.set("Access-Control-Allow-Origin", SITE_ORIGINS.includes(origin) ? origin : SITE_ORIGINS[0]);
   res.headers.set("Vary", "Origin");
   res.headers.set("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
-  res.headers.set("Access-Control-Allow-Headers", "Content-Type, Authorization");
+  res.headers.set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-HF-As");
   res.headers.set("Access-Control-Max-Age", "86400");
   return res;
 }

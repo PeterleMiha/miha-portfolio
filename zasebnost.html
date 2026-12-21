@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="sl">
+<head>
+<meta charset="UTF-8">
+<script>if (location.protocol === "http:" && !/^(localhost|127\.)/.test(location.hostname)) location.replace("https:" + location.href.slice(5));</script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HuntersFeeder – Zasebnost</title>
+<link rel="canonical" href="https://huntersfeeder.com/zasebnost.html">
+<meta name="description" content="Katere podatke HuntersFeeder hrani, zakaj, koliko časa in kako deluje dostop podpore do računa.">
+<meta name="theme-color" content="#0C110D">
+<link rel="icon" href="Slike/logo/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="Slike/logo/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="Slike/logo/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/topbar.css">
+<style>
+/* What we keep and for how long. The numbers are the Worker's own constants (worker/worker.js):
+   SESSION_DAYS, SYNC_KEEP_DAYS, TERM_DAYS, SUPPORT_CODE_MIN, SUPPORT_LOG_DAYS. Change one there,
+   change it here. Slovenian and English; the other languages show English. */
+body{margin:0;background:#0C110D;color:#EFEDE4;font:19px/1.6 'Instrument Sans',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+#langSelect,[hidden]{display:none!important}
+main{max-width:720px;margin:0 auto;padding:28px 20px 72px}
+h1,h2{font-family:'Bricolage Grotesque','Instrument Sans',system-ui,sans-serif;letter-spacing:-.015em;line-height:1.15}
+h1{font-size:clamp(32px,6.6vw,44px);font-weight:800;margin:0 0 12px}
+h2{font-size:24px;font-weight:700;margin:40px 0 8px}
+p{margin:0 0 12px;color:#CDD3C6}
+ul{margin:0 0 12px;padding-left:22px;color:#CDD3C6}
+li{margin:6px 0}
+b{color:#EFEDE4}
+a{color:#E9C37B} a:hover{color:#F5D89E}
+a:focus-visible{outline:3px solid #F5D89E;outline-offset:3px;border-radius:6px}
+.t{overflow-x:auto;margin:0 0 12px}
+table{width:100%;border-collapse:collapse;font-size:17.5px;color:#CDD3C6}
+th,td{text-align:left;vertical-align:top;padding:10px 14px 10px 0;border-top:1px solid rgba(255,255,255,.1)}
+th{color:#A3AC9F;font-weight:600;border-top:0}
+.d{color:#A3AC9F;font-size:16.5px}
+</style>
+</head>
+<body>
+<script src="js/topbar.js" data-page="privacy" data-select="#langSelect"></script>
+<select id="langSelect" aria-label="Jezik"><option value="sl">SL</option><option value="en">EN</option><option value="hr">HR</option><option value="it">IT</option><option value="de">DE</option></select>
+
+<main data-l="sl">
+<h1>Zasebnost</h1>
+<p>Kaj hranimo, zakaj in koliko časa. Podatkov ne prodajamo in na strani ni oglasnega ali analitičnega sledenja.</p>
+<p class="d">Upravljavec: Miha Peterle, HuntersFeeder, <a href="mailto:mihapeterlea@gmail.com">mihapeterlea@gmail.com</a>. Velja od 21. 12. 2026.</p>
+
+<h2>Kaj hranimo</h2>
+<div class="t"><table>
+<tr><th>Podatek</th><th>Zakaj</th><th>Koliko časa</th></tr>
+<tr><td><b>Račun:</b> e-pošta, ime, kraj, jezik, oznaka Google računa, če se prijaviš z njim</td><td>da ti račun deluje</td><td>dokler računa ne izbrišeš; e-poštni naslov, dokler ne zahtevaš izbrisa</td></tr>
+<tr><td><b>Prijava</b> v brskalniku</td><td>da se ne prijavljaš vsakič</td><td>30 dni ali do odjave</td></tr>
+<tr><td><b>Naprava:</b> stanje, nastavitve, krmljenja, baterija, signal</td><td>pregled in upravljanje na daljavo</td><td>zgodovina 400 dni</td></tr>
+<tr><td><b>Lokacija naprave</b></td><td>zemljevid; samo, če jo sam vklopiš</td><td>dokler je vklopljena; z izklopom jo izbrišemo</td></tr>
+<tr><td><b>Dnevnik delovanja</b> naprave</td><td>iskanje napak</td><td>7 dni; nastaviš lahko 1, 7 ali 31 dni</td></tr>
+<tr><td><b>Poročila o posodobitvah:</b> oznaka naprave, različica, baterija, napaka</td><td>da vidimo, ali posodobitev deluje</td><td>brez določenega roka; izbrišemo na zahtevo</td></tr>
+<tr><td><b>Povpraševanje z obrazca:</b> ime, e-pošta, telefon, kraj, sporočilo</td><td>da ti odgovorimo</td><td>dokler ne zahtevaš izbrisa</td></tr>
+</table></div>
+<p>Telefonske številke, PIN kartice SIM in geslo WiFi ostanejo v napravi in jih na splet ne pošiljamo. V dnevniku so številke zakrite, še preden zapustijo napravo.</p>
+
+<h2>Dostop podpore do tvojega računa</h2>
+<p>V tvoj račun vstopimo samo, če nam to sam dovoliš.</p>
+<ul>
+<li>V aplikaciji odpreš <b>Račun → Dostop za podporo</b>, se strinjaš in dobiš kodo. Velja 15 minut in deluje enkrat. Pošlješ nam jo skupaj s številko računa.</li>
+<li>Potem vidimo vse, kar vidiš v računu ti: ime, telefon, če je shranjen, kraj, e-pošto, naprave, zgodovino, dnevnik in lokacijo, če jo deliš.</li>
+<li>Spreminjamo lahko nastavitve in pošiljamo ukaze, tudi za krmljenje. Računa ne moremo izbrisati in ne vidimo tvoje prijave.</li>
+<li>Dostop velja, <b>dokler ga ne prekličeš</b> na isti strani. Preklic velja takoj. O posameznih vstopih te ne obveščamo.</li>
+<li>Vodimo zapis, kdaj smo v račun vstopili in kaj smo spremenili. Hranimo ga 12 mesecev; na zahtevo ti ga pošljemo.</li>
+</ul>
+
+<h2>Kdo podatke obdeluje za nas</h2>
+<ul>
+<li><b>Cloudflare:</b> strežnik in podatkovna baza računov in naprav.</li>
+<li><b>GitHub Pages:</b> spletna stran.</li>
+<li><b>Resend:</b> pošiljanje e-pošte. Če pri obrazcu odpove, sporočilo pošlje <b>Formspree</b>.</li>
+<li><b>Google:</b> prijava z Google računom, pisave na strani in odgovori pomočnika Bambi (Gemini). Vprašanja Bambiju in sporočilo z obrazca obdela umetna inteligenca, pri okvari Googla rezervni ponudnik. Pogovor z Bambijem dobimo tudi mi po e-pošti, zato vanj ne piši zaupnih podatkov.</li>
+<li><b>OpenStreetMap:</b> zemljevid. Ko odpreš stran z lokacijo, dobi del zemljevida, ki ga gledaš.</li>
+</ul>
+<p>Nekateri od teh ponudnikov podatke obdelujejo tudi zunaj Evropske unije.</p>
+
+<h2>Na kakšni podlagi</h2>
+<p>Račun in naprave: da ti storitev deluje, kot si jo naročil. Dostop podpore, lokacija in novice po e-pošti: tvoja privolitev, ki jo lahko kadar koli prekličeš. Poročila o posodobitvah: naš interes, da naprave varno delujejo.</p>
+
+<h2>Tvoje pravice</h2>
+<ul>
+<li>Vse podatke preneseš v <b>Račun → Moji podatki</b>, tam račun tudi izbrišeš.</li>
+<li>Za popravek, izbris povpraševanja, ugovor ali vprašanje piši na <a href="mailto:mihapeterlea@gmail.com">mihapeterlea@gmail.com</a>.</li>
+<li>Pritožiš se lahko pri <a href="https://www.ip-rs.si/" rel="noopener">Informacijskem pooblaščencu</a>.</li>
+</ul>
+</main>
+
+<main data-l="en" lang="en" hidden>
+<h1>Privacy</h1>
+<p>What we keep, why, and for how long. We do not sell data, and the site has no advertising or analytics tracking.</p>
+<p class="d">Controller: Miha Peterle, HuntersFeeder, <a href="mailto:mihapeterlea@gmail.com">mihapeterlea@gmail.com</a>. In force from 21 December 2026. The Slovenian text is the original.</p>
+
+<h2>What we keep</h2>
+<div class="t"><table>
+<tr><th>Data</th><th>Why</th><th>How long</th></tr>
+<tr><td><b>Account:</b> e-mail, name, place, language, the Google account's ID if you sign in with it</td><td>so your account works</td><td>until you delete the account; the e-mail address until you ask us to delete it</td></tr>
+<tr><td><b>Sign-in</b> in your browser</td><td>so you do not sign in every time</td><td>30 days or until you sign out</td></tr>
+<tr><td><b>Feeder:</b> state, settings, feedings, battery, signal</td><td>to see and manage it from afar</td><td>400 days of history</td></tr>
+<tr><td><b>The feeder's location</b></td><td>the map; only if you switch it on</td><td>while it is on; switching it off deletes it</td></tr>
+<tr><td><b>The feeder's log</b></td><td>to find faults</td><td>7 days; you can choose 1, 7 or 31</td></tr>
+<tr><td><b>Update reports:</b> feeder ID, version, battery, error</td><td>to see whether an update works</td><td>no set limit; deleted on request</td></tr>
+<tr><td><b>Contact form:</b> name, e-mail, phone, place, message</td><td>to answer you</td><td>until you ask us to delete it</td></tr>
+</table></div>
+<p>Phone numbers, the SIM's PIN and the WiFi password stay in the feeder and are not sent to the web. Numbers in the log are masked before they leave the feeder.</p>
+
+<h2>Support access to your account</h2>
+<p>We enter your account only if you let us in.</p>
+<ul>
+<li>In the app you open <b>Account → Support access</b>, agree, and get a code. It is valid for 15 minutes and works once. You send it to us with your account number.</li>
+<li>We then see everything you see in the account: name, phone if one is stored, place, e-mail, feeders, history, the log, and the location if you share it.</li>
+<li>We can change settings and send commands, feeding included. We cannot delete the account and we do not see your sign-in.</li>
+<li>The access stands <b>until you end it</b> on the same page. Ending it works at once. We do not notify you of each visit.</li>
+<li>We keep a record of when we came in and what we changed, for 12 months. We send it to you on request.</li>
+</ul>
+
+<h2>Who processes data for us</h2>
+<ul>
+<li><b>Cloudflare:</b> the server and the database of accounts and feeders.</li>
+<li><b>GitHub Pages:</b> the website.</li>
+<li><b>Resend:</b> sending e-mail. If it fails for the contact form, <b>Formspree</b> delivers the message.</li>
+<li><b>Google:</b> sign-in with a Google account, the site's fonts, and the answers of the assistant Bambi (Gemini). Questions to Bambi and messages from the form are processed by AI, by a spare provider when Google is down. We also get the conversation with Bambi by e-mail, so do not write anything confidential in it.</li>
+<li><b>OpenStreetMap:</b> the map. When you open the location page it learns which part of the map you look at.</li>
+</ul>
+<p>Some of these providers also process data outside the European Union.</p>
+
+<h2>On what basis</h2>
+<p>Account and feeders: to provide the service you asked for. Support access, location and news by e-mail: your consent, which you can withdraw at any time. Update reports: our interest in feeders working safely.</p>
+
+<h2>Your rights</h2>
+<ul>
+<li>Download everything under <b>Account → My data</b>; you can delete the account there too.</li>
+<li>For a correction, deleting an inquiry, an objection or a question write to <a href="mailto:mihapeterlea@gmail.com">mihapeterlea@gmail.com</a>.</li>
+<li>You can complain to the Slovenian <a href="https://www.ip-rs.si/en/" rel="noopener">Information Commissioner</a>.</li>
+</ul>
+</main>
+
+<script>
+(function () {
+  var sel = document.getElementById('langSelect'), l = 'sl';
+  function show(v) {
+    var sl = v === 'sl';
+    sel.value = v;
+    document.documentElement.lang = v;
+    document.title = 'HuntersFeeder – ' + (sl ? 'Zasebnost' : 'Privacy');
+    document.querySelector('main[data-l="sl"]').hidden = !sl;
+    document.querySelector('main[data-l="en"]').hidden = sl;
+  }
+  try { l = localStorage.getItem('hf_lang') || l; } catch (e) {}
+  if (['sl', 'en', 'hr', 'it', 'de'].indexOf(l) < 0) l = 'sl';
+  sel.addEventListener('change', function () { try { localStorage.setItem('hf_lang', this.value); } catch (e) {} show(this.value); });
+  show(l);
+})();
+</script>
+</body>
+</html>

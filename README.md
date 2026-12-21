@@ -265,6 +265,8 @@ Every page's top bar has an account button next to the menu: **Prijava** when si
 - **The old portal** (`js/portal.js`, `css/portal.css`) stays for one release at `racun.html?stari=1`; then it goes. `racun.html` itself stays as the sign-in. Linking a feeder, the profile and the data are pages of the app since 2026-12-16 (`naprava/#/menu/devices/add`, `#/menu/account`); the old `racun.html#/acct/…` addresses lead there.
 - **Cache:** GitHub Pages lets browsers keep `js/` and `css/` for 10 minutes. `racun.html` and `index.html` load `portal.js/css` and `chat.js/css` with `?v=<date+letter>`: **change that `v` whenever you change one of those files**, or a browser mixes the new page with the old script (2026-12-06: the page hung on *Nalagam …*).
 - **Real data only.** The invented demo account (`racun.html?demo`) was removed on 2026-12-06 so the owner tests with a real feeder; to try the portal without hardware use the simulator `tools/hf-sim.mjs` (below).
+- **Support access (2026-12-21).** The customer: *Meni → Račun → Dostop za podporo* gives the account number and a code (15 minutes, once). The company, signed in with an address from `ADMIN_EMAILS`: *Meni → Podpora*, the password `ADMIN_PASS`, the number and the code; from then on the customer's app opens with one tap, until either side ends it. How it is checked: the "support access" section of `worker/worker.js` and HuntersFeeder-V3 `docs/cloud.md` §16. What the customer is told: `zasebnost.html`.
+  - A third Worker secret, set like the two above: **`ADMIN_PASS`**, at least 12 characters. Missing or shorter = support access is off. **Never write it here, this repository is public.**
 - **Profile** (name, place; **no phone** since 2026-12-15, owner: "telefonska številka naj ne bo prikazana na spletu" - saving the profile also clears an old one), **e-mail settings** (language, news), **sign out** (here or everywhere), **download my data**, **delete the account**.
 
 The Worker does the work (the "customer accounts" section of `worker/worker.js`). D1 tables:
@@ -274,6 +276,7 @@ The Worker does the work (the "customer accounts" section of `worker/worker.js`)
 - `mail_count`: sign-in mails per day.
 - `device_keys`: SHA-256 of each paired feeder's own key. The key proves the feeder later; a wiped feeder (new key) cannot be taken over until its owner removes it in the portal. Since 3.1 also `key_enc`: the key itself, encrypted (AES-GCM) with the secret `DEVICE_KEY_WRAP`.
 - Firmware 3.1 sync (`POST /device/sync`, below): `device_access` (who sees a feeder: owner now, members later), `device_state` (last state), `device_samples` (battery, hopper, signal per contact, for the charts), `device_log` (feeds, jams, alarms …), `device_cfg` (settings the portal wants on the feeder), `device_cmds` (commands and their fate), `device_prefs` (portal-only notes). Kept 400 days. A feeder that is removed or moves to another account takes none of it along.
+- Support access (2026-12-21): `accounts` also has the account number and the hash of the customer's code, `sessions.adm` = until when `ADMIN_PASS` is unlocked, `code_tries` = wrong codes per address, `support_log` = what the company did in a customer's account (12 months).
 
 The first `accounts` table (#30, Google only, never used) is replaced automatically when it is empty. The log line is `schema_migrated`.
 
@@ -281,6 +284,7 @@ Limits:
 - 5 sign-in mails an hour per address, one a minute;
 - 50 sign-in mails a day in all (Resend free: 100 a day, shared with the contact form; update reports may use at most 30);
 - 5 wrong codes, then the code is void;
+- support access, codes and the company's password: 3 tries, 5 minutes, 3 tries, 15 minutes, 3 tries, a day, per IP (kept in D1);
 - 20 mail requests and 30 code tries an hour per IP;
 - 10 pairings an hour per feeder.
 

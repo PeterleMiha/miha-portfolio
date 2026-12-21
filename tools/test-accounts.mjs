@@ -1841,6 +1841,165 @@ console.log("the developer code and the company's list (DEV_CODE, ADMIN_EMAILS)"
   env = envBefore;
 }
 
+console.log("support access: the company in a customer's account (ADMIN_PASS, account number, a 15 min code)");
+{
+  freshIp();
+  const envBefore = env, PASS = "Hrast in jelen 1987";
+  env = Object.assign({}, env, { DEVICE_REPORT_KEY: KEY_HEX, DEVICE_KEY_WRAP: WRAP_HEX, ADMIN_EMAILS: "Pod.Jetje@gmail.com", ADMIN_PASS: undefined, DEV_CODE: "Srna-42" });
+  const cu = (await mailLogin("stranka@example.si")).json, other = (await mailLogin("druga@example.si")).json, co = (await mailLogin("podjetje@gmail.com")).json;
+  const his = (m, p, body) => call(m, p, { token: cu.token, body });
+  const us = (m, p, body) => call(m, p, { token: co.token, body });
+  const f = feeder("HF-00CC01", "9"), P = "/api/device/HF-00CC01";
+  await pairOk(f, cu.token);
+  await sync(f, { fw: "3.4.0", state: { "cloud.sync_min": 15, "sys.name": "Hrastov rob", "cloud.share_pos": true, "gnss.lat": 46.1, "gnss.lon": 14.5 } });
+  await his("POST", "/api/me", { name: "Stranka Prva", phone: "+386 41 000 000", place: "Kras" });
+  const st = r => r.status + " " + ((r.json && r.json.error) || "");
+  let r, me = (await his("GET", "/api/me")).json;
+  const no = me.no, id = env.DB.q("SELECT id FROM accounts WHERE acct_no = ?", no)[0].id;
+  const as = (m, p, body, n = no, token = co.token) => call(m, p, { token, body, headers: { "X-HF-As": n } });
+
+  /* the number */
+  ok(/^[1-9]\d{7}$/.test(no) && (await his("GET", "/api/me")).json.no === no && me.support.since === null && me.support.exp === null, "every account has a number of its own, always the same", me.support);
+  ok((await call("GET", "/api/me", { token: other.token })).json.no !== no && env.DB.q("SELECT COUNT(*) AS n, COUNT(DISTINCT acct_no) AS u FROM accounts WHERE acct_no IS NOT NULL").every(x => x.n === x.u), "no two alike");
+  ok((await us("GET", "/api/me")).json.admin === true, "ADMIN_EMAILS goes by mailbox: Gmail's dots do not matter");
+
+  /* without the company's password there is no support at all */
+  r = await us("GET", "/api/support");
+  ok(r.status === 200 && r.json.on === false && r.json.open === false && st(await us("POST", "/api/support/unlock", { pass: "" })) === "503 off", "no ADMIN_PASS: off", r.json);
+  env = Object.assign({}, env, { ADMIN_PASS: "kratko" });
+  ok((await us("GET", "/api/support")).json.on === false && st(await us("POST", "/api/support/unlock", { pass: "kratko" })) === "503 off", "a short ADMIN_PASS: off too");
+  env = Object.assign({}, env, { ADMIN_PASS: PASS });
+  for (const [m, p, b] of [["GET", "/api/support"], ["POST", "/api/support/unlock", { pass: PASS }], ["POST", "/api/support/open", { no, code: "AAAAAAAA" }], ["POST", "/api/support/end", { no }]])
+    ok(st(await call(m, p, { token: other.token, body: b })) === "404 not found", "a customer who tries " + p + ": 404, also with the right password");
+  ok(st(await us("POST", "/api/support/open", { no, code: "AAAAAAAA" })) === "403 pass" && st(await as("GET", "/api/me")) === "403 support", "before the password: no code can be tried, no account opened");
+  r = await us("GET", "/api/support");
+  ok(r.json.on === true && r.json.open === false && r.json.list.length === 0, "and no list", r.json);
+
+  /* the password, with the waits */
+  ok(st(r = await us("POST", "/api/support/unlock", { pass: "nekaj drugega" })) === "403 pass" && r.json.left === 2, "a wrong password: two tries left", r.json);
+  r = await us("POST", "/api/support/unlock", { pass: " " + PASS + " " });
+  ok(r.status === 200 && r.json.open === true && r.json.until > Date.now() + 11 * 3600000, "the password: open for 12 hours", r.json);
+  ok(st(await as("GET", "/api/me")) === "403 support" && st(await as("GET", P)) === "403 support", "a customer who has not let us in stays closed");
+
+  /* the code */
+  r = await his("POST", "/api/me/support", { on: 1 });
+  const code = r.json.support_code;
+  ok(r.status === 200 && /^[0-9A-HJKMNP-TV-Z]{8}$/.test(code) && r.json.support.exp > Date.now() + 14 * 60000 && r.json.support.exp <= Date.now() + 15 * 60000, "the customer gets a code for 15 minutes", r.json.support);
+  ok(!JSON.stringify((await his("GET", "/api/me")).json).includes(code) && !JSON.stringify(env.DB.q("SELECT * FROM accounts")).includes(code), "shown once, kept only as a hash");
+  ok(st(await as("GET", "/api/me")) === "403 support", "a code alone opens nothing");
+  const second = (await his("POST", "/api/me/support", { on: 1 })).json.support_code;
+  ok(st(r = await us("POST", "/api/support/open", { no, code })) === "403 code" && r.json.left === 2, "a new code voids the one before", r.json);
+  shift += 16 * 60000;
+  ok(st(await us("POST", "/api/support/open", { no, code: second })) === "403 code", "after 15 minutes it is void");
+
+  /* wrong codes from one address: 3, 5 min, 3, 15 min, 3, a day */
+  freshIp();
+  const guess = n => us("POST", "/api/support/open", { no, code: "0000000" + n });
+  let live = (await his("POST", "/api/me/support", { on: 1 })).json.support_code;
+  const tri = async () => { const a = []; for (let i = 0; i < 3; i++) a.push(await guess(i)); return a.map(x => x.status + (x.json.left !== undefined ? ":" + x.json.left : "") + (x.json.s ? ">" + x.json.s : "")).join(" "); };
+  ok((r = await tri()) === "403:2 403:1 429>300", "three wrong codes: five minutes", r);
+  ok(st(await us("POST", "/api/support/open", { no, code: live })) === "429 wait", "the right one has to wait as well");
+  worker = await load();
+  ok(st(await us("POST", "/api/support/open", { no, code: live })) === "429 wait", "a new Worker instance remembers it");
+  { const was = ip; freshIp(); ok(st(await guess(1)) === "403 code", "another address has tries of its own"); ip = was; }
+  shift += 301000;
+  ok((r = await tri()) === "403:2 403:1 429>900", "three more: fifteen minutes", r);
+  shift += 901000;
+  ok((r = await tri()) === "403:2 403:1 429>86400", "three more: a day", r);
+  shift += 23 * 3600000;
+  live = (await his("POST", "/api/me/support", { on: 1 })).json.support_code;
+  await us("POST", "/api/support/unlock", { pass: PASS });
+  ok(st(await us("POST", "/api/support/open", { no, code: live })) === "429 wait", "23 hours later: still");
+  shift += 3700000;
+  await us("POST", "/api/support/unlock", { pass: PASS });
+  live = (await his("POST", "/api/me/support", { on: 1 })).json.support_code;
+  ok((await guess(1)).json.left === 2, "a day later it starts from the beginning");
+  freshIp();
+  const many = await Promise.all(Array.from({ length: 12 }, (_, i) => guess(i % 8)));
+  ok(many.filter(x => x.status === 403).length === 2 && many.filter(x => x.status === 429).length === 10, "twelve at once count one by one", many.map(x => x.status));
+  { const a = ip; ip = "2001:db8:1:2::7"; await guess(1); ip = "2001:0db8:1:2:aaaa:bbbb:cccc:1"; ok((await guess(1)).json.left === 1, "an IPv6 /64 is one address"); ip = a; }
+  ok(!JSON.stringify(env.DB.q("SELECT * FROM code_tries")).includes("2001"), "no address is kept, only its hash");
+
+  /* in */
+  freshIp();
+  ok(st(await us("POST", "/api/support/open", { no: "12345678", code: live })) === "403 code", "somebody else's number with a good code: as a wrong code");
+  r = await us("POST", "/api/support/open", { no: no.slice(0, 4) + "-" + no.slice(4), code: live.slice(0, 4).toLowerCase() + " " + live.slice(4) });
+  ok(r.status === 200 && r.json.no === no && r.json.list.length === 1, "the number and the code: in", r.json);
+  ok(r.json.list[0].name === "Stranka Prva" && r.json.list[0].email === "stranka@example.si" && r.json.list[0].phone === "+386 41 000 000" && r.json.list[0].devices[0].id === f.id && r.json.list[0].devices[0].name === "Hrastov rob", "the list says who it is and which feeders", r.json.list[0]);
+  ok(st(await us("POST", "/api/support/open", { no, code: live })) === "403 code", "the code works once");
+  me = (await as("GET", "/api/me")).json;
+  ok(me.email === "stranka@example.si" && me.place === "Kras" && me.acting === true && me.admin === false && me.dev.open === true && me.dev.need === true, "the customer's profile, whole; the developer mode open without its code", me.dev);
+  ok((await his("GET", "/api/me")).json.dev.open === false, "the customer's own stays locked");
+  r = await as("GET", "/api/devices");
+  ok(r.json.devices.length === 1 && r.json.devices[0].name === "Hrastov rob" && r.json.devices[0].pos.length === 2 && r.json.devices[0].role === "owner", "the feeder with its name and place, as its owner sees it", r.json.devices[0]);
+  ok((await as("GET", P)).status === 200 && (await as("GET", P + "/term")).status === 200 && (await as("GET", P + "/termdays")).status === 200 && (await as("GET", P + "/now")).status === 200, "the feeder and its terminal");
+  ok((await us("GET", P)).status === 404, "without the header it stays the company's own account: 404");
+  ok((await as("POST", P + "/cfg", { set: { "cloud.sync_min": 30 } })).status === 200 && (await as("POST", P + "/cmd", { c: "log.get", a: { k: "ram" } })).status === 200, "settings and commands");
+  const coId = env.DB.q("SELECT id FROM accounts WHERE email = 'podjetje@gmail.com'")[0].id;
+  ok(env.DB.q("SELECT made_by FROM device_cmds WHERE device_id = ? ORDER BY id DESC", f.id)[0].made_by === coId && env.DB.q("SELECT changed_by FROM device_cfg WHERE device_id = ?", f.id)[0].changed_by === coId, "written down as the company's, not the customer's");
+  ok((await as("POST", "/api/me", { place: "Kras 2" })).json.place === "Kras 2" && (await us("GET", "/api/me")).json.place !== "Kras 2", "the profile that changes is the customer's");
+  await as("GET", "/api/me");
+  const log = env.DB.q("SELECT what, device_id, actor FROM support_log WHERE account_id = ? ORDER BY id", id);
+  ok(log.filter(x => x.what === "looked").length === 1 && log.some(x => x.what === "cfg cloud.sync_min" && x.device_id === f.id && x.actor === coId) && log.some(x => x.what === "cmd log.get") && log.some(x => x.what === "customer: agreed, code made" && x.actor === id), "the record: who, what, on which feeder", log.map(x => x.what));
+
+  /* what is not in there */
+  for (const [m, p, b] of [["POST", "/api/me/delete", { confirm: "stranka@example.si" }], ["POST", "/auth/logout", { all: true }], ["POST", "/api/me/support", { on: 1 }], ["POST", "/api/me/support", { off: 1 }], ["GET", "/api/fleet"], ["POST", "/api/me/dev", { off: 1 }]])
+    ok(st(await as(m, p, b)) === "403 support", "not from there: " + m + " " + p);
+  ok(st(await as("GET", "/api/support")) === "404 not found" && (await his("GET", "/api/me")).status === 200, "nor the company's list; the customer is still signed in");
+
+  /* who may not */
+  ok(st(await as("GET", "/api/me", undefined, no, other.token)) === "403 support" && st(await as("GET", "/api/me", undefined, no, cu.token)) === "403 support", "another customer with the header: 403");
+  ok(st(await as("GET", "/api/me", undefined, "")) === "403 support" && st(await as("GET", "/api/me", undefined, "1 OR 1=1")) === "403 support" && st(await as("GET", "/api/me", undefined, (await call("GET", "/api/me", { token: other.token })).json.no)) === "403 support", "a bad number, or a customer who did not let us in: 403");
+  const co2 = (await mailLogin("podjetje@gmail.com")).json;
+  r = await as("GET", "/api/me", undefined, no, co2.token);
+  ok(st(r) === "403 support" && r.json.why === "pass", "another sign-in of ours needs the password again", r.json);
+  { const e = env; env = Object.assign({}, env, { ADMIN_EMAILS: "nekdo@example.si" }); ok(st(await as("GET", "/api/me")) === "403 support" && st(await us("GET", "/api/support")) === "404 not found", "out of ADMIN_EMAILS: out at once"); env = e; }
+  shift += 12 * 3600000 + 1000;
+  r = await as("GET", "/api/me");
+  ok(st(r) === "403 support" && r.json.why === "pass", "twelve hours later: the password again", r.json);
+  await us("POST", "/api/support/unlock", { pass: PASS });
+  ok((await as("GET", "/api/me")).status === 200, "then the customer opens without a new code");
+
+  /* the end */
+  ok((await his("GET", "/api/me")).json.support.since > 0, "the customer sees that we may come in");
+  r = await his("POST", "/api/me/support", { off: 1 });
+  ok(r.json.support.since === null && st(await as("GET", P)) === "403 support" && (await us("GET", "/api/support")).json.list.length === 0, "the customer ends it: closed at the next request");
+  const c3 = (await his("POST", "/api/me/support", { on: 1 })).json.support_code;
+  await us("POST", "/api/support/open", { no, code: c3 });
+  ok((await as("GET", P)).status === 200 && (await us("POST", "/api/support/end", { no })).json.list.length === 0 && st(await as("GET", P)) === "403 support", "or we do");
+  const c4 = (await his("POST", "/api/me/support", { on: 1 })).json.support_code;
+  await us("POST", "/api/support/open", { no, code: c4 });
+  await us("POST", "/api/support/unlock", { off: 1 });
+  ok(st(await as("GET", P)) === "403 support" && (await us("GET", "/api/support")).json.open === false, "locked by hand: closed");
+
+  /* the password's own waits hold for the account from every address */
+  const seq = [];
+  for (let i = 0; i < 4; i++) { freshIp(); seq.push((await us("POST", "/api/support/unlock", { pass: "ugibam " + i })).status); }
+  ok(seq.join() === "403,403,429,429" && (await us("POST", "/api/support/unlock", { pass: PASS })).status === 429, "wrong passwords from many addresses are counted together", seq);
+  shift += 301000;
+  ok((await us("POST", "/api/support/unlock", { pass: PASS })).status === 200, "five minutes later the right one is good");
+  await his("POST", "/api/me/delete", { confirm: "stranka@example.si" });
+  ok(st(await as("GET", "/api/me")) === "403 support" && (await us("GET", "/api/support")).json.list.length === 0, "a deleted account: gone from the list");
+  ok(/X-HF-As/.test((await call("OPTIONS", "/api/me")).headers.get("Access-Control-Allow-Headers")), "the browser may send the header");
+  env = envBefore;
+}
+
+console.log("a database from before support access gets its columns");
+{
+  freshIp();
+  const save = { worker, env }, db1 = d1();
+  ["CREATE TABLE customers (id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT NOT NULL UNIQUE, name TEXT, phone TEXT, place TEXT, lang TEXT, news INTEGER NOT NULL DEFAULT 0, first_seen INTEGER NOT NULL, last_seen INTEGER NOT NULL, note TEXT)",
+   "CREATE TABLE accounts (id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT NOT NULL UNIQUE, customer_id INTEGER NOT NULL REFERENCES customers(id), google_sub TEXT UNIQUE, pair_code TEXT UNIQUE, created INTEGER NOT NULL, last_login INTEGER NOT NULL, pair_exp INTEGER)",
+   "CREATE TABLE sessions (token_hash TEXT PRIMARY KEY, account_id INTEGER NOT NULL REFERENCES accounts(id), created INTEGER NOT NULL, expires INTEGER NOT NULL, dev INTEGER NOT NULL DEFAULT 0)",
+   "INSERT INTO customers (id, email, first_seen, last_seen) VALUES (1, 'stari@example.si', 1, 1)",
+   "INSERT INTO accounts (id, email, customer_id, created, last_login) VALUES (1, 'stari@example.si', 1, 1, 1)"].forEach(q => db1.exec(q));
+  worker = await load(); env = { DB: db1, RESEND_API_KEY: "re", NOTIFY_FROM: VERIFIED };
+  const s = (await mailLogin("stari@example.si")).json;
+  const r = await call("GET", "/api/me", { token: s && s.token });
+  ok(r.status === 200 && /^\d{8}$/.test(r.json.no) && r.json.since === 1, "the old account signs in and has a number", r.json);
+  ({ worker, env } = save);
+}
+
 console.log("automatic updates: by day, a good battery, no feeding soon, only what is released");
 {
   freshIp();

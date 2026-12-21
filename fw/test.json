@@ -1,14 +1,14 @@
 {
   "product": "HuntersFeeder",
-  "ver": "3.4.0-test4",
-  "file": "HuntersFeeder-3.4.0-test4.hfu",
-  "size": 1376041,
-  "sha256": "2c42ec4d6c3294b981598317b1361a48f4ee4fe9de93ac2a5feba7494bfdf3e8",
-  "date": "2026-12-18",
+  "ver": "3.5.0-test1",
+  "file": "HuntersFeeder-3.5.0-test1.hfu",
+  "size": 1408985,
+  "sha256": "d1ebe5fdcced481b46add36e9fc061db8aae2c814944735fc80b71a5ffd6e168",
+  "date": "2026-12-21",
   "key": 1,
   "notes": {
-    "sl": "Kot test3, poleg tega: pričakovani odgovori modema niso več napake; dnevnik pove razlog bujenja in povzetek; ista napaka se ne shrani ob vsakem bujenju; pod 20 % en SMS.",
-    "en": "As test3, plus: expected modem answers are no longer faults; each log says why it woke and sums up; the same error is not saved at every wake; under 20 % one SMS."
+    "sl": "Preizkusi: prenos podatkov kot datoteka, koda računa v aplikaciji (Meni → Spletni račun), nov prvi zagon po ponastavitvi, SMS s polnilno kodo čaka na omrežje.",
+    "en": "To test: moving data as a file, the account code in the app (Menu → Web account), the new first run after a factory reset, a top-up SMS waits for the network."
   },
   "test": true
 }

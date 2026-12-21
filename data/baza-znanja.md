@@ -794,7 +794,8 @@ Brez obljubljenih datumov. Vrstni red se lahko spremeni.
   @siol.net) pride koda po e-pošti. Račun je brezplačen. Aplikacija je enaka kot na krmilniku:
   Pregled, Krmljenje, Lokacija (če je vklopljena), Statistika, Meni.
   - **Povezovanje:** Poveži napravo → **Ustvari kodo** (8 znakov, npr. K7Q2-M9XD, velja 30 minut), nato s
-    telefona lastnika SMS **KODA K7Q2-M9XD** na številko krmilnika. Krmilnik odgovori s šestmestno
+    telefona lastnika SMS **KODA K7Q2-M9XD** na številko krmilnika. S programom 3.5 ali novejšim jo lahko vpišeš
+    tudi v aplikaciji na krmilniku: **Meni → Spletni račun**. Krmilnik odgovori s šestmestno
     **kontrolno številko**; ista se pojavi na spletu pod »Čaka na tvojo potrditev« – **Potrdi** samo, če
     se ujemata (zaščita, da se nihče ne more z ugibanjem kod povezati na tuj račun).
   - **Krmilnik večino časa spi.** Na splet pogleda sam vsakih 15, 30 ali 60 minut ali vsakih 5 ur (Meni →

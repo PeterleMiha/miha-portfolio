@@ -328,7 +328,8 @@ The menu (burger, top right) has these items. Names in Slovenian, then English:
     updates can be switched on; they are off at first.
 - Linking a feeder to the account (software 3.1 or newer): sign in, "Poveži napravo" ->
   "Ustvari kodo" (Make a code: 8 characters, e.g. K7Q2-M9XD, valid 30 minutes), then send the
-  feeder the SMS "KODA <code>" (English "CODE <code>") from the owner's phone. The feeder
+  feeder the SMS "KODA <code>" (English "CODE <code>") from the owner's phone. With software 3.5
+  or newer the code can also be typed in the feeder's own app: Meni -> Spletni račun. The feeder
   replies with a six-digit check number; the same number appears on the website under "Čaka na
   tvojo potrditev" - tap "Potrdi" (Confirm) only if they match, "Zavrni" (Refuse) for a feeder
   you do not know. This is so nobody can join someone else's account by guessing codes.

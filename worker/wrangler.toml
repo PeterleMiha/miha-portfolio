@@ -21,6 +21,10 @@ GOOGLE_CLIENT_ID = "148331139476-g951rr8a9r4v0riijikobkmnibgkgr3s.apps.googleuse
 [observability]
 enabled = true
 
+# Every night at 02:17 UTC: what is past its time goes (worker.js cleanUp).
+[triggers]
+crons = ["17 2 * * *"]
+
 # Optional (2026-12-06, plan B4): a D1 database for feeder reports, customers and
 # inquiries with their AI drafts. Create it once (Cloudflare -> Storage & Databases ->
 # D1 -> Create, name "huntersfeeder"), paste its database_id below and remove the #
@@ -31,8 +35,8 @@ binding = "DB"
 database_name = "huntersfeeder"
 database_id = "90cfc0e9-f6c0-4d4d-877d-c6e959b6e08f"
 
-# Bambi's fallback models (worker.js askAI): gemini-2.5-flash, then gemini-2.5-flash-lite
-# (same GEMINI_API_KEY, its own quota). Optional: secret GROQ_API_KEY. Cloudflare Workers AI
+# Bambi's models (worker.js GEMINI_MODELS): three Gemini Flash-Lite, one after the other
+# (same GEMINI_API_KEY, each its own quota). Optional: secret GROQ_API_KEY. Cloudflare Workers AI
 # is NOT bound (2026-12-06): the deploy token may lack the permission, which would stop the
 # whole deploy, and the knowledge (~25k tokens) does not fit its 70B model anyway. To try it:
 # [ai]

@@ -816,6 +816,59 @@ ok(/91 %/.test(ub[0]) && /91 %/.test(ub[1]), "the page follows the download", ub
 ub = await both(1000000);
 ok(/preizkuša/.test(ub[0]) && /preizkuša/.test(ub[1]), "all of it: both say that the new version is being tested", ub);
 
+print("the sliders tell the truth; nothing foreign runs in the page");
+{
+  const co = await k.login("podjetje@example.si"), page = async token => {
+    const cx = await br.newContext({ viewport: { width: 1200, height: 900 }, locale: "sl-SI" });
+    await cx.addInitScript(t => { localStorage.setItem("hf_session", JSON.stringify({ t, exp: Date.now() + 864e5 })); localStorage.setItem("hf_lang", "sl"); }, token);
+    await k.route(cx);
+    const q = await cx.newPage();
+    q.on("pageerror", e => errors.push("sliders: " + e));
+    await q.goto(k.BASE + "/naprava/"); await q.waitForTimeout(1800);
+    return q;
+  };
+  const f = await k.feeder("HF-0C0003", co.token, "3.4.0");
+  let q = await page(co.token);
+  const go2 = async r => { await q.evaluate(x => { location.hash = "#" + x; }, r); await q.waitForTimeout(700); };
+  const sl = n => q.evaluate(n => { const e = document.querySelector("#" + n + "sld"); return { v: +e.value, max: +e.max, off: e.disabled, l: document.querySelector("#" + n + "val").textContent, a: e.getAttribute("aria-label") }; }, n);
+  await go2("/feeding");
+  let r = [await sl("dusk"), await sl("run"), await sl("speed")];
+  ok(r.every(x => x.off && x.l === "–" && x.a), "a feeder that has said nothing yet: no value, sliders off, each with a name", r);
+  Object.assign(f.s.cfg, { "sched.mode": "dusk", "sched.enabled": true, "sched.dusk_offset_min": 300, "sched.run_ms": 45000, "motor.speed_pct": 63 });
+  await f.session(true);
+  await q.reload(); await q.waitForTimeout(1800); await go2("/feeding");
+  r = [await sl("dusk"), await sl("run"), await sl("speed")];
+  ok(r[0].l === "+5h 00min" && r[0].v === 300 && r[0].max === 360 && r[1].l === "45s" && r[1].v === 20 && r[2].l === "63%" && !r[0].off, "values beyond the slider: the label says the real one", r);
+  await q.locator("#runsld").scrollIntoViewIfNeeded();
+  const n = sent.length, bx = await q.locator("#runsld").boundingBox(), y = bx.y + bx.height / 2;
+  await q.mouse.move(bx.x + bx.width - 17, y); await q.mouse.down(); await q.mouse.move(bx.x + bx.width / 2, y, { steps: 5 }); await q.mouse.up(); await q.waitForTimeout(1200);
+  await f.session(true);
+  r = await sl("run");
+  ok(r.v < 14 && r.v > 7 && f.s.cfg["sched.run_ms"] === r.v * 1000, "dragged with the mouse: saved", [r, f.s.cfg["sched.run_ms"], n]);
+  f.s.cfg["sched.run_ms"] = 2000; await f.session(true);
+  ok(await q.waitForFunction(() => document.querySelector("#runsld").value === "2" && document.activeElement.id === "runsld", null, { timeout: 20000 }).then(() => true, () => false),
+     "and it follows the feeder again, although it still has the focus", await sl("run"));
+  const x = await q.evaluate(async () => {
+    window.__x = 0;
+    const d = document.createElement("div"); d.innerHTML = '<img src="/none.png" onerror="window.__x=1">'; document.body.appendChild(d);
+    const s = document.createElement("script"); s.textContent = "window.__x=2"; document.body.appendChild(s);
+    await new Promise(r => setTimeout(r, 300));
+    return [window.__x, await fetch("https://example.org/", { mode: "no-cors" }).then(() => "out", () => "stopped")];
+  });
+  ok(x[0] === 0 && x[1] === "stopped", "a foreign script does not run, and nothing goes to a foreign address", x);
+
+  /* the company: a release only after the password */
+  k.env.ADMIN_PASS = "Hrast in jelen 1987";
+  await k.call("POST", "/api/me/dev", { token: co.token, body: { code: "Srna-42" } });
+  await q.reload(); await q.waitForTimeout(1800); await go2("/menu/fleet");
+  ok(await q.locator('#flroll a[href="#/menu/support"]').count() === 1 && await q.locator("#flroll [data-stage]:not([disabled])").count() === 0, "all feeders: the release buttons are locked, with a way to the password");
+  await q.screenshot({ path: path.join(outDir, "40-fleet-locked.png") });
+  await k.call("POST", "/api/support/unlock", { token: co.token, body: { pass: "Hrast in jelen 1987" } });
+  await go2("/menu/support"); await go2("/menu/fleet");
+  ok(await q.locator("#flroll a").count() === 0 && await q.locator("#flroll [data-stage]:not([disabled])").count() >= 4, "with the password: open");
+  await q.context().close();
+}
+
 ok(errors.length === 0, "no script errors", errors);
 await br.close(); k.close();
 print(`\n${pass} passed, ${fail} failed  (screenshots: ${outDir})`);

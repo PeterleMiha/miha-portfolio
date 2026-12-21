@@ -13,6 +13,11 @@ on:
     paths: ['worker/**', 'tools/test-accounts.mjs', '.github/workflows/deploy-worker.yml']
   workflow_dispatch:
 
+# Only reads the repository. Actions by commit, not by tag: a tag can be moved to other code,
+# and this job holds the Cloudflare token.
+permissions:
+  contents: read
+
 concurrency:
   group: deploy-worker
   cancel-in-progress: false
@@ -22,7 +27,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262      # v4.4.0
 
       - name: Check that the Cloudflare secrets exist
         env:
@@ -39,7 +44,7 @@ jobs:
 
       # The customer-account routes run against a local D1 (node:sqlite, Node 22.13+),
       # a mail catcher and a fake Google key. A failure stops here, before anything is deployed.
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020    # v4.4.0
         with:
           node-version: 24
 
@@ -47,7 +52,7 @@ jobs:
         run: node tools/test-accounts.mjs
 
       - name: Deploy to Cloudflare
-        uses: cloudflare/wrangler-action@v3
+        uses: cloudflare/wrangler-action@9681c2997648301493e78cacbfb790a9f19c833f   # v3.9.0
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

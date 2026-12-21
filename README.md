@@ -120,8 +120,12 @@ The Worker holds your Gemini key so it never appears in your website.
   Switzerland should use the paid tier. Paid Flash is extremely cheap (fractions of a
   cent per chat). Worth checking before a full commercial launch.
 - **Costs:** GitHub Pages free (site under 1 GB, 100 GB/month traffic), Cloudflare
-  Workers free (100,000 requests/day), Gemini free tier (~1,500 chats/day). Plenty
-  for a product landing page.
+  Workers free (100,000 requests/day), Gemini free tier. Google no longer publishes how many
+  answers a day that is: see https://aistudio.google.com/rate-limit (per model; ours are the
+  `GEMINI_MODELS` in `worker/worker.js`).
+- **How much a visitor may ask** (`AI_...` in `worker/worker.js`): 3 questions a minute, after 10 in a
+  row 10 minutes of rest, 40 a day; one address 15 a minute and 150 a day; everybody together 500 a
+  day. The contact form's helpers count apart, and the form is sent whatever the limits say.
 
 ---
 
@@ -193,6 +197,8 @@ Both the contact form and every Bambi conversation are sent by the Worker
 through [Resend](https://resend.com) — free: 3,000 emails a month, max 100 a day
 (Formspree free: 50 a month). If the Worker cannot send (no key, daily cap,
 error), the browser falls back to Formspree automatically, so nothing is lost.
+The 100 a day are shared out: sign-in codes 50 (at most 30 to addresses without an account), feeder
+reports 20, contact form 12, reply drafts 8, Bambi conversations 10 (more of those are dropped).
 
 One-time setup:
 1. Sign up at resend.com **with mihapeterlea@gmail.com** — without your own
@@ -219,7 +225,7 @@ Reports are signed (HMAC). One-time setup, on the PC with the release key:
    Never put the value in a file or a chat.
 
 Without the secret, reports are still taken and mailed, marked "NEPREVERJEN"
-(unchecked). Limits: 30 reports and 6 mails an hour per feeder, 60 report mails a day.
+(unchecked). Limits: 30 reports and 6 mails an hour per feeder, 20 report mails a day.
 Logs: Cloudflare → huntersfeeder → Logs (`device_report`, `device_report_refused`; pairing: `device_paired`, `device_pair_refused`).
 
 ### AI reply drafts and customer records
@@ -267,13 +273,14 @@ Every page's top bar has an account button next to the menu: **Prijava** when si
 - **Real data only.** The invented demo account (`racun.html?demo`) was removed on 2026-12-06 so the owner tests with a real feeder; to try the portal without hardware use the simulator `tools/hf-sim.mjs` (below).
 - **Support access (2026-12-21).** The customer: *Meni → Račun → Dostop za podporo* gives the account number and a code (15 minutes, once). The company, signed in with an address from `ADMIN_EMAILS`: *Meni → Podpora*, the password `ADMIN_PASS`, the number and the code; from then on the customer's app opens with one tap, until either side ends it. How it is checked: the "support access" section of `worker/worker.js` and HuntersFeeder-V3 `docs/cloud.md` §16. What the customer is told: `zasebnost.html`.
   - A third Worker secret, set like the two above: **`ADMIN_PASS`**, at least 12 characters. Missing or shorter = support access is off. **Never write it here, this repository is public.**
-- **Profile** (name, place; **no phone** since 2026-12-15, owner: "telefonska številka naj ne bo prikazana na spletu" - saving the profile also clears an old one), **e-mail settings** (language, news), **sign out** (here or everywhere), **download my data**, **delete the account**.
+- **Profile** (name, place; **no phone** since 2026-12-15, owner: "telefonska številka naj ne bo prikazana na spletu" - saving the profile also clears an old one), **e-mail settings** (language, news), **sign out** (here or everywhere), **download my data**, **delete the account** (with the inquiries sent through the form, since 2026-12-21).
 
 The Worker does the work (the "customer accounts" section of `worker/worker.js`). D1 tables:
 - `accounts`: e-mail, the `customers` row (someone who wrote through the contact form gets their row back), optional Google identity, pairing code.
 - `sessions`: SHA-256 of each sign-in token. A token lasts 30 days, with at most 10 per person.
 - `login_codes`: SHA-256 of each mailed code and link, the tries and the hourly count.
-- `mail_count`: sign-in mails per day.
+- `mail_count`: mails per day, by kind.
+- `ai_use`: how much AI each visitor used (a hash, two days).
 - `device_keys`: SHA-256 of each paired feeder's own key. The key proves the feeder later; a wiped feeder (new key) cannot be taken over until its owner removes it in the portal. Since 3.1 also `key_enc`: the key itself, encrypted (AES-GCM) with the secret `DEVICE_KEY_WRAP`.
 - Firmware 3.1 sync (`POST /device/sync`, below): `device_access` (who sees a feeder: owner now, members later), `device_state` (last state), `device_samples` (battery, hopper, signal per contact, for the charts), `device_log` (feeds, jams, alarms …), `device_cfg` (settings the portal wants on the feeder), `device_cmds` (commands and their fate), `device_prefs` (portal-only notes). Kept 400 days. A feeder that is removed or moves to another account takes none of it along.
 - Support access (2026-12-21): `accounts` also has the account number and the hash of the customer's code, `sessions.adm` = until when `ADMIN_PASS` is unlocked, `code_tries` = wrong codes per address, `support_log` = what the company did in a customer's account (12 months).
@@ -282,7 +289,7 @@ The first `accounts` table (#30, Google only, never used) is replaced automatica
 
 Limits:
 - 5 sign-in mails an hour per address, one a minute;
-- 50 sign-in mails a day in all (Resend free: 100 a day, shared with the contact form; update reports may use at most 30);
+- 50 sign-in mails a day in all, at most 30 of them to addresses without an account, so a stranger cannot use up the customers' codes;
 - 5 wrong codes, then the code is void;
 - support access, codes and the company's password: 3 tries, 5 minutes, 3 tries, 15 minutes, 3 tries, a day, per IP (kept in D1);
 - 20 mail requests and 30 code tries an hour per IP;

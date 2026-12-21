@@ -35,7 +35,9 @@ const CONFIG = {
       send: "Pošlji",
       typing: "Razmišljam...",
       notConnected: "Klepetalnik še ni povezan. Prosim, kontaktirajte mihapeterlea@gmail.com.",
-      error: "Oprostite, prišlo je do napake. Poskusite znova ali pišite na mihapeterlea@gmail.com."
+      error: "Oprostite, prišlo je do napake. Poskusite znova ali pišite na mihapeterlea@gmail.com.",
+      slower: "Malo počasneje, prosim 🌲 Vprašaj znova čez %T. Vprašanje te čaka spodaj.",
+      tomorrow: "Danes sem odgovoril že na veliko vprašanj. Pridi jutri ali piši na mihapeterlea@gmail.com."
     },
     en: {
       unclear: 'I don\'t quite understand — maybe you mean', topics: [['How it works', 'How does HuntersFeeder work?'], ['Price', 'How much does HuntersFeeder cost?'], ['Setup', 'How do I set up the device?']],
@@ -48,7 +50,9 @@ const CONFIG = {
       send: "Send",
       typing: "Thinking...",
       notConnected: "The chatbot isn't connected yet. Please contact mihapeterlea@gmail.com.",
-      error: "Sorry, something went wrong. Please try again or email mihapeterlea@gmail.com."
+      error: "Sorry, something went wrong. Please try again or email mihapeterlea@gmail.com.",
+      slower: "A little slower, please 🌲 Ask again in %T. Your question is waiting below.",
+      tomorrow: "I've answered a lot of questions today. Come back tomorrow or email mihapeterlea@gmail.com."
     },
     hr: {
       unclear: 'Ne razumijem sasvim, možda misliš', topics: [['Kako radi', 'Kako radi HuntersFeeder?'], ['Cijena', 'Koliko košta HuntersFeeder?'], ['Postavljanje', 'Kako postaviti uređaj?']],
@@ -61,7 +65,9 @@ const CONFIG = {
       send: "Pošalji",
       typing: "Razmišljam...",
       notConnected: "Chatbot još nije povezan. Kontaktirajte mihapeterlea@gmail.com.",
-      error: "Nažalost, došlo je do pogreške. Pokušajte ponovno ili pišite na mihapeterlea@gmail.com."
+      error: "Nažalost, došlo je do pogreške. Pokušajte ponovno ili pišite na mihapeterlea@gmail.com.",
+      slower: "Malo sporije, molim 🌲 Pitaj ponovno za %T. Pitanje te čeka ispod.",
+      tomorrow: "Danas sam odgovorio na puno pitanja. Vrati se sutra ili piši na mihapeterlea@gmail.com."
     },
     it: {
       unclear: 'Non ho capito bene, forse intendi', topics: [['Funzionamento', 'Come funziona HuntersFeeder?'], ['Prezzo', 'Quanto costa HuntersFeeder?'], ['Configurazione', 'Come configuro il dispositivo?']],
@@ -74,7 +80,9 @@ const CONFIG = {
       send: "Invia",
       typing: "Sto pensando...",
       notConnected: "Il chatbot non è ancora collegato. Contatta mihapeterlea@gmail.com.",
-      error: "Spiacente, qualcosa è andato storto. Riprova o scrivi a mihapeterlea@gmail.com."
+      error: "Spiacente, qualcosa è andato storto. Riprova o scrivi a mihapeterlea@gmail.com.",
+      slower: "Un po' più piano, per favore 🌲 Chiedi di nuovo tra %T. La tua domanda ti aspetta qui sotto.",
+      tomorrow: "Oggi ho già risposto a molte domande. Torna domani o scrivi a mihapeterlea@gmail.com."
     },
     de: {
       unclear: 'Ich verstehe das nicht ganz – meinst du vielleicht', topics: [['Funktion', 'Wie funktioniert HuntersFeeder?'], ['Preis', 'Was kostet HuntersFeeder?'], ['Einrichtung', 'Wie richte ich das Gerät ein?']],
@@ -87,7 +95,9 @@ const CONFIG = {
       send: "Senden",
       typing: "Ich denke nach...",
       notConnected: "Der Chatbot ist noch nicht verbunden. Bitte kontaktiere mihapeterlea@gmail.com.",
-      error: "Entschuldigung, etwas ist schiefgelaufen. Bitte versuche es erneut oder schreibe an mihapeterlea@gmail.com."
+      error: "Entschuldigung, etwas ist schiefgelaufen. Bitte versuche es erneut oder schreibe an mihapeterlea@gmail.com.",
+      slower: "Bitte etwas langsamer 🌲 Frag in %T noch einmal. Deine Frage wartet unten.",
+      tomorrow: "Ich habe heute schon viele Fragen beantwortet. Komm morgen wieder oder schreibe an mihapeterlea@gmail.com."
     }
   };
 
@@ -259,6 +269,10 @@ const CONFIG = {
         if (res.ok) {
           const data = await res.json();
           if (data && data.reply) return data.reply;
+        } else if (res.status === 429) {
+          /* asked too much for now (the Worker's AI_PER_MIN, AI_RUN, AI_PER_DAY): s = seconds to wait */
+          const s = Number((await res.json().catch(() => ({}))).s) || 60;
+          return { wait: s > 3600 ? t.tomorrow : t.slower.replace('%T', s > 90 ? Math.ceil(s / 60) + ' min' : s + ' s') };
         } else if (res.status === 400) {
           break;                         /* our request is wrong: trying again does not help */
         }
@@ -491,6 +505,13 @@ const CONFIG = {
         const typingBubble = addMessage(chatText[currentLang()].typing, 'bot', 'hfTyping');
         reply = await sendToBot();
         typingBubble.remove();
+        if (reply.wait) {                /* not answered: out of the conversation, back into the box */
+          addMessage(reply.wait, 'bot');
+          const i = history.map(m => m.text).lastIndexOf(text);
+          if (i >= 0) { history.splice(i, 1); if (loggedUpTo > i) loggedUpTo--; }
+          if (!input.value) input.value = text;
+          return;
+        }
       }
 
       if (/\[\[\s*unclear\s*\]\]/i.test(reply)) {

@@ -105,8 +105,15 @@ globalThis.fetch = async (url, opt) => {
     if (a >= b.length) return new Response("", { status: 416, headers: { "Content-Range": "bytes */" + b.length } });
     return new Response(b.slice(a, e + 1), { status: 206, headers: { "Content-Range": `bytes ${a}-${e}/${b.length}` } });
   }
+  const g = /^https:\/\/generativelanguage\.googleapis\.com\/v1beta\/models\/([^:]+):generateContent$/.exec(String(url));
+  if (g) { const q = { model: g[1], key: new Headers(opt.headers).get("x-goog-api-key"), body: JSON.parse(opt.body) }; aiCalls.push(q); return aiSays(q); }
+  if (String(url).startsWith("https://huntersfeeder.com/data/")) return new Response("HuntersFeeder je krmilnica.");
   throw new Error("unexpected fetch: " + url);
 };
+/* Gemini, as the Worker calls it */
+let aiCalls = [];
+const aiText = t => new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: t }] } }] }));
+let aiSays = () => aiText("Baterija zdr\u017ei mesec.");
 /* huntersfeeder.com/fw/<name> -> bytes; "range": 206 for a Range request (GitHub Pages),
    "full": 200 and the whole file, "down": 503 */
 const FW_FILES = new Map();
@@ -136,7 +143,9 @@ const OWNER = "mihapeterlea@gmail.com";
 const VERIFIED = "HuntersFeeder <obvestila@huntersfeeder.com>";
 let worker = await load();
 let env = { DB: d1(), GOOGLE_CLIENT_ID: CLIENT, RESEND_API_KEY: "re_test", NOTIFY_FROM: VERIFIED };
-const ctx = { waitUntil() {} };
+const later = [];                                    /* what the Worker does after its answer */
+const ctx = { waitUntil(p) { later.push(p); } };
+const settled = async () => { while (later.length) await later.shift(); };
 let ip = "198.51.100.1";
 /* Sign-in mails and Google sign-ins share a per-IP hourly limit; a section that is not
    about that limit starts from an address of its own. */
@@ -376,6 +385,12 @@ console.log("mail limits");
   const n = mails.length;
   let r = await ask("someone@example.si");
   ok(r.status === 429 && mails.length === n, "50 sign-in mails in a day: no more", r.json);
+  env.DB.exec("UPDATE mail_count SET n = 30 WHERE day = '" + day + "'");
+  r = await ask("someone@example.si");
+  ok(r.status === 429 && mails.length === n, "30 of them to addresses without an account: a stranger gets no more", r.json);
+  freshIp();
+  shift += 61000;
+  ok((await ask("ana@example.si", "sl", "login")).status === 200 && mails.length === n + 1, "a customer still gets the code (20 are kept for them)");
   env.DB.exec("UPDATE mail_count SET n = 0");
   resendDown = true;
   r = await ask("down@example.si");
@@ -674,17 +689,17 @@ console.log("delete the account");
   ok(r.status === 200, "right e-mail: deleted");
   ok((await call("GET", "/api/me", { token: tok })).status === 401, "token dead");
   ok(env.DB.q("SELECT COUNT(*) AS n FROM accounts WHERE email = 'janez.novak@gmail.com'")[0].n === 0, "account row gone");
-  const c = env.DB.q("SELECT * FROM customers WHERE id = ?", jan)[0];
-  ok(c.name === null && c.phone === null && c.place === null && c.news === 0, "profile cleared", c);
+  ok(env.DB.q("SELECT * FROM customers WHERE id = ? OR email = 'janez.novak@gmail.com'", jan).length === 0, "name, phone, place and the e-mail gone");
   ok(env.DB.q("SELECT customer_id FROM devices WHERE id = 'HF-ABCDEF'")[0].customer_id === null &&
      env.DB.q("SELECT * FROM device_keys WHERE device_id = 'HF-ABCDEF'").length === 0, "its feeder let go, key forgotten");
   ok(env.DB.q("SELECT COUNT(*) AS n FROM login_codes WHERE email = 'janez.novak@gmail.com'")[0].n === 0, "its sign-in codes gone");
-  ok(env.DB.q("SELECT COUNT(*) AS n FROM tickets")[0].n === 1, "the inquiry stays (and the page says so)");
+  ok(env.DB.q("SELECT COUNT(*) AS n FROM tickets")[0].n === 0, "its inquiry from the form gone too");
+  ok(env.DB.q("SELECT COUNT(*) AS n FROM device_events WHERE device_id = 'HF-ABCDEF'")[0].n === 0, "and its feeder's update reports");
   ok(env.DB.q("SELECT d.id FROM devices d JOIN customers c ON c.id = d.customer_id WHERE c.email = 'petra@example.si'").length === 1,
      "the other customer's feeder (HF-0000EE) untouched");
   const again = await mailLogin("janez.novak@gmail.com");
   ok(again.status === 200 && again.json.me.name === "" && again.json.me.google === false && again.json.me.pair === "",
-     "signing in later starts a fresh account on the same customer row", again.json.me);
+     "signing in later starts a fresh account", again.json.me);
   void now;
 }
 
@@ -1841,6 +1856,26 @@ console.log("the developer code and the company's list (DEV_CODE, ADMIN_EMAILS)"
   env = envBefore;
 }
 
+console.log("a release needs the company's password");
+{
+  freshIp();
+  const envBefore = env;
+  env = Object.assign({}, env, { ADMIN_EMAILS: "izdaja@example.si", ADMIN_PASS: "dolgo-geslo-podjetja" });
+  const co = (await mailLogin("izdaja@example.si")).json;
+  const go = () => call("POST", "/api/fleet/rollout", { token: co.token, body: { v: "9.9.9", stage: "all" } });
+  let r = await call("GET", "/api/fleet", { token: co.token });
+  ok(r.status === 200 && r.json.lock === true, "the list is there, and says that the release is locked");
+  r = await go();
+  ok(r.status === 403 && r.json.error === "pass" && env.DB.q("SELECT * FROM fw_rollout WHERE v = '9.9.9'").length === 0, "signed in but no password: refused, nothing kept", r.json);
+  ok((await call("POST", "/api/support/unlock", { token: co.token, body: { pass: "dolgo-geslo-podjetja" } })).json.open === true, "(the password)");
+  r = await go();
+  ok(r.status === 200 && r.json.lock === false && r.json.rollout.some(x => x.v === "9.9.9" && x.stage === "all"), "with it: released", r.json.rollout);
+  shift += 12 * 3600000 + 1000;
+  ok((await go()).status === 403, "12 hours later it asks again");
+  env.DB.q("DELETE FROM fw_rollout");
+  env = envBefore;
+}
+
 console.log("support access: the company in a customer's account (ADMIN_PASS, account number, a 15 min code)");
 {
   freshIp();
@@ -2112,6 +2147,155 @@ console.log("the simulator does what firmware 3.3 must (tools/hf-sim.mjs)");
   n = (await api("GET", P + "/now")).json;
   ok(n.state["feed.level_pct"] === 90 && n.log.some(e => e.k === "feed" && e.d.lv === 90 && e.d.fs === 12), "filled again and 12 fs thrown: 90 %", n.state["feed.level_pct"]);
   env = envBefore;
+}
+
+console.log("Bambi: how much one visitor may ask");
+{
+  const envBefore = env, aiBefore = aiSays;
+  env = Object.assign({}, env, { GEMINI_API_KEY: "g-test" });
+  env.DB.q("DELETE FROM ai_use");
+  shift += 86400000 - (Date.now() % 86400000) + 3600000;       /* 01:00 UTC: a whole day ahead */
+  const say = (text = "Koliko zdr\u017ei baterija?", o = {}) => call("POST", "/", Object.assign({ body: { history: [{ role: "user", text }], lang: "sl" } }, o));
+  freshIp();
+  aiCalls = [];
+  let r = await say();
+  ok(r.status === 200 && r.json.reply === "Baterija zdr\u017ei mesec." && aiCalls.length === 1, "answered", r.json);
+  ok(aiCalls[0].model === "gemini-3.5-flash-lite" && aiCalls[0].key === "g-test" && aiCalls[0].body.generationConfig.thinkingConfig.thinkingLevel === "minimal",
+     "by 3.5 Flash-Lite, the key in a header", aiCalls[0].body.generationConfig);
+  await say(); await say();
+  r = await say();
+  ok(r.status === 429 && r.json.error === "wait" && r.json.s > 50 && r.json.s <= 60 && aiCalls.length === 3, "a 4th in the same minute: wait, and the AI is not asked", r.json);
+  ok((await call("POST", "/", { body: { mode: "triage", message: "Koliko stane?" } })).status === 200, "the contact form counts apart: it still works");
+  shift += 61000;
+  let st = [];
+  for (let i = 0; i < 7; i++) { if (i % 3 === 0) shift += 61000; st.push((await say()).status); }
+  ok(st.every(x => x === 200), "ten questions in a row are answered", st);
+  shift += 61000;
+  r = await say();
+  ok(r.status === 429 && r.json.s > 500 && r.json.s <= 600, "then ten minutes of rest", r.json);
+  const same = ip;
+  ok((await say(undefined, { headers: { "User-Agent": "Druga naprava" } })).status === 200, "somebody else behind the same address is not held back");
+  shift += 600000;
+  ok((await say()).status === 200, "after the rest: again");
+  /* ten a day ago do not count today; one with a rest between never waits */
+  st = [];
+  for (let i = 0; i < 12; i++) { shift += 601000; st.push((await say()).status); }
+  ok(st.every(x => x === 200), "a question every ten minutes: never a pause", st);
+  env.DB.q("UPDATE ai_use SET nday = 40 WHERE key LIKE 'c|%'");
+  shift += 601000;
+  r = await say();
+  ok(r.status === 429 && r.json.s > 3600, "40 in a day: until midnight (UTC)", r.json);
+  env.DB.q("UPDATE ai_use SET nday = 0");
+  /* somebody who changes the browser's name every time */
+  freshIp();
+  st = [];
+  for (let i = 0; i < 16; i++) st.push((await say(undefined, { headers: { "User-Agent": "bot " + i } })).status);
+  ok(st.slice(0, 15).every(x => x === 200) && st[15] === 429, "15 a minute from one address, whatever the browser says", st);
+  freshIp();
+  const par = await Promise.all(Array.from({ length: 12 }, () => say()));
+  ok(par.filter(x => x.status === 200).length === 3, "12 at once: three", par.map(x => x.status));
+  env.DB.q("UPDATE ai_use SET nday = 500 WHERE key = 'all'");
+  freshIp();
+  r = await say();
+  ok(r.status === 429 && r.json.s > 3600, "500 a day for everybody: a flood stops there", r.json);
+  env.DB.q("DELETE FROM ai_use");
+  ip = "2a00:ee2:1:2:aaaa::1";
+  await say(); await say(); await say();
+  ip = "2a00:ee2:1:2:bbbb::9";
+  ok((await say()).status === 429, "another address of the same IPv6 network: the same visitor");
+  ok(!env.DB.q("SELECT key FROM ai_use").some(x => /2a00|10\.0\./.test(x.key)), "no address is kept, only its hash", env.DB.q("SELECT key FROM ai_use"));
+
+  /* a model that fails */
+  freshIp();
+  aiCalls = [];
+  aiSays = q => q.model === "gemini-3.5-flash-lite" ? new Response("{}", { status: 503 }) : aiText("Iz drugega.");
+  r = await say();
+  ok(r.status === 200 && r.json.reply === "Iz drugega." && aiCalls.map(x => x.model).join() === "gemini-3.5-flash-lite,gemini-3.1-flash-lite", "the first model down: the second answers", aiCalls.map(x => x.model));
+  aiCalls = [];
+  aiSays = q => q.body.generationConfig.thinkingConfig ? new Response("{}", { status: 400 }) : aiText("Brez.");
+  r = await say();
+  ok(r.json.reply === "Brez." && aiCalls.length === 2, "a model that refuses our thinking setting: asked without it", r.json);
+  aiSays = () => new Response("{}", { status: 429 });
+  freshIp();
+  st = [];
+  for (let i = 0; i < 6; i++) st.push((await say()).status);
+  ok(st.every(x => x === 502), "all of them busy: 502, and it does not use up the visitor's questions", st);
+  aiSays = aiBefore;
+  ok((await say()).status === 200, "when they are back, the question goes through");
+
+  /* a long conversation */
+  freshIp();
+  aiCalls = [];
+  const long = [];
+  for (let i = 0; i < 300; i++) long.push({ role: i % 2 ? "bot" : "user", text: "x".repeat(i % 2 ? 900 : 90) });
+  long.push({ role: "user", text: "z".repeat(5000) });
+  ok((await call("POST", "/", { body: { history: long, lang: "sl" } })).status === 413 && aiCalls.length === 0, "150 KB in one request: refused");
+  await call("POST", "/", { body: { history: long.slice(-61), lang: "sl" } });
+  const c = aiCalls[0].body.contents;
+  ok(c.length <= 20 && c[0].role === "user" && c[c.length - 1].parts[0].text === "z".repeat(1500) && c.reduce((a, t) => a + t.parts[0].text.length, 0) <= 16000,
+     "of a long conversation the last 20 messages go to the model, the question cut at 1500 characters", c.length);
+  env = envBefore;
+}
+
+console.log("the contact form and somebody else's address");
+{
+  freshIp();
+  const envBefore = env;
+  env = Object.assign({}, env, { GEMINI_API_KEY: "g-test" });
+  env.DB.q("DELETE FROM mail_count");
+  const own = (await mailLogin("gozdni@example.si")).json;
+  await call("POST", "/api/me", { token: own.token, body: { name: "Janez Gozdni", place: "Kras", phone: "041 000 111", news: false, lang: "sl" } });
+  const row = e => env.DB.q("SELECT * FROM customers WHERE email = ?", e)[0];
+  const before = row("gozdni@example.si");
+  const form = (email, o = {}) => call("POST", "/", { body: { mode: "notify", kind: "contact", lang: "de", fields: Object.assign({ name: "Nekdo Drug", email, phone: "000", location: "Drugje", news: true, message: "Koliko stane?" }, o) } });
+  const n = mails.length;
+  let r = await form("Gozdni@example.si");
+  await settled();
+  const now = row("gozdni@example.si");
+  ok(r.status === 200 && ["name", "phone", "place", "lang", "news"].every(k => now[k] === before[k]) && now.name === "Janez Gozdni",
+     "the account's name, phone, place, language and news stay as its owner left them", now);
+  ok(env.DB.q("SELECT t.message, t.draft FROM tickets t WHERE t.customer_id = ?", now.id).length === 1 && mails.length === n + 2 && /Nekdo Drug/.test(mails[n].text),
+     "the inquiry itself is kept, mailed and answered with a draft", mails.length - n);
+  await form("nov@example.si");
+  await settled();
+  ok(row("nov@example.si").name === "Nekdo Drug" && row("nov@example.si").news === 1, "an address without an account: kept as before");
+  /* the day's mails are shared out */
+  env.DB.q("UPDATE mail_count SET n = 12 WHERE kind = 'contact'");
+  r = await form("nov@example.si");
+  ok(r.status === 429 && r.json.ok === false, "over the form's share: refused, so the page sends it through Formspree", r.json);
+  env.DB.q("INSERT OR REPLACE INTO mail_count (day, kind, n) VALUES (?, 'bambi', 10)", new Date(Date.now()).toISOString().slice(0, 10));
+  const m = mails.length;
+  r = await call("POST", "/", { body: { mode: "notify", kind: "bambi", subject: "Bambi", text: "x", meta: {} } });
+  ok(r.status === 200 && r.json.kept === false && mails.length === m, "a chat log over its share: dropped quietly", r.json);
+  env = envBefore;
+}
+
+console.log("every night: what is past its time");
+{
+  freshIp();
+  const day = 86400, now = Date.now(), nowS = sec();
+  const put = (sql, ...a) => env.DB.q(sql, ...a);
+  put("DELETE FROM device_state"); put("DELETE FROM device_term");
+  for (const [id, seen] of [["HF-0C0001", nowS - 500 * day], ["HF-0C0002", nowS - 60]]) {
+    put("INSERT INTO device_state (device_id, state, fw, seen) VALUES (?, '{}', '3.4.0', ?)", id, seen);
+    for (const t of [nowS - 450 * day, nowS - 10 * day, nowS - day / 2]) {
+      put("INSERT INTO device_samples (device_id, t, batt_pct) VALUES (?, ?, 50)", id, t);
+      put("INSERT INTO device_term (device_id, t, k, a, b, txt) VALUES (?, ?, 'ram', 0, 1, 'x')", id, t);
+    }
+  }
+  put("INSERT INTO device_events (device_id, t, ev, nonce, signed) VALUES ('HF-0C0001', ?, 'check', 'old', 1), ('HF-0C0001', ?, 'check', 'new', 1)", now - 401 * day * 1000, now - day * 1000);
+  put("INSERT INTO ai_use (key, day, nday, m0, nmin, n, last, until) VALUES ('c|old', '2020-01-01', 1, 0, 1, 1, ?, 0), ('c|new', '2020-01-01', 1, 0, 1, 1, ?, 0)", now - 3 * day * 1000, now);
+  put("INSERT INTO mail_count (day, kind, n) VALUES ('2020-01-01', 'login', 3)");
+  const accounts = env.DB.rows("accounts"), customers = env.DB.rows("customers");
+  await worker.scheduled({ cron: "17 2 * * *" }, env, ctx);
+  await settled();
+  const left = (tb, id) => put("SELECT COUNT(*) AS n FROM " + tb + " WHERE device_id = ?", id)[0].n;
+  ok(left("device_samples", "HF-0C0001") === 2 && left("device_term", "HF-0C0001") === 1, "a silent feeder: history over 400 days and the log over 7 days gone", [left("device_samples", "HF-0C0001"), left("device_term", "HF-0C0001")]);
+  ok(left("device_samples", "HF-0C0002") === 3 && left("device_term", "HF-0C0002") === 3, "one that talks clears its own rows: untouched here");
+  ok(put("SELECT nonce FROM device_events WHERE device_id = 'HF-0C0001'").map(x => x.nonce).join() === "new", "update reports over 400 days gone");
+  ok(put("SELECT key FROM ai_use WHERE key IN ('c|old', 'c|new')").length === 1 && put("SELECT * FROM mail_count WHERE day = '2020-01-01'").length === 0, "old counters gone");
+  ok(env.DB.rows("accounts") === accounts && env.DB.rows("customers") === customers, "accounts and customers untouched");
+  put("DELETE FROM device_state"); put("DELETE FROM device_term");
 }
 
 console.log("the other routes still answer");

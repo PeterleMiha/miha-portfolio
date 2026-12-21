@@ -385,6 +385,15 @@ ok(/E_MOTOR_JAM/.test(await tx("#tpre")) && /exchange ok/.test(await tx("#tpre")
 const f2 = await p.evaluate(() => { document.querySelector('#tcats [data-quick="all"]').click(); const b = [...document.querySelectorAll("#tcats .cl-cat[data-cat]")].slice(0, 2); b.forEach(x => x.click()); return b.filter(x => x.classList.contains("on") || x.getAttribute("aria-pressed") === "true").length; });
 ok(f2 === 2, "two filters at once", f2);
 await p.locator('#tcats [data-quick="all"]').click(); await p.waitForTimeout(200);
+ok(await p.locator("#tpre .ln.e").count() >= 1 && await p.locator("#tpre .ln.w").count() >= 1 && await p.locator("#tpre .ln.o").count() >= 3 &&
+   await p.evaluate(() => { const l = document.querySelector("#tpre .ln.e"); return getComputedStyle(l).backgroundColor !== getComputedStyle(document.querySelector("#tpre .ln.o")).backgroundColor; }),
+   "lines (2026-12-21): errors red, warnings orange, the rest a faint green");
+await wkOf("Klic ali SMS").click(); await p.waitForTimeout(300);
+const [aiDl] = await Promise.all([p.waitForEvent("download", { timeout: 8000 }).catch(() => null), p.locator("#tai").click()]);
+const ai = aiDl ? fs.readFileSync(await aiDl.path(), "utf8") : "";
+ok(aiDl && /_za-claude_/.test(aiDl.suggestedFilename()) && /^\uFEFF?# HuntersFeeder terminal export for Claude/.test(ai) && /wake \d+ at \d\d:\d\d \(RING: /.test(ai) &&
+   /E_MOTOR_JAM/.test(ai) && !/exchange ok/.test(ai) && /\d\d:\d\d:\d\d  ❌/.test(ai), "🤖 Za Claude: the chosen wake, whole, with a header and the times", aiDl && [aiDl.suggestedFilename(), ai.slice(0, 300)]);
+await p.locator("#tallday").click(); await p.waitForTimeout(300);
 await shot("14h-terminal-days");
 ok(/^7 dni$/.test(await tx("#tkeep .on")) && /31 dni ≈/.test(await tx("#tkeeph")) && /na bujenje/.test(await tx("#tkeeph")) && /Shranjeno/.test(await tx("#tkeeps")),
    "kept 7 days (three buttons); how much space, per wake, per day, per choice, folded under one line", [await tx("#tkeep .on"), await tx("#tkeeps")]);

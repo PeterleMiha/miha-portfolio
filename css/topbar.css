@@ -112,3 +112,7 @@
 .tb-burger.tb-hl{box-shadow:0 0 0 3px rgba(233,195,123,0.65)}
 @keyframes tbHl{50%{background:rgba(233,195,123,0.36)}}
 @media (prefers-reduced-motion:reduce){.tb *,.tb-menu{transition:none !important}.tb-menu a.tb-hl{animation:none}}
+/* (2026-12-22, HuntersFeeder self-test) "Nazaj" and "Rezerviraj" were 32-39 px high on a phone: an invisible box of
+   at least 44 x 44 px takes the tap, what is drawn stays the same */
+.tb-back,.tb-cta{position:relative}
+.tb-back::before,.tb-cta::before{content:"";position:absolute;left:50%;top:50%;width:100%;height:100%;min-width:44px;min-height:44px;transform:translate(-50%,-50%)}

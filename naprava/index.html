@@ -2,7 +2,7 @@
 <html lang="en" data-theme="light">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-QPfmSa/XKntD3lxQwGRiHOkkbkFr9ckwYM5eWADV7Fc=' 'sha256-svezedCJN7y+p6u+olD045Rq3Sr24xu+3f2IfCvkXdg='; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://huntersfeeder.com https://huntersfeeder.miha-peterlea.workers.dev; frame-src https://www.openstreetmap.org; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-QPfmSa/XKntD3lxQwGRiHOkkbkFr9ckwYM5eWADV7Fc=' 'sha256-c0/knjONqyAex+TFWkmns/Qh+1hWrUS+c05B20Xlz/o='; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://huntersfeeder.com https://huntersfeeder.miha-peterlea.workers.dev; frame-src https://www.openstreetmap.org; base-uri 'none'; form-action 'none'">
 <script>if (location.protocol === "http:" && !/^(localhost|127\.)/.test(location.hostname)) location.replace("https:" + location.href.slice(5));</script>
 <meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -490,6 +490,10 @@ color:var(--ink);word-break:break-all}
 .tapfield .v.unset{font-family:var(--sans);font-style:italic;font-weight:500;color:var(--ink-3)}
 .tapfield .editmark{flex:0 0 auto;color:var(--ink-3)}
 [hidden]{display:none!important}
+.qbtn,.iconbtn,.sw,.seg button,.btn.adjust,.btn.secondary,.stepper button,.rdybtn{position:relative}
+.qbtn:not([data-ic])::before,.iconbtn:not([data-ic])::before,.sw:not([data-ic])::before,.seg button:not([data-ic])::before,.btn.adjust:not([data-ic])::before,.btn.secondary:not([data-ic])::before,
+.stepper button:not([data-ic])::before,.rdybtn:not([data-ic])::before{content:"";position:absolute;left:50%;top:50%;width:100%;height:100%;
+min-width:44px;min-height:44px;transform:translate(-50%,-50%)}
 .netrow { display:flex; align-items:center; gap:var(--s2); margin-top:6px; min-width:0 }
 .netrow .netline { margin-top:0; min-width:0 }
 .netline { margin-top:6px; color:var(--ink-3); font-size:var(--t-sm) }
@@ -985,6 +989,8 @@ color:var(--ink);font:inherit;font-size:16px}
 .cloud[data-w]{--t-xs:13px;--t-sm:14.5px;--t-md:16.5px;--t-lg:20px;--t-xl:25px;--t-2xl:34px;--s4:20px;--s5:30px}
 .cloud .modal{margin:0}
 .cloud[data-w] .modal .sheet,.cloud[data-w] .busybox{max-width:520px;margin-left:auto;margin-right:auto}
+.cloud[data-w] .modal.full .sheet{top:12vh;bottom:auto;max-height:76vh;overflow-y:auto}
+.cloud[data-w] .modal.full .sheet .btnrow{margin-top:var(--s4)}
 .cloud[data-w] .content{scrollbar-width:thin}
 .cloud[data-w] .content::-webkit-scrollbar{display:block;width:10px}
 .cloud[data-w] .content::-webkit-scrollbar-thumb{background:var(--line-2);border-radius:9px}
@@ -1027,7 +1033,8 @@ border:1px solid transparent;min-height:44px}
 .cl-sdev .tx .nums .warn{color:var(--c3);font-weight:650}
 .cl-sadd{align-items:center;font-weight:650;color:var(--c1);border:1.5px dashed var(--c1);margin-top:4px}
 .cl-sadd span{font-size:22px;line-height:1;width:22px;text-align:center}
-.cl-sacc{align-items:center;margin-top:auto;color:var(--ink-2)}
+.cl-sacc{align-items:center;margin-top:auto;color:var(--ink);font-weight:600;background:var(--surface-2);border:1px solid var(--line)}
+.cl-sacc:hover{background:var(--surface-3)}
 .cl-sacc span{width:22px;text-align:center}
 .cloud.phone[data-full][data-page="dev"]{grid-template-columns:120px minmax(0,1fr)}
 .cloud[data-full][data-page="dev"]>.navbar{gap:8px;padding:16px 10px}
@@ -1232,7 +1239,7 @@ margin-top:10px;padding-top:18px;border-top:1px solid var(--line)}
   </div>
   <div class="toast" id="toast"></div>
 </div>
-<script>HF=window.HF||{};HF.UI_BUILD="4015ccc0e545";
+<script>HF=window.HF||{};HF.UI_BUILD="cf7298ba6e03";
 window.HF = window.HF || {};
 (function (HF) {
   "use strict";

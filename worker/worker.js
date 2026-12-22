@@ -438,6 +438,29 @@ async function notify(body, request, env, ctx) {
     text = cut(body.text, 20000) + "\n\n---\n" +
       "Vprašanj: " + cut(m.vprasanj, 5) + " · jezik: " + L.name + " (" + L.code + ")" +
       " · stran: " + cut(m.stran, 120) + " · čas: " + cut(m.cas, 40);
+  } else if (body.kind === "odjava") {
+    /* Unsubscribe from the e-mail notices (odjava.html, linked from each notice's footer).
+       Recorded as customers.news = 0 before anything else, so a failed mail still counts;
+       the owner gets a note, since the notices go out from his own Gmail. */
+    const email = cut(body.email, 200).trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return json({ ok: false, error: "fields" }, 400);
+    let saved = false;
+    try {
+      const d = await db(env);
+      if (d) {
+        const r = await d.prepare("UPDATE customers SET news = 0, last_seen = ? WHERE lower(email) = lower(?)").bind(now, email).run();
+        if (!(r.meta && r.meta.changes)) await d.prepare("INSERT INTO customers (email, news, first_seen, last_seen) VALUES (?,0,?,?)").bind(email, now, now).run();
+        saved = true;
+      }
+    } catch (e) { logLine("db_error", { where: "odjava", msg: errText(e) }); }
+    const sent = await sendMail(env, {
+      subject: "Odjava od obvestil — " + email,
+      text: "Naslov " + email + " se je odjavil od obvestil HuntersFeeder (povezava v nogi obvestila).\n" +
+            (saved ? "V bazi kupcev je zabeležen z news = 0." : "Baza kupcev ni dosegljiva: zapiši si ga sam.") +
+            "\nNe pošiljaj mu več obvestil o novostih.",
+      replyTo: email
+    });
+    return json({ ok: saved || sent.ok, saved, mailed: !!sent.ok });
   } else {
     return json({ ok: false, error: "kind" }, 400);
   }

@@ -540,6 +540,20 @@ ok(await q.evaluate(() => { const b = [...document.querySelectorAll("#app .topba
   return b.length === 7 && b.every(x => x.querySelector("svg.cl-ic") && x.textContent && x.getBoundingClientRect().top === b[0].getBoundingClientRect().top && x.getBoundingClientRect().bottom <= top.bottom) &&
          document.querySelector(".content .cl-devseg").offsetParent === null && document.querySelectorAll(".cl-devtabs").length === 1; }),
    "(2026-12-19) a computer: the seven pages are tabs in the top bar, the tiles gone, the terminal has the room");
+/* (step 229, owner: "Razvijals..." and the tabs cut off at 1200 px) too narrow for one row: the tabs under the title, all whole */
+for (const w of [1100, 900, 1920]) {
+  await q.setViewportSize({ width: w, height: 900 }); await q.waitForTimeout(500);
+  const tb = await q.evaluate(() => {
+    const top = document.querySelector("#app .topbar"), n = top.querySelector(".cl-devtabs"), nr = n.getBoundingClientRect(), h = top.querySelector("h1"), tr = top.getBoundingClientRect();
+    const b = [...n.querySelectorAll("button")].map(x => x.getBoundingClientRect());
+    return { two: top.classList.contains("cl-tabs2"), all: b.every(r => r.left >= nr.left - 1 && r.right <= nr.right + 1 && r.right <= innerWidth && r.bottom <= tr.bottom + 1),
+             title: h.scrollWidth <= h.clientWidth + 1, n: b.length, rows: new Set(b.map(r => Math.round(r.top))).size,
+             panes: ["#tleft", "#tmid", "#tright"].every(s => document.querySelector(s).getBoundingClientRect().right <= innerWidth + 1) && document.documentElement.scrollWidth <= innerWidth };
+  });
+  ok(tb.all && tb.title && tb.n === 7 && tb.panes && (w === 1920 ? !tb.two && tb.rows === 1 : true), "(step 229) " + w + " px: every developer tab whole, the title whole, the three panels inside the window" + (w === 1920 ? ", one row" : ""), tb);
+  if (w === 1100) await q.screenshot({ path: path.join(outDir, "17a-computer-dev-1100.png") });
+}
+await q.setViewportSize({ width: 1280, height: 900 }); await q.waitForTimeout(500);
 const pan = () => q.evaluate(() => ["#tleft", "#tmid", "#tright"].map(s => { const r = document.querySelector(s).getBoundingClientRect(); return [Math.round(r.left), Math.round(r.width), Math.round(r.top)]; }));
 let pn = await pan();
 ok(pn[0][0] < pn[1][0] && pn[1][0] < pn[2][0] && pn[0][2] === pn[1][2] && pn[1][2] === pn[2][2] && pn[1][1] > pn[0][1] && await q.locator("#tcal .cl-cd").count() >= 28,

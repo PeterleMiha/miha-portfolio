@@ -2,7 +2,7 @@
 <html lang="en" data-theme="light">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-QPfmSa/XKntD3lxQwGRiHOkkbkFr9ckwYM5eWADV7Fc=' 'sha256-19v3+PV+YwZy25chYYv24bW4deLUyIvvYEh3aj+7bbs='; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://huntersfeeder.com https://huntersfeeder.miha-peterlea.workers.dev; frame-src https://www.openstreetmap.org; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-QPfmSa/XKntD3lxQwGRiHOkkbkFr9ckwYM5eWADV7Fc=' 'sha256-PMNE1p6g6m4db3jfk+9AkfuYQ/onQAp/ACoKMh20h3k='; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://huntersfeeder.com https://huntersfeeder.miha-peterlea.workers.dev; frame-src https://www.openstreetmap.org; base-uri 'none'; form-action 'none'">
 <script>if (location.protocol === "http:" && !/^(localhost|127\.)/.test(location.hostname)) location.replace("https:" + location.href.slice(5));</script>
 <meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -1081,10 +1081,13 @@ justify-content:center;align-content:start;gap:18px}
 .cloud[data-w] .cl-cat{min-height:40px;padding:6px 14px}
 .cloud[data-w][data-page="dev"] .content{padding-top:14px;padding-bottom:14px}
 .cloud[data-w] .cl-termw:not([hidden]){display:flex;flex-direction:row;align-items:stretch;gap:0;flex:1 1 auto;min-height:560px}
-.cloud[data-w] .cl-tl{flex:0 0 auto;min-width:0;min-height:0;display:flex;flex-direction:column;gap:12px;overflow-y:auto;scrollbar-width:thin}
+.cloud[data-w] .cl-tl{flex:0 1 auto;min-width:200px;min-height:0;display:flex;flex-direction:column;gap:12px;overflow-y:auto;scrollbar-width:thin}
 .cloud[data-w] .cl-tl>.card{flex:0 0 auto;margin:0}
-.cloud[data-w] .cl-tm{flex:1 1 0;min-width:340px;min-height:0;display:flex;flex-direction:column;gap:8px;margin:0}
-.cloud[data-w] .cl-tr{flex:0 0 auto;min-width:0;min-height:0;display:flex;flex-direction:column;margin:0}
+.cloud[data-w] .cl-tm{flex:1 1 0;min-width:300px;min-height:0;display:flex;flex-direction:column;gap:8px;margin:0}
+.cloud[data-w] .cl-tset .cl-live{flex-wrap:wrap;row-gap:8px}
+.cloud[data-w] .cl-tset .cl-live>div{flex:1 1 150px}
+.cloud[data-w] .cl-tset .cl-keep>.lbl{flex:1 1 120px}
+.cloud[data-w] .cl-tr{flex:0 1 auto;min-width:180px;min-height:0;display:flex;flex-direction:column;margin:0}
 .cloud[data-w] .cl-tr .cl-wakes{flex:1 1 0;min-height:0;max-height:none;margin-bottom:0;scrollbar-width:thin}
 .cloud[data-w] .cl-term{font-size:14px;flex:1 1 0;height:auto;min-height:240px;margin:0}
 .cloud[data-w] .cl-tm .cl-cats{padding:0;gap:5px}
@@ -1105,6 +1108,8 @@ color:var(--ink-2);font:inherit;font-size:13.5px;font-weight:640;white-space:now
 .cloud[data-w] .topbar .cl-devtabs button:hover{border-color:var(--c1)}
 .cloud[data-w] .topbar .cl-devtabs button.active{background:var(--c1-wash);border-color:var(--c1);color:var(--ink);box-shadow:inset 0 0 0 1px var(--c1)}
 .cloud[data-w] .topbar .cl-devtabs .cl-ic{width:22px;height:22px}
+.cloud[data-w] .topbar.cl-tabs2{flex-wrap:wrap;row-gap:10px}
+.cloud[data-w] .topbar.cl-tabs2 .cl-devtabs{order:20;flex:1 0 100%;margin-left:0;flex-wrap:wrap;overflow:visible;row-gap:6px}
 .cloud[data-w] .content>.cl-devseg{display:none}
 .cloud[data-w] #svlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(400px,1fr));gap:14px;align-items:start;padding:0;border:0;background:none;box-shadow:none}
 .cloud[data-w] #svlist .cl-part{padding:0 var(--s4);border:1px solid var(--line);border-radius:var(--r);background:var(--surface);box-shadow:var(--shadow)}
@@ -1226,7 +1231,7 @@ margin-top:10px;padding-top:18px;border-top:1px solid var(--line)}
   </div>
   <div class="toast" id="toast"></div>
 </div>
-<script>HF=window.HF||{};HF.UI_BUILD="4ce380be3586";
+<script>HF=window.HF||{};HF.UI_BUILD="dd35cf6c9242";
 window.HF = window.HF || {};
 (function (HF) {
   "use strict";
@@ -5475,6 +5480,14 @@ window.HF = window.HF || {};
   function btn(label, cls, fn, ic) { var b = h("button", "btn " + (cls || "secondary") + " auto", label); b.type = "button"; if (ic) b.setAttribute("data-ic", ic); b.addEventListener("click", function () { fn(b); }); return b; }
   function locked() { var d = C.me.dev || {}; return !!d.need && !d.open; }
   var PAGES = [["dev", "/menu/dev", "ad.term"], ["service", "/menu/service", "ad.service"], ["settings", "/menu/settings", "ad.settings"], ["logs", "/menu/logs", "ad.logs"], ["hist", "/menu/history", "ad.hist"], ["versions", "/menu/versions", "ad.vers"], ["data", "/menu/data", "ad.data"], ["fleet", "/menu/fleet", "ad.fleet"]];
+  function fitTabs() {
+    var top = document.querySelector("#app .topbar"), nav = top && top.querySelector(".cl-devtabs"), h1 = top && top.querySelector("h1");
+    if (!top) return;
+    top.classList.remove("cl-tabs2");
+    if (nav && nav.offsetParent !== null && (nav.scrollWidth > nav.clientWidth + 1 || (h1 && h1.scrollWidth > h1.clientWidth + 1)))
+      top.classList.add("cl-tabs2");
+  }
+  window.addEventListener("resize", fitTabs);
   function devPage(id, o) {
     var p = PAGES.filter(function (x) { return x[0] === id; })[0], m = o.onMount, s = o.onState, u = o.onUnmount;
     o.view = '<div class="cl-devseg"></div>' + o.view;
@@ -5493,9 +5506,12 @@ window.HF = window.HF || {};
       }
       document.getElementById("app").setAttribute("data-wide", "1");
       if (m) m(el);
+      fitTabs();
+      setTimeout(fitTabs, 60);
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitTabs);
     };
     o.onState = function (el, st) { if (s && !(locked() && id !== "dev")) s(el, st); };
-    o.onUnmount = function (el) { document.getElementById("app").removeAttribute("data-wide"); if (el._tabs) el._tabs.remove(); if (u) u(el); };
+    o.onUnmount = function (el) { document.getElementById("app").removeAttribute("data-wide"); if (el._tabs) el._tabs.remove(); fitTabs(); if (u) u(el); };
     C.page(id, p[1], id === "dev" ? "menu.dev" : p[2], o);
   }
   function ask(c, a, b) {

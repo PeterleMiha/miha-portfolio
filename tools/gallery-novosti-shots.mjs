@@ -28,7 +28,7 @@ k.files.set("HuntersFeeder-3.4.0.hfu", Buffer.alloc(60000, 7));
 time.add(-120 * 86400);
 let me = await k.login("lovec@example.si");
 const a = await k.feeder("HF-0A0001", me.token, "3.3.1");
-Object.assign(a.s.cfg, { "sys.name": "Srnjak 1", "cloud.share_pos": true, "cloud.sync_min": 60 });
+Object.assign(a.s.cfg, { "sys.name": "Pri jezeru", "cloud.share_pos": true, "cloud.sync_min": 60, "feed.barrel_kg": 24 });
 a.fill(true);
 for (let d = 0; d < 120; d++) {
   a.s.batt = 96 - (d % 20) * 1.4;
@@ -40,7 +40,7 @@ for (let d = 0; d < 120; d++) {
 time.shift = 0; a.s.skew = 0;
 me = await k.login("lovec@example.si");
 await a.session(true);
-for (const [id, name] of [["HF-0B0002", "Jelen Krim"], ["HF-0C0003", "Prehod pod Kucljem"]]) {
+for (const [id, name] of [["HF-0B0002", "Bobrova dolina"], ["HF-0C0003", "Severni klanec"]]) {
   const f = await k.feeder(id, me.token, "3.4.0");
   f.s.cfg["sys.name"] = name; f.fill(true); f.feed(3000, "sched");
   await f.session(true);
@@ -67,8 +67,8 @@ await go("/menu/devices"); await shot("novo-vec-naprav");
 await go("/menu/system/update"); await p.waitForTimeout(600); await shot("novo-posodobitev");
 await go("/menu/sim");  await shot("novo-sim-splet");
 await go("/stats"); await p.waitForTimeout(800);
-const year = p.locator("button", { hasText: "Leto" }).first();
-if (await year.count()) { await year.click(); await p.waitForTimeout(500); }
+const month = p.getByRole("button", { name: "30 dni", exact: true });
+if (await month.count()) { await month.click(); await p.waitForTimeout(700); }
 await shot("novo-zgodovina");
 await br.close();
 print("shots: " + outDir);

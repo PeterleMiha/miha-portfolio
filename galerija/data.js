@@ -62,7 +62,7 @@ window.HF_GALLERY = [
       { id: "predplacniska-sim", src: "img/NovoPredplacniskaSIM.jpg", fit: "tall",
         cap: { sl: "Tvoja predplačniška kartica SIM", en: "Your own prepaid SIM card", hr: "Tvoja prepaid SIM kartica", it: "La tua SIM prepagata", de: "Deine eigene Prepaid-SIM" } },
       { id: "zgodovina-naprave", src: "img/NovoZgodovina.jpg", fit: "tall",
-        cap: { sl: "Zgodovina krmljenja na spletu", en: "Feeding history online", hr: "Povijest hranjenja na webu", it: "Storico delle distribuzioni online", de: "Fütterungsverlauf online" } }
+        cap: { sl: "Zgodovina krmljenja na spletu: koliko je šlo v 30 dneh", en: "Feeding history online: how much went out in 30 days", hr: "Povijest hranjenja na webu: koliko je izbačeno u 30 dana", it: "Storico online: quanto mangime in 30 giorni", de: "Fütterungsverlauf online: wie viel in 30 Tagen" } }
     ]
   },
 

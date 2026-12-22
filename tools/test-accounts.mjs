@@ -936,6 +936,17 @@ console.log("the portal reads and steers a feeder");
   ok(it.name === "Krmilnica jasa" && it.batt === 85 && it.feed === 80 && it.sig === 60 && JSON.stringify(it.pos) === "[46.1,14.6]" &&
      it.seen > 0 && it.fw === "3.1.0" && it.cmds === 0 && it.cfg_pending === false, "the list: name, battery, hopper, signal, shared position", it);
   ok((await api("GET", "/api/devices", undefined, oth)).json.devices.length === 0, "another account's list: empty");
+  ok(it.sig_last === 60 && it.lvl === null && it.cal === null, "(step 226) the list: the last signal, no level learned, the sensor not reported", it);
+  {                                                  // (step 226) a contact that read 0 signal and an unset hopper sensor
+    const g = feeder("HF-0000E9", "9"), tri = (await mailLogin("tretji@example.si")).json;
+    ok((await pairOk(g, tri.token)).status === 204, "(paired a second feeder)");
+    await sync(g, { state: { "batt.pct": 70, "sig.pct": 55, "feed.pct": 0, "feed.sensor_ok": false } });
+    shift += 3600000;
+    await sync(g, { state: { "batt.pct": 69, "sig.pct": 0, "feed.pct": 0, "feed.sensor_ok": false, "feed.level_pct": 40 } });
+    shift += 3600000;
+    const x = (await call("GET", "/api/devices", { token: tri.token })).json.devices[0];
+    ok(x.sig === 0 && x.sig_last === 55 && x.cal === false && x.lvl === 40, "(step 226) a 0 signal: the list also gives the last one above 0; the sensor not set says so", x);
+  }
   r = await api("GET", P, undefined, oth);
   ok(r.status === 404 && r.json.error === "device", "another account opens it: 404, as for no feeder", r.json);
   ok((await api("GET", "/api/device/HF-FFFFFF")).status === 404, "a feeder that does not exist: 404");

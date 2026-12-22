@@ -483,6 +483,9 @@ ok(!/%/.test(await tx("#ovbeam")), "3.2.4 does not count: no per cent, it says w
 await shot("15-old-feeder");
 
 print("a computer, in English");
+/* (step 226) Srnjak sends a 0 signal (read before the network), Jelen's hopper sensor was never set */
+a.s.cfg["sig.pct"] = 0; b.s.cfg["feed.sensor_ok"] = false;
+await a.session(true); await b.session(true);
 const q = await open({ viewport: { width: 1280, height: 900 }, hasTouch: false }, "en");
 await q.waitForTimeout(800);
 await q.screenshot({ path: path.join(outDir, "16-computer.png") });
@@ -493,6 +496,13 @@ const side = () => q.evaluate(() => { const s = document.querySelector("#navbar>
   nums: [...s.querySelectorAll("[data-sdev] .nums")].map(e => e.textContent), add: !!s.querySelector(".cl-sadd"), acc: !!s.querySelector(".cl-sacc"), w: Math.round(document.getElementById("navbar").getBoundingClientRect().width) } : null; });
 let sd = await side();
 ok(sd && sd.devs.length === 2 && sd.devs.filter(d => /\*$/.test(d)).length === 1 && sd.add && sd.acc && sd.w >= 260 && sd.nums.every(n => /%/.test(n)), "a computer: the rail lists both feeders with battery, signal and feed, Add a feeder and My account", sd);
+const sdx = await q.evaluate(() => [...document.querySelectorAll("#navbar [data-sdev]")].map(e => ({ id: e.dataset.sdev, html: e.querySelector(".nums").innerHTML })));
+ok(sdx.length === 2 && /class="old" title="[^"]+">📶 [1-9]\d* %/.test(sdx.find(x => x.id === "HF-0A0001").html) && /class="warn" title="[^"]+">🌾 ⚠/.test(sdx.find(x => x.id === "HF-0B0002").html),
+   "(step 226) a 0 signal: the last one above 0, grey; a hopper sensor never set: a warning sign, not 0 %", sdx);
+ok(await q.evaluate(() => { const p = document.querySelector("#sigcard .sigpct"); return p.classList.contains("old") && /^[1-9]\d* %$/.test(p.textContent) && document.querySelectorAll("#sigbars span.lit").length > 0; }),
+   "(step 226) the signal card: the last signal, not 0", await q.evaluate(() => document.querySelector("#sigcard .sigpct").textContent));
+delete a.s.cfg["sig.pct"]; delete b.s.cfg["feed.sensor_ok"];
+await a.session(true); await b.session(true);
 const other = sd ? sd.devs.find(d => !/\*$/.test(d)) : "";
 await q.locator('#navbar [data-sdev="' + other + '"]').click(); await q.waitForTimeout(2500);
 sd = await side();

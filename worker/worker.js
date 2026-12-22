@@ -2619,7 +2619,9 @@ async function deviceList(d, s, now) {
   const rows = (await d.prepare(
     "SELECT a.device_id AS id, a.role, a.since, st.state, st.fw, st.seen, dv.fw AS dfw, dv.last_seen, p.prefs, " +
     "(SELECT COUNT(*) FROM device_cmds c WHERE c.device_id = a.device_id AND c.status IN ('wait','sent') AND c.expires > ?) AS cmds, " +
-    "(SELECT g.rev > g.acked_rev FROM device_cfg g WHERE g.device_id = a.device_id) AS cfg_pending " +
+    "(SELECT g.rev > g.acked_rev FROM device_cfg g WHERE g.device_id = a.device_id) AS cfg_pending, " +
+    /* (V3 step 226) the last signal that was not 0: a feeder that reached us had a signal, a 0 is a reading taken too early */
+    "(SELECT x.sig_pct FROM device_samples x WHERE x.device_id = a.device_id AND x.sig_pct > 0 ORDER BY x.t DESC LIMIT 1) AS sig_last " +
     "FROM device_access a LEFT JOIN device_state st ON st.device_id = a.device_id LEFT JOIN devices dv ON dv.id = a.device_id " +
     "LEFT JOIN device_prefs p ON p.device_id = a.device_id AND p.account_id = a.account_id " +
     "WHERE a.account_id = ? ORDER BY a.since, a.device_id").bind(Math.floor(now / 1000), s.account_id).all()).results || [];
@@ -2628,7 +2630,9 @@ async function deviceList(d, s, now) {
     const n = k => typeof st[k] === "number" ? st[k] : null;
     return { id: r.id, role: r.role, name: typeof st["sys.name"] === "string" ? st["sys.name"] : "",
              fw: r.fw || r.dfw || null, seen: r.seen || null, paired: r.since,
-             batt: n("batt.pct"), feed: n("feed.pct"), sig: n("sig.pct"),
+             batt: n("batt.pct"), feed: n("feed.pct"), sig: n("sig.pct"), sig_last: r.sig_last ?? null,
+             /* (V3 step 226) what is left once learned (3.3), and whether the hopper sensor was ever set: feed is only the beam's 0 / 100 */
+             lvl: n("feed.level_pct"), cal: typeof st["feed.sensor_ok"] === "boolean" ? st["feed.sensor_ok"] : null,
              pos: n("gnss.lat") !== null && n("gnss.lon") !== null ? [n("gnss.lat"), n("gnss.lon")] : null,
              cmds: r.cmds, cfg_pending: !!r.cfg_pending, prefs: r.prefs ? JSON.parse(r.prefs) : {} };
   }) };

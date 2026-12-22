@@ -472,7 +472,11 @@ const st0 = await p.locator("#ss-rows .row").nth(0).innerHTML(), st1 = await p.l
 ok(/class="bad"/.test(st0) && /class="bad"/.test(st1), "Statistika: both are jams, not throws", [st0.slice(0, 160), st1.slice(0, 160)]);
 
 print("the other feeder, with older firmware");
-await go("/menu/devices");
+await go("/overview");
+ok(await p.evaluate(() => { const s = document.querySelector("#navbar>.cl-side"); return !s || s.offsetParent === null; }) && /\u25BE/.test(await p.evaluate(() => getComputedStyle(document.getElementById("title"), "::after").content)),
+   "(step 225) a phone: no feeder list under the tabs, the name on top has a small arrow");
+await p.locator("#title").tap(); await p.waitForTimeout(600);
+ok(await p.evaluate(() => location.hash) === "#/menu/devices", "a phone: a tap on the name opens the list of feeders", await p.evaluate(() => location.hash));
 await p.locator('[data-dev="HF-0B0002"]').click(); await p.waitForTimeout(2500);
 ok(await tx("#title") === "Jelen Krim", "chosen", await tx("#title"));
 ok(!/%/.test(await tx("#ovbeam")), "3.2.4 does not count: no per cent, it says what to do", await tx("#ovbeam"));
@@ -484,11 +488,25 @@ await q.waitForTimeout(800);
 await q.screenshot({ path: path.join(outDir, "16-computer.png") });
 ok(/feeder/i.test(await q.locator("#rdytx").textContent()), "English", await q.locator("#rdytx").textContent());
 ok(await q.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "no sideways scroll");
+/* (step 225) the rail on the left: the pages, then every feeder with its numbers, Add a feeder, My account */
+const side = () => q.evaluate(() => { const s = document.querySelector("#navbar>.cl-side"); return s && s.offsetParent !== null ? { devs: [...s.querySelectorAll("[data-sdev]")].map(e => e.dataset.sdev + (e.classList.contains("on") ? "*" : "")),
+  nums: [...s.querySelectorAll("[data-sdev] .nums")].map(e => e.textContent), add: !!s.querySelector(".cl-sadd"), acc: !!s.querySelector(".cl-sacc"), w: Math.round(document.getElementById("navbar").getBoundingClientRect().width) } : null; });
+let sd = await side();
+ok(sd && sd.devs.length === 2 && sd.devs.filter(d => /\*$/.test(d)).length === 1 && sd.add && sd.acc && sd.w >= 260 && sd.nums.every(n => /%/.test(n)), "a computer: the rail lists both feeders with battery, signal and feed, Add a feeder and My account", sd);
+const other = sd ? sd.devs.find(d => !/\*$/.test(d)) : "";
+await q.locator('#navbar [data-sdev="' + other + '"]').click(); await q.waitForTimeout(2500);
+sd = await side();
+ok(sd && sd.devs.includes(other + "*") && await q.evaluate(() => location.hash) === "#/overview", "one click on the other feeder in the rail opens it", sd);
+await q.locator("#navbar .cl-sadd").click(); await q.waitForTimeout(600);
+ok(await q.evaluate(() => location.hash) === "#/menu/devices/add", "+ Add a feeder in the rail opens the adding page", await q.evaluate(() => location.hash));
+await q.evaluate(() => { location.hash = "#/overview"; }); await q.waitForTimeout(600);
+
 await q.evaluate(() => { location.hash = "#/menu/dev"; }); await q.waitForTimeout(1500);
 await q.screenshot({ path: path.join(outDir, "17-computer-dev.png") });
 const app = () => q.evaluate(() => { const e = document.getElementById("app"), r = e.getBoundingClientRect(); return { full: e.dataset.full, w: r.width, h: r.height, side: e.querySelector("#navbar").getBoundingClientRect().height > 500 }; });
 let v = await app();
 ok(v.full === "1" && v.w === 1280 && v.h === 900 && v.side, "a computer: the app fills the window, the tabs are on the left", v);
+ok(await side() === null && v.full === "1", "the developer pages: the narrow rail, the feeders list hidden, the terminal keeps its width");
 ok(await q.evaluate(() => { const b = [...document.querySelectorAll("#app .topbar .cl-devtabs button")], top = document.querySelector("#app .topbar").getBoundingClientRect();
   return b.length === 7 && b.every(x => x.querySelector("svg.cl-ic") && x.textContent && x.getBoundingClientRect().top === b[0].getBoundingClientRect().top && x.getBoundingClientRect().bottom <= top.bottom) &&
          document.querySelector(".content .cl-devseg").offsetParent === null && document.querySelectorAll(".cl-devtabs").length === 1; }),

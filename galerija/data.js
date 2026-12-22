@@ -43,6 +43,23 @@ window.HF_GALLERY = [
 
   {
     cat: "posodobitve", date: "2026-12-22",
+    tag: { sl: "V delu", en: "In progress", hr: "U izradi", it: "In corso", de: "In Arbeit" },
+    title: { sl: "Zadnja vezja za končno testno serijo", en: "The last boards for the final test series", hr: "Posljednje pločice za završnu testnu seriju", it: "Le ultime schede per la serie di prova finale", de: "Die letzten Platinen für die finale Testserie" },
+    text: {
+      sl: "Na mizi se sestavljajo zadnja vezja za končno testno serijo: krmilne plošče z modulom ESP32 in modemom SIM7070G ter napajalne plošče. Iz njih nastanejo zadnji testni kosi.",
+      en: "The last boards for the final test series are being assembled: controller boards with the ESP32 module and the SIM7070G modem, and the power boards. The last test units are built from them.",
+      hr: "Na stolu se sastavljaju posljednje pločice za završnu testnu seriju: upravljačke pločice s modulom ESP32 i modemom SIM7070G te pločice napajanja. Od njih nastaju posljednji testni komadi.",
+      it: "Sul banco si montano le ultime schede per la serie di prova finale: schede di controllo con modulo ESP32 e modem SIM7070G, e schede di alimentazione. Da queste nascono le ultime unità di prova.",
+      de: "Auf dem Tisch entstehen die letzten Platinen für die finale Testserie: Steuerplatinen mit ESP32-Modul und SIM7070G-Modem sowie die Stromversorgungsplatinen. Daraus werden die letzten Testgeräte."
+    },
+    photos: [
+      { id: "zadnja-vezja", src: "img/ZadnjaVezja.jpg", fit: "tall",
+        cap: { sl: "Krmilne in napajalne plošče pod mikroskopom, ob njih modula ESP32 in SIM7070G", en: "Controller and power boards under the microscope, with ESP32 and SIM7070G modules", hr: "Upravljačke pločice i pločice napajanja pod mikroskopom, uz module ESP32 i SIM7070G", it: "Schede di controllo e alimentazione al microscopio, con i moduli ESP32 e SIM7070G", de: "Steuer- und Stromplatinen unter dem Mikroskop, daneben ESP32- und SIM7070G-Module" } }
+    ]
+  },
+
+  {
+    cat: "posodobitve", date: "2026-12-22",
     tag: { sl: "Novo", en: "New", hr: "Novo", it: "Novità", de: "Neu" },
     title: { sl: "Novosti, december 2026", en: "What is new, December 2026", hr: "Novosti, prosinac 2026.", it: "Novità, dicembre 2026", de: "Neu im Dezember 2026" },
     text: {

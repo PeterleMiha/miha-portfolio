@@ -793,8 +793,10 @@ console.log("a paired feeder syncs");
      a.cfg === undefined && a.next_s === 1800, "answer: time, seq, ev_ok 42, no cfg, no commands, next in 30 min", a);
   const st = stateOf(f.id);
   ok(st["batt.pct"] === 81 && st["sys.name"] === "Krmilnica dolina" && st["sched.mode"] === "dusk", "state kept", st);
-  ok(["owner.name", "owner.phone", "sim.msisdn", "sim.pin_set", "persons.count", "ap.password_set", "gnss.home_dist", "dev.unlocked",
+  ok(["owner.name", "owner.phone", "sim.pin_set", "persons.count", "ap.password_set", "gnss.home_dist", "dev.unlocked",
       "Bad Key", "x"].every(k => !(k in st)), "personal and developer keys dropped", Object.keys(st));
+  /* (V3 step 236, owner) the feeder SIM's own number is shown; the owner's is not */
+  ok(st["sim.msisdn"] === "+38641999999" && !("owner.phone" in st), "(step 236) the feeder's own number kept, the owner's dropped", st["sim.msisdn"]);
   ok(!("gnss.lat" in st) && !("gnss.lon" in st), "no position while the feeder does not share it");
   const log = env.DB.q("SELECT n, t, k, d FROM device_log WHERE device_id = ? ORDER BY n", f.id);
   ok(log.length === 2 && log[0].k === "feed" && log[0].t === t0 - 3600 && JSON.parse(log[0].d).fs === 2.4 && !("lat" in JSON.parse(log[0].d)) &&

@@ -488,6 +488,9 @@ ok(!/%/.test(await tx("#ovbeam")), "3.2.4 does not count: no per cent, it says w
 await shot("15-old-feeder");
 
 print("a computer, in English");
+/* (V3 step 236, owner: "številka krmilnika naj se pokaže, številka uporabnika/lastnika naj bo skrita") the feeders' own numbers */
+a.s.cfg["sim.msisdn"] = "+38641000001"; a.s.cfg["owner.phone"] = "+38641000009"; b.s.cfg["sim.msisdn"] = "+38631000002";
+await a.session(true); await b.session(true);
 /* (step 226) Srnjak sends a 0 signal (read before the network), Jelen's hopper sensor was never set */
 a.s.cfg["sig.pct"] = 0; b.s.cfg["feed.sensor_ok"] = false;
 await a.session(true); await b.session(true);
@@ -506,6 +509,9 @@ const lgo = () => q.evaluate(() => { const lg = document.querySelector("#app>.cl
   const r = lg && lg.getBoundingClientRect(), wm = lg && lg.querySelector(".wm");
   return lg ? { at: Math.round(r.left) + "," + Math.round(r.top), path: new URL(lg.href).pathname, label: lg.getAttribute("aria-label"), wm: vis(wm), mk: vis(lg.querySelector(".mk")),
                 dark: /^data:image\/svg/.test(wm.src) && !/F0EDE4/i.test(wm.src), brand: vis(document.getElementById("brand")) } : null; });
+const tels = await q.evaluate(() => [...document.querySelectorAll("#navbar [data-sdev]")].map(e => e.dataset.sdev + "=" + ((e.querySelector(".tel") || {}).textContent || "")));
+ok(tels.includes("HF-0A0001=📱 041 000 001") && tels.includes("HF-0B0002=📱 031 000 002") && !/41000009|041 000 009/.test(await q.evaluate(() => document.body.innerText)),
+   "(step 236) a computer: each feeder's own number under its name, the owner's number nowhere", tels);
 let lo = await lgo();
 ok(lo && lo.at === "0,0" && lo.path === "/" && /home page/i.test(lo.label) && lo.wm && !lo.mk && lo.dark && !lo.brand,
    "(step 235) a computer: the logo top left, to the home page, drawn dark; the overview's own logo not shown twice", lo);
@@ -552,6 +558,8 @@ const nr = await q.evaluate(() => { const s = document.querySelector("#navbar>.c
   const on = s ? [...s.querySelectorAll("[data-sdev]")].filter(vis) : [];
   return { w: Math.round(document.getElementById("navbar").getBoundingClientRect().width), devs: on.map(e => e.dataset.sdev + (e.classList.contains("on") ? "*" : "") + ":" + e.querySelector("b").textContent),
            add: vis(s && s.querySelector(".cl-sadd")), acc: vis(s && s.querySelector(".cl-sacc")), sec: vis(s && s.querySelector(".cl-sidesec")) }; });
+const ntel = await q.evaluate(() => { const e = document.querySelector("#navbar .cl-sdev.on .tel"); return e ? [e.innerText, e.scrollWidth <= e.parentNode.clientWidth] : null; });
+ok(ntel && /^0\d\d \d{3} \d{3}$/.test(ntel[0]) && ntel[1], "(step 236) the narrow rail: the feeder's number under its name, whole, without the icon", ntel);
 ok(v.full === "1" && nr.w < 140 && nr.devs.length === 1 && /\*:\S/.test(nr.devs[0]) && !nr.add && !nr.acc && !nr.sec,
    "(step 235) the developer pages: the narrow rail, only the feeder on the screen with its name, the terminal keeps its width", nr);
 lo = await lgo();
@@ -623,7 +631,9 @@ await cdp.send("Page.enable");
 await r.locator("#rdybtn").click(); await r.waitForTimeout(300);
 await r.screenshot({ path: path.join(outDir, "18-phone-wake.png") });
 await r.locator("#sheetsave").click(); await r.waitForTimeout(600);
-ok(nav.some(u => u === "sms:?body=BUDI"), "the SMS app with BUDI written and no number in it", nav);
+/* (V3 step 236) to the feeder's own number when the feeder sent it; before that with the text only */
+const want = { "HF-0A0001": "sms:+38641000001?body=BUDI", "HF-0B0002": "sms:+38631000002?body=BUDI" }[await r.evaluate(() => HF.cloud.id)];
+ok(!!want && nav.some(u => u === want), "(step 236) the SMS app with BUDI written, to the feeder's own number", [want, nav]);
 ok(await r.evaluate(() => document.getElementById("rdy").dataset.m) === "waking", "the page waits for the feeder meanwhile");
 
 print("woken, but it does not reach the website");

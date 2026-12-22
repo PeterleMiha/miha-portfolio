@@ -806,8 +806,9 @@ Brez obljubljenih datumov. Vrstni red se lahko spremeni.
     in letu, zadnji izmeti. Vpiši, koliko kilogramov gre v poln sod, in po polnjenju pritisni **Napolnil
     sod**. Ko se sod prvič izprazni, krmilnik izračuna težo izmeta in kaže kilograme; s kuhinjsko tehtnico
     (**Stehtaj izmet**) gre takoj. Do takrat piše »Še se učim«. Številke so ocena.
-  - **Samo na krmilniku** ostanejo telefonske številke, PIN, geslo WiFi, izbira omrežja in kalibracija
-    motorja ter senzorja.
+  - **Samo na krmilniku** ostanejo telefonske številke lastnika in drugih oseb, PIN, geslo WiFi, izbira omrežja
+    in kalibracija motorja ter senzorja. Številka kartice SIM v krmilniku se na spletu pokaže pod imenom naprave,
+    če je vpisana v aplikaciji krmilnika (SIM in omrežje), od različice s to spremembo naprej.
   - **Posodobitev:** Meni → Posodobitev jo namesti prek mobilnega omrežja; samodejne posodobitve so na
     začetku izklopljene, lahko jih vklopiš.
 - **Kamera, galerija slik, prepoznavanje živali (AI) in obvestila na telefon:** za naslednjo

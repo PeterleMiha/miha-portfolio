@@ -1559,9 +1559,11 @@ const syncHits = new Map();
 const liveHits = new Map();
 const readyHits = new Map();
 
-/* Never kept, whatever a feeder sends (it should not send them at all): people, phone
-   numbers, PIN, WiFi, the home position, developer internals. */
-const STATE_PRIVATE = /^(owner\.|persons?\.|sim\.(msisdn|pin|puk)|ap\.pass|wifi\.|sta\.|gnss\.home|dev\.|pwr\.adc_|calib\.ir_|auth\.|cloud\.key)/;
+/* Never kept, whatever a feeder sends (it should not send them at all): people and their phone
+   numbers, PIN, WiFi, the home position, developer internals. (V3 step 236, owner 2026-12-22: "številka
+   krmilnika naj se pokaže, številka uporabnika/lastnika naj bo skrita") sim.msisdn - the feeder SIM's own
+   number - is kept: the app shows it under the feeder's name, and Wake on a phone fills it in. */
+const STATE_PRIVATE = /^(owner\.|persons?\.|sim\.(pin|puk)|ap\.pass|wifi\.|sta\.|gnss\.home|dev\.|pwr\.adc_|calib\.ir_|auth\.|cloud\.key)/;
 /* Where the feeder is: kept only while its owner lets it share that (cloud.share_pos). */
 const STATE_POSITION = /^(gnss\.(lat|lon|acc_text)|geo\.(lat|lon))$/;
 const EVENT_POSITION = ["lat", "lon", "alt", "acc"];
@@ -2635,6 +2637,8 @@ async function deviceList(d, s, now) {
              batt: n("batt.pct"), feed: n("feed.pct"), sig: n("sig.pct"), sig_last: r.sig_last ?? null,
              /* (V3 step 226) what is left once learned (3.3), and whether the hopper sensor was ever set: feed is only the beam's 0 / 100 */
              lvl: n("feed.level_pct"), cal: typeof st["feed.sensor_ok"] === "boolean" ? st["feed.sensor_ok"] : null,
+             /* (V3 step 236) the feeder SIM's own number, under its name in the app's side bar */
+             tel: typeof st["sim.msisdn"] === "string" && st["sim.msisdn"] ? st["sim.msisdn"] : null,
              pos: n("gnss.lat") !== null && n("gnss.lon") !== null ? [n("gnss.lat"), n("gnss.lon")] : null,
              cmds: r.cmds, cfg_pending: !!r.cfg_pending, prefs: r.prefs ? JSON.parse(r.prefs) : {} };
   }) };

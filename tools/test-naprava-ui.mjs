@@ -502,6 +502,10 @@ ok(sdx.length === 2 && /class="old" title="[^"]+">📶 [1-9]\d* %/.test(sdx.find
    "(step 226) a 0 signal: the last one above 0, grey; a hopper sensor never set: a warning sign, not 0 %", sdx);
 ok(await q.evaluate(() => { const p = document.querySelector("#sigcard .sigpct"); return p.classList.contains("old") && /^[1-9]\d* %$/.test(p.textContent) && document.querySelectorAll("#sigbars span.lit").length > 0 && document.getElementById("sigcard").dataset.state === "good"; }),
    "(step 226) the signal card: the last signal, not 0", await q.evaluate(() => document.querySelector("#sigcard .sigpct").textContent));
+/* (step 228) no signal above 0 kept either: "-" in grey, no bar, the card plain - never "0 %" on orange */
+ok(await q.evaluate(() => { HF.cloud.devs.forEach(d => { d.sig_last = null; }); HF.router.again(); return new Promise(r => setTimeout(r, 400)); }).then(() =>
+   q.evaluate(() => { const p = document.querySelector("#sigcard .sigpct"); return p.textContent === "–" && p.classList.contains("old") && !document.querySelector("#sigbars span.lit") && !document.getElementById("sigcard").dataset.state; })),
+   "(step 228) no signal kept: the card says -, grey, no bar lit, plain", await q.evaluate(() => document.querySelector("#sigcard").outerHTML.slice(0, 200)));
 delete a.s.cfg["sig.pct"]; delete b.s.cfg["feed.sensor_ok"];
 await a.session(true); await b.session(true);
 const other = sd ? sd.devs.find(d => !/\*$/.test(d)) : "";

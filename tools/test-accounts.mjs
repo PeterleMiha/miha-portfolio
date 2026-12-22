@@ -946,6 +946,8 @@ console.log("the portal reads and steers a feeder");
     shift += 3600000;
     const x = (await call("GET", "/api/devices", { token: tri.token })).json.devices[0];
     ok(x.sig === 0 && x.sig_last === 55 && x.cal === false && x.lvl === 40, "(step 226) a 0 signal: the list also gives the last one above 0; the sensor not set says so", x);
+    const gs = (await call("GET", "/api/device/HF-0000E9?days=7", { token: tri.token })).json.samples || [];
+    ok(gs.length > 0 && gs.every(r => r[4] !== 0) && gs.some(r => r[4] === 55), "(step 228) a 0 signal is kept as not measured: the chart never shows 0 for it", gs);
   }
   r = await api("GET", P, undefined, oth);
   ok(r.status === 404 && r.json.error === "device", "another account opens it: 404, as for no feeder", r.json);

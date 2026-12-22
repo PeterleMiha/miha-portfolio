@@ -1773,7 +1773,9 @@ async function syncTake(d, env, key, id, r, prev, now, nowS, sigIn) {
     const lvl = num("feed.level_pct") === null ? num("feed.pct") : num("feed.level_pct");
     stmts.push(d.prepare("INSERT OR REPLACE INTO device_samples (device_id, t, batt_pct, batt_mv, feed_pct, sig_pct) SELECT ?,?,?,?,?,? " +
                          "WHERE NOT EXISTS (SELECT 1 FROM device_samples WHERE device_id = ? AND t > ? AND t < ?)")
-      .bind(id, nowS, battPct, num("batt.v") === null ? null : Math.round(num("batt.v") * 1000), round(lvl), round(num("sig.pct")),
+      /* (V3 step 228) sig 0 = not measured: a feeder that reached us had a signal (firmware to 3.5.0-test1 sent the
+         state of a timer wake before its first AT+CSQ). NULL, so the chart and sig_last skip it. */
+      .bind(id, nowS, battPct, num("batt.v") === null ? null : Math.round(num("batt.v") * 1000), round(lvl), num("sig.pct") > 0 ? round(num("sig.pct")) : null,
             id, nowS - SAMPLE_GAP_S, nowS));
   }
   if (evs.length) {
@@ -2732,7 +2734,7 @@ async function deviceDetail(d, s, id, acc, days, nowS) {
   const log = (await d.prepare("SELECT n, t, k, d FROM device_log WHERE device_id = ? AND t >= ? ORDER BY n DESC LIMIT 2000")
     .bind(id, from).all()).results || [];
   const smp = (await d.prepare("SELECT MIN(t) AS t, ROUND(AVG(batt_pct)) AS b, ROUND(AVG(batt_mv)) AS mv, ROUND(AVG(feed_pct)) AS f, " +
-                               "ROUND(AVG(sig_pct)) AS g FROM device_samples WHERE device_id = ? AND t >= ? GROUP BY CAST(t / ? AS INTEGER) ORDER BY 1")
+                               /* (V3 step 228) a 0 is not a reading: the state of a timer wake went out before its first CSQ */ "ROUND(AVG(NULLIF(sig_pct, 0))) AS g FROM device_samples WHERE device_id = ? AND t >= ? GROUP BY CAST(t / ? AS INTEGER) ORDER BY 1")
     .bind(id, from, bucket).all()).results || [];
   const pr = await d.prepare("SELECT prefs FROM device_prefs WHERE device_id = ? AND account_id = ?").bind(id, s.account_id).first();
   const fw = await d.prepare("SELECT file, size, got, t0, t FROM device_fw WHERE device_id = ?").bind(id).first();

@@ -63,7 +63,16 @@ button{font:inherit}
 .hero h1{font-size:clamp(32px,5.4vw,54px);line-height:1.04;letter-spacing:-.03em;margin:12px 0 16px;max-width:15ch}
 .hero p{color:var(--ink-2);font-size:17px;line-height:1.6;margin:0;max-width:62ch}
 
-.filters{display:flex;gap:8px;flex-wrap:wrap;margin:30px 0 8px}
+.tabs{display:flex;gap:0;margin:30px 0 0;border-bottom:1px solid var(--line)}
+.tab{cursor:pointer;border:0;background:none;color:var(--ink-2);padding:12px 18px 13px;font-size:16px;font-weight:700;
+  border-bottom:3px solid transparent;margin-bottom:-1px}
+.tab[aria-selected="true"]{color:var(--gold);border-bottom-color:var(--gold)}
+.tab:hover{color:var(--ink)}
+.tab:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
+.tab .n{opacity:.55;margin-left:6px;font-weight:500;font-size:14px}
+.ph.hit{box-shadow:0 0 0 3px var(--gold)}
+@media (max-width:640px){.tab{padding:11px 12px 12px;font-size:15px}}
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0 8px}
 .filters[hidden]{display:none}
 .chip{cursor:pointer;border:1px solid var(--line);background:var(--panel);color:var(--ink-2);
   border-radius:999px;padding:8px 16px;font-size:14px;font-weight:600}
@@ -206,6 +215,11 @@ header.bar{display:none}</style>
     <div class="kick" data-i18n="kick">Galerija</div>
     <h1 data-i18n="h">Od prve tiskanine do krmilnice v gozdu.</h1>
     <p data-i18n="lead">Vsaka revizija, vsak test in vsaka napaka, ki je naredila HuntersFeeder boljši. Tako je nastajal izdelek, ki ga dobite.</p>
+    <div class="tabs" id="tabs" role="tablist">
+      <button class="tab" role="tab" data-t="vse" aria-selected="true"><span data-i18n="t_all">Vse</span><span class="n" id="tAll"></span></button>
+      <button class="tab" role="tab" data-t="posodobitve" aria-selected="false"><span data-i18n="t_new">Posodobitve</span><span class="n" id="tNew"></span></button>
+      <button class="tab" role="tab" data-t="zgodovina" aria-selected="false"><span data-i18n="t_old">Zgodovina</span><span class="n" id="tOld"></span></button>
+    </div>
     <div class="filters" id="filters" role="group">
       <button class="chip" data-f="all" aria-pressed="true"><span data-i18n="f_all">Vse</span><span class="n" id="nAll"></span></button>
       <button class="chip" data-f="photo" aria-pressed="false"><span data-i18n="f_ph">Fotografije</span><span class="n" id="nPh"></span></button>
@@ -231,31 +245,31 @@ header.bar{display:none}</style>
 <script>
 (function () {
   var T = {
-    sl: { zoom:"Povečava: dvoklik, kolešček ali dva prsta", back:"Nazaj na glavno stran", lang:"Jezik", kick:"Galerija", title:"galerija",
+    sl: { t_all:"Vse", t_new:"Posodobitve", t_old:"Zgodovina", zoom:"Povečava: dvoklik, kolešček ali dva prsta", back:"Nazaj na glavno stran", lang:"Jezik", kick:"Galerija", title:"galerija",
       h:"Od prve tiskanine do krmilnice v gozdu.",
       lead:"Vsaka revizija, vsak test in vsaka napaka, ki je naredila HuntersFeeder boljši. Tako je nastajal izdelek, ki ga dobite.",
       f_all:"Vse", f_ph:"Fotografije", f_vid:"Videi", close:"Zapri", prev:"Prejšnja", next:"Naslednja", play:"Predvajaj video",
       e_h:"Galerija se polni", e_p:"Fotografije revizij in videi testov prihajajo kmalu. Medtem si lahko ogledate aplikacijo.",
       e_a:"Preizkusi aplikacijo →", months:["jan","feb","mar","apr","maj","jun","jul","avg","sep","okt","nov","dec"] },
-    en: { zoom:"Zoom: double-click, mouse wheel or two fingers", back:"Back to the main page", lang:"Language", kick:"Gallery", title:"gallery",
+    en: { t_all:"All", t_new:"Updates", t_old:"History", zoom:"Zoom: double-click, mouse wheel or two fingers", back:"Back to the main page", lang:"Language", kick:"Gallery", title:"gallery",
       h:"From the first circuit board to a feeder in the forest.",
       lead:"Every revision, every test and every mistake that made HuntersFeeder better. This is how the product you get came to be.",
       f_all:"All", f_ph:"Photos", f_vid:"Videos", close:"Close", prev:"Previous", next:"Next", play:"Play video",
       e_h:"The gallery is filling up", e_p:"Photos of every revision and videos of the tests are coming soon. In the meantime, try the app.",
       e_a:"Try the app →", months:["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"] },
-    hr: { zoom:"Povećanje: dvoklik, kotačić ili dva prsta", back:"Natrag na glavnu stranicu", lang:"Jezik", kick:"Galerija", title:"galerija",
+    hr: { t_all:"Sve", t_new:"Novosti", t_old:"Povijest", zoom:"Povećanje: dvoklik, kotačić ili dva prsta", back:"Natrag na glavnu stranicu", lang:"Jezik", kick:"Galerija", title:"galerija",
       h:"Od prve tiskane pločice do hranilice u šumi.",
       lead:"Svaka revizija, svaki test i svaka greška koja je HuntersFeeder učinila boljim. Tako je nastajao proizvod koji dobivate.",
       f_all:"Sve", f_ph:"Fotografije", f_vid:"Videozapisi", close:"Zatvori", prev:"Prethodna", next:"Sljedeća", play:"Pokreni video",
       e_h:"Galerija se puni", e_p:"Fotografije revizija i videozapisi testova stižu uskoro. U međuvremenu isprobajte aplikaciju.",
       e_a:"Isprobaj aplikaciju →", months:["sij","velj","ožu","tra","svi","lip","srp","kol","ruj","lis","stu","pro"] },
-    it: { zoom:"Zoom: doppio clic, rotellina o due dita", back:"Torna alla pagina principale", lang:"Lingua", kick:"Galleria", title:"galleria",
+    it: { t_all:"Tutto", t_new:"Aggiornamenti", t_old:"Storia", zoom:"Zoom: doppio clic, rotellina o due dita", back:"Torna alla pagina principale", lang:"Lingua", kick:"Galleria", title:"galleria",
       h:"Dal primo circuito stampato al distributore nel bosco.",
       lead:"Ogni revisione, ogni test e ogni errore che ha reso HuntersFeeder migliore. Così è nato il prodotto che ricevi.",
       f_all:"Tutto", f_ph:"Foto", f_vid:"Video", close:"Chiudi", prev:"Precedente", next:"Successiva", play:"Riproduci video",
       e_h:"La galleria si sta riempiendo", e_p:"Le foto di ogni revisione e i video dei test arriveranno presto. Nel frattempo prova l'app.",
       e_a:"Prova l'app →", months:["gen","feb","mar","apr","mag","giu","lug","ago","set","ott","nov","dic"] },
-    de: { zoom:"Zoomen: Doppelklick, Mausrad oder zwei Finger", back:"Zurück zur Hauptseite", lang:"Sprache", kick:"Galerie", title:"Galerie",
+    de: { t_all:"Alle", t_new:"Neuigkeiten", t_old:"Verlauf", zoom:"Zoomen: Doppelklick, Mausrad oder zwei Finger", back:"Zurück zur Hauptseite", lang:"Sprache", kick:"Galerie", title:"Galerie",
       h:"Von der ersten Leiterplatte zum Futterautomaten im Wald.",
       lead:"Jede Revision, jeder Test und jeder Fehler, der HuntersFeeder besser gemacht hat. So ist das Produkt entstanden, das Sie bekommen.",
       f_all:"Alle", f_ph:"Fotos", f_vid:"Videos", close:"Schließen", prev:"Zurück", next:"Weiter", play:"Video abspielen",
@@ -268,6 +282,11 @@ header.bar{display:none}</style>
   });
 
   var lang = "sl", filter = "all";
+  /* Tab: ?zavihek=posodobitve|zgodovina (none = Vse). A #name in the address opens the photo
+     with that id (data.js), e.g. galerija/?zavihek=posodobitve#vec-naprav from the newsletter. */
+  var TABS = { vse: 1, posodobitve: 1, zgodovina: 1 };
+  var tab = (function () { try { var z = new URLSearchParams(location.search).get("zavihek"); return TABS[z] ? z : "vse"; } catch (e) { return "vse"; } })();
+  function inTab(r) { return tab === "vse" || (r.cat || "zgodovina") === tab; }
   var tl = document.getElementById("tl");
   var pick = document.getElementById("lang");
 
@@ -297,12 +316,23 @@ header.bar{display:none}</style>
   function render() {
     var t = T[lang], html = [], nPh = 0, nVid = 0;
     flat = [];
-    DATA.forEach(function (r) { nPh += (r.photos || []).length; nVid += (r.videos || []).length; });
+    var nT = { vse: 0, posodobitve: 0, zgodovina: 0 };
+    DATA.forEach(function (r) {
+      var n = (r.photos || []).length + (r.videos || []).length;
+      nT.vse += n; nT[r.cat || "zgodovina"] += n;
+      if (!inTab(r)) return;
+      nPh += (r.photos || []).length; nVid += (r.videos || []).length;
+    });
+    document.getElementById("tAll").textContent = nT.vse || "";
+    document.getElementById("tNew").textContent = nT.posodobitve || "";
+    document.getElementById("tOld").textContent = nT.zgodovina || "";
+    document.querySelectorAll("[data-t]").forEach(function (b) { b.setAttribute("aria-selected", b.getAttribute("data-t") === tab ? "true" : "false"); });
     document.getElementById("nAll").textContent = nPh + nVid ? (nPh + nVid) : "";
     document.getElementById("nPh").textContent = nPh || "";
     document.getElementById("nVid").textContent = nVid || "";
 
     DATA.forEach(function (r, ri) {
+      if (!inTab(r)) return;
       var ph = filter === "video" ? [] : (r.photos || []);
       var vi = filter === "photo" ? [] : (r.videos || []);
       if (!ph.length && !vi.length && filter !== "all") return;
@@ -317,12 +347,12 @@ header.bar{display:none}</style>
         h += '<div class="grid">';
         ph.forEach(function (p) {
           var cap = tx(p.cap), i = flat.length;
-          flat.push({ src: p.src, cap: cap, rev: tx(r.title) });
+          flat.push({ src: p.src, cap: cap, rev: tx(r.title), id: p.id || "" });
           /* Grid shows the small copy from tools/gallery-images.ps1
              (img/thumbs/<name>); the lightbox opens the full one. A missing
              thumbnail falls back to the full image. */
           var th = p.thumb || String(p.src).replace(/\/([^\/]+)$/, "/thumbs/$1");
-          h += '<button class="ph' + (p.fit === "contain" ? ' contain' : p.fit === "tall" ? ' contain tall' : '') + '" data-i="' + i + '" aria-label="' + esc(cap || tx(r.title)) + '">' +
+          h += '<button' + (p.id ? ' id="' + esc(p.id) + '"' : '') + ' class="ph' + (p.fit === "contain" ? ' contain' : p.fit === "tall" ? ' contain tall' : '') + '" data-i="' + i + '" aria-label="' + esc(cap || tx(r.title)) + '">' +
                '<img src="' + esc(th) + '" data-full="' + esc(p.src) + '" alt="' + esc(cap || tx(r.title)) +
                '" loading="lazy" decoding="async">' +
                (cap ? '<span class="cap">' + esc(cap) + '</span>' : '') + '</button>';
@@ -580,6 +610,31 @@ header.bar{display:none}</style>
   sc.addEventListener("pointerup", endDrag);
   sc.addEventListener("pointercancel", endDrag);
 
+  // ---- tabs + deep link -----------------------------------------------------
+  document.getElementById("tabs").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-t]"); if (!b) return;
+    tab = b.getAttribute("data-t");
+    try { history.replaceState(null, "", tab === "vse" ? location.pathname : location.pathname + "?zavihek=" + tab); } catch (er) {}
+    render();
+  });
+  /* #name: open that photo. If the tab in the address hides it, show Vse. */
+  function deepLink() {
+    var id = decodeURIComponent((location.hash || "").slice(1));
+    if (!id) return;
+    var hit = function () { for (var i = 0; i < flat.length; i++) if (flat[i].id === id) return i; return -1; };
+    var i = hit();
+    if (i < 0 && (tab !== "vse" || filter !== "all")) {
+      tab = "vse"; filter = "all";
+      document.querySelectorAll("[data-f]").forEach(function (c) { c.setAttribute("aria-pressed", c.getAttribute("data-f") === "all" ? "true" : "false"); });
+      render(); i = hit();
+    }
+    if (i < 0) return;
+    var el = document.getElementById(id);
+    if (el) { el.classList.add("hit"); el.scrollIntoView({ block: "center" }); }
+    open(i);
+  }
+  window.addEventListener("hashchange", deepLink);
+
   // ---- filters + language ---------------------------------------------------
   document.getElementById("filters").addEventListener("click", function (e) {
     var b = e.target.closest("[data-f]"); if (!b) return;
@@ -613,6 +668,7 @@ header.bar{display:none}</style>
   }
   pick.addEventListener("change", function () { setLang(pick.value, true); });
   setLang(site, false);
+  deepLink();
 })();
 </script>
 </body>

@@ -1,14 +1,14 @@
 {
   "product": "HuntersFeeder",
-  "ver": "3.5.0-test1",
-  "file": "HuntersFeeder-3.5.0-test1.hfu",
-  "size": 1408985,
-  "sha256": "d1ebe5fdcced481b46add36e9fc061db8aae2c814944735fc80b71a5ffd6e168",
-  "date": "2026-12-21",
+  "ver": "3.5.0-test2",
+  "file": "HuntersFeeder-3.5.0-test2.hfu",
+  "size": 1412457,
+  "sha256": "02fbd62dd04aaf6a655399c051ea10e79641980e65fef3fc21247d59314c3ab8",
+  "date": "2026-12-22",
   "key": 1,
   "notes": {
-    "sl": "Preizkusi: prenos podatkov kot datoteka, koda računa v aplikaciji (Meni → Spletni račun), nov prvi zagon po ponastavitvi, SMS s polnilno kodo čaka na omrežje.",
-    "en": "To test: moving data as a file, the account code in the app (Menu → Web account), the new first run after a factory reset, a top-up SMS waits for the network."
+    "sl": "Preizkusi: signal ni nikoli 0 %, SMS GESLO, vezava druge naprave (Potrdi), Sistemski podatki - Vzdrževanje, splet čaka na prijavo za podatke.",
+    "en": "Test: signal never 0 %, SMS PASSWORD, pairing a second feeder (Confirm), System - Maintenance rows, the website waits for data registration."
   },
   "test": true
 }

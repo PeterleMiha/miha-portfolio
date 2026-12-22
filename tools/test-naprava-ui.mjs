@@ -78,6 +78,10 @@ await p.waitForTimeout(700);
 let x = await bar();
 ok(x.m === "sleep" && x.btn && /pogleda ob \d\d:\d\d/.test(x.t), "the bar: it sleeps, when it looks in next, a Wake button", x);
 ok(await tx("#title") === "Srnjak 1", "the feeder's name on top", await tx("#title"));
+/* (step 235, owner: "dodaš logo, da ne vtipkavam huntersfeeder.com, ampak samo kliknem nanj") a phone: the overview's logo is the link */
+ok(await p.evaluate(() => { const h = document.querySelector(".topbar>a.cl-home"), r = h && h.getBoundingClientRect();
+  return !!h && h.contains(document.getElementById("brand")) && new URL(h.href).pathname === "/" && r.height >= 44 && !!h.getAttribute("aria-label") && !document.querySelector("#app>.cl-logo").offsetParent; }),
+   "(step 235) a phone: the logo over the overview opens the home page", await p.evaluate(() => (document.querySelector(".cl-home") || {}).outerHTML));
 ok(/Podatki z naprave: /.test(await tx("#clfresh")), "how old the figures are");
 ok(/^\d+ %/.test((await tx("#ovbeam")).trim()), "the barrel in per cent", await tx("#ovbeam"));
 ok(!/kg/.test(await tx("#ovbeam")), "no kilograms before anybody said how many go in");
@@ -497,6 +501,14 @@ const side = () => q.evaluate(() => { const s = document.querySelector("#navbar>
   nums: [...s.querySelectorAll("[data-sdev] .nums")].map(e => e.textContent), add: !!s.querySelector(".cl-sadd"), acc: !!s.querySelector(".cl-sacc"), w: Math.round(document.getElementById("navbar").getBoundingClientRect().width) } : null; });
 let sd = await side();
 ok(sd && sd.devs.length === 2 && sd.devs.filter(d => /\*$/.test(d)).length === 1 && sd.add && sd.acc && sd.w >= 260 && sd.nums.every(n => /%/.test(n)), "a computer: the rail lists both feeders with battery, signal and feed, Add a feeder and My account", sd);
+/* (step 235) the logo in the top left corner, to the home page, drawn dark on the light bar; the dark band's own logo not twice */
+const lgo = () => q.evaluate(() => { const lg = document.querySelector("#app>.cl-logo"), vis = e => !!e && e.offsetParent !== null && e.getBoundingClientRect().height > 0;
+  const r = lg && lg.getBoundingClientRect(), wm = lg && lg.querySelector(".wm");
+  return lg ? { at: Math.round(r.left) + "," + Math.round(r.top), path: new URL(lg.href).pathname, label: lg.getAttribute("aria-label"), wm: vis(wm), mk: vis(lg.querySelector(".mk")),
+                dark: /^data:image\/svg/.test(wm.src) && !/F0EDE4/i.test(wm.src), brand: vis(document.getElementById("brand")) } : null; });
+let lo = await lgo();
+ok(lo && lo.at === "0,0" && lo.path === "/" && /home page/i.test(lo.label) && lo.wm && !lo.mk && lo.dark && !lo.brand,
+   "(step 235) a computer: the logo top left, to the home page, drawn dark; the overview's own logo not shown twice", lo);
 const sdx = await q.evaluate(() => [...document.querySelectorAll("#navbar [data-sdev]")].map(e => ({ id: e.dataset.sdev, html: e.querySelector(".nums").innerHTML })));
 ok(sdx.length === 2 && /class="old" title="[^"]+">📶 [1-9]\d* %/.test(sdx.find(x => x.id === "HF-0A0001").html) && /class="warn" title="[^"]+">🌾 ⚠/.test(sdx.find(x => x.id === "HF-0B0002").html),
    "(step 226) a 0 signal: the last one above 0, grey; a hopper sensor never set: a warning sign, not 0 %", sdx);
@@ -535,7 +547,15 @@ await q.screenshot({ path: path.join(outDir, "17-computer-dev.png") });
 const app = () => q.evaluate(() => { const e = document.getElementById("app"), r = e.getBoundingClientRect(); return { full: e.dataset.full, w: r.width, h: r.height, side: e.querySelector("#navbar").getBoundingClientRect().height > 500 }; });
 let v = await app();
 ok(v.full === "1" && v.w === 1280 && v.h === 900 && v.side, "a computer: the app fills the window, the tabs are on the left", v);
-ok(await side() === null && v.full === "1", "the developer pages: the narrow rail, the feeders list hidden, the terminal keeps its width");
+/* (step 235, owner: "ko smo enkrat v razvijalskem načinu, ime naprave ne kaže več") the narrow rail keeps the feeder on the screen */
+const nr = await q.evaluate(() => { const s = document.querySelector("#navbar>.cl-side"), vis = e => !!e && e.offsetParent !== null && e.getBoundingClientRect().height > 0;
+  const on = s ? [...s.querySelectorAll("[data-sdev]")].filter(vis) : [];
+  return { w: Math.round(document.getElementById("navbar").getBoundingClientRect().width), devs: on.map(e => e.dataset.sdev + (e.classList.contains("on") ? "*" : "") + ":" + e.querySelector("b").textContent),
+           add: vis(s && s.querySelector(".cl-sadd")), acc: vis(s && s.querySelector(".cl-sacc")), sec: vis(s && s.querySelector(".cl-sidesec")) }; });
+ok(v.full === "1" && nr.w < 140 && nr.devs.length === 1 && /\*:\S/.test(nr.devs[0]) && !nr.add && !nr.acc && !nr.sec,
+   "(step 235) the developer pages: the narrow rail, only the feeder on the screen with its name, the terminal keeps its width", nr);
+lo = await lgo();
+ok(lo && lo.at === "0,0" && lo.path === "/" && lo.mk && !lo.wm, "(step 235) the developer pages: the round logo top left, to the home page", lo);
 ok(await q.evaluate(() => { const b = [...document.querySelectorAll("#app .topbar .cl-devtabs button")], top = document.querySelector("#app .topbar").getBoundingClientRect();
   return b.length === 7 && b.every(x => x.querySelector("svg.cl-ic") && x.textContent && x.getBoundingClientRect().top === b[0].getBoundingClientRect().top && x.getBoundingClientRect().bottom <= top.bottom) &&
          document.querySelector(".content .cl-devseg").offsetParent === null && document.querySelectorAll(".cl-devtabs").length === 1; }),

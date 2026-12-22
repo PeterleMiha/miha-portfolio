@@ -475,6 +475,7 @@ print("the other feeder, with older firmware");
 await go("/overview");
 ok(await p.evaluate(() => { const s = document.querySelector("#navbar>.cl-side"); return !s || s.offsetParent === null; }) && /\u25BE/.test(await p.evaluate(() => getComputedStyle(document.getElementById("title"), "::after").content)),
    "(step 225) a phone: no feeder list under the tabs, the name on top has a small arrow");
+ok(await p.evaluate(() => !document.getElementById("clovfeed")), "(step 227) a phone: Pregled stays as it was, Krmljenje has its own tab");
 await p.locator("#title").tap(); await p.waitForTimeout(600);
 ok(await p.evaluate(() => location.hash) === "#/menu/devices", "a phone: a tap on the name opens the list of feeders", await p.evaluate(() => location.hash));
 await p.locator('[data-dev="HF-0B0002"]').click(); await p.waitForTimeout(2500);
@@ -499,7 +500,7 @@ ok(sd && sd.devs.length === 2 && sd.devs.filter(d => /\*$/.test(d)).length === 1
 const sdx = await q.evaluate(() => [...document.querySelectorAll("#navbar [data-sdev]")].map(e => ({ id: e.dataset.sdev, html: e.querySelector(".nums").innerHTML })));
 ok(sdx.length === 2 && /class="old" title="[^"]+">📶 [1-9]\d* %/.test(sdx.find(x => x.id === "HF-0A0001").html) && /class="warn" title="[^"]+">🌾 ⚠/.test(sdx.find(x => x.id === "HF-0B0002").html),
    "(step 226) a 0 signal: the last one above 0, grey; a hopper sensor never set: a warning sign, not 0 %", sdx);
-ok(await q.evaluate(() => { const p = document.querySelector("#sigcard .sigpct"); return p.classList.contains("old") && /^[1-9]\d* %$/.test(p.textContent) && document.querySelectorAll("#sigbars span.lit").length > 0; }),
+ok(await q.evaluate(() => { const p = document.querySelector("#sigcard .sigpct"); return p.classList.contains("old") && /^[1-9]\d* %$/.test(p.textContent) && document.querySelectorAll("#sigbars span.lit").length > 0 && document.getElementById("sigcard").dataset.state === "good"; }),
    "(step 226) the signal card: the last signal, not 0", await q.evaluate(() => document.querySelector("#sigcard .sigpct").textContent));
 delete a.s.cfg["sig.pct"]; delete b.s.cfg["feed.sensor_ok"];
 await a.session(true); await b.session(true);
@@ -510,6 +511,20 @@ ok(sd && sd.devs.includes(other + "*") && await q.evaluate(() => location.hash) 
 await q.locator("#navbar .cl-sadd").click(); await q.waitForTimeout(600);
 ok(await q.evaluate(() => location.hash) === "#/menu/devices/add", "+ Add a feeder in the rail opens the adding page", await q.evaluate(() => location.hash));
 await q.evaluate(() => { location.hash = "#/overview"; }); await q.waitForTimeout(600);
+/* (step 227) the full window: Krmljenje under Pregled, its tab gone; Prilagodi scrolls down to it; #/feeding opens Pregled */
+const ovf = await q.evaluate(() => { const b = document.querySelector('#navbar button[data-tab="feeding"]');
+  return { sec: !!document.querySelector(".content #clovfeed #howcard") && !!document.querySelector(".content #clovfeed #autolabel"), tab: !!b && b.offsetParent === null,
+           h: document.querySelector("#clovfeed .cl-ovfh").textContent }; });
+ok(ovf.sec && ovf.tab && ovf.h === "Feeding", "(step 227) a computer: Krmljenje under Pregled on one page, its tab gone", ovf);
+const fh = () => q.evaluate(() => Math.round(document.querySelector("#clovfeed .cl-ovfh").getBoundingClientRect().top)), fh0 = await fh();
+await q.locator(".content .btn.adjust").click(); await q.waitForTimeout(900);
+ok(await q.evaluate(() => location.hash === "#/overview"),
+   "(step 227) Prilagodi scrolls down to it, the page stays", await q.evaluate(() => location.hash));
+const fh1 = await fh();
+ok(fh1 < fh0 && fh1 >= 0 && fh1 < 700, "(step 227) ... the heading Krmljenje moved up into view", [fh0, fh1]);
+await q.screenshot({ path: path.join(outDir, "16b-computer-feeding.png") });
+await q.evaluate(() => { location.hash = "#/feeding"; }); await q.waitForTimeout(1200);
+ok(await q.evaluate(() => location.hash === "#/overview" && !!document.getElementById("clovfeed")), "(step 227) #/feeding on a computer: Pregled with Krmljenje", await q.evaluate(() => location.hash));
 
 await q.evaluate(() => { location.hash = "#/menu/dev"; }); await q.waitForTimeout(1500);
 await q.screenshot({ path: path.join(outDir, "17-computer-dev.png") });

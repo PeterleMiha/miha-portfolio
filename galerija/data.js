@@ -28,6 +28,10 @@
    itself. Use plain ASCII file names (no č/š/ž or spaces). Add
    fit: "contain"  to a photo that must not be cropped in the grid, such as a
    CAD render; fit: "tall" gives a phone screenshot a tall tile.
+   Tabs: cat: "posodobitve" (what is new) or "zgodovina" (how it was made); the page
+   shows Vse / Posodobitve / Zgodovina, chosen with ?zavihek=posodobitve|zgodovina.
+   A photo with id: "name" can be linked to: galerija/?zavihek=posodobitve#name
+   opens that photo in the lightbox (the newsletter's eye links do this).
    Videos: either a video file on the site,
        { src: "vid/name.mp4", poster: "vid/name.jpg", cap: ... }
    (H.264 MP4, ~720p, a few MB; poster = a still shown before play), or
@@ -38,6 +42,32 @@
 window.HF_GALLERY = [
 
   {
+    cat: "posodobitve", date: "2026-12-22",
+    tag: { sl: "Novo", en: "New", hr: "Novo", it: "Novità", de: "Neu" },
+    title: { sl: "Novosti, december 2026", en: "What is new, December 2026", hr: "Novosti, prosinac 2026.", it: "Novità, dicembre 2026", de: "Neu im Dezember 2026" },
+    text: {
+      sl: "Kaj se je spremenilo od prvih testnih kosov: krmilnico nastaviš prek spleta, več krmilnic poveš na en račun, program se posodobi prek omrežja, uporabiš lahko svojo predplačniško kartico SIM, zgodovina krmljenja pa se hrani na spletu.",
+      en: "What has changed since the first test units: set the feeder up on the web, link several feeders to one account, update the program over the network, use your own prepaid SIM card, and keep the feeding history online.",
+      hr: "Što se promijenilo od prvih testnih komada: hranilicu postavljaš preko weba, više hranilica povezuješ na jedan račun, program se ažurira preko mreže, možeš koristiti vlastitu prepaid SIM karticu, a povijest hranjenja čuva se na webu.",
+      it: "Cosa è cambiato dalle prime unità di prova: configuri la mangiatoia dal web, colleghi più mangiatoie a un solo account, aggiorni il programma via rete, puoi usare la tua SIM prepagata e lo storico delle distribuzioni resta online.",
+      de: "Was sich seit den ersten Testgeräten geändert hat: den Futterautomaten im Web einstellen, mehrere Geräte mit einem Konto verbinden, das Programm über das Netz aktualisieren, die eigene Prepaid-SIM verwenden, und der Fütterungsverlauf bleibt online."
+    },
+    photos: [
+      { id: "spletne-nastavitve", src: "img/NovoSpletneNastavitve.jpg", fit: "tall",
+        cap: { sl: "Nastavitve prek spleta: čas in količina krmljenja", en: "Settings on the web: feeding time and amount", hr: "Postavke preko weba: vrijeme i količina hranjenja", it: "Impostazioni dal web: orario e quantità", de: "Einstellungen im Web: Fütterungszeit und Menge" } },
+      { id: "vec-naprav", src: "img/NovoVecNaprav.jpg", fit: "tall",
+        cap: { sl: "Več krmilnic na enem računu", en: "Several feeders on one account", hr: "Više hranilica na jednom računu", it: "Più mangiatoie su un account", de: "Mehrere Geräte in einem Konto" } },
+      { id: "posodobitev-omrezje", src: "img/NovoPosodobitev.jpg", fit: "tall",
+        cap: { sl: "Posodobitev programa prek omrežja", en: "Updating the program over the network", hr: "Ažuriranje programa preko mreže", it: "Aggiornamento del programma via rete", de: "Programm-Update über das Netz" } },
+      { id: "predplacniska-sim", src: "img/NovoPredplacniskaSIM.jpg", fit: "tall",
+        cap: { sl: "Tvoja predplačniška kartica SIM", en: "Your own prepaid SIM card", hr: "Tvoja prepaid SIM kartica", it: "La tua SIM prepagata", de: "Deine eigene Prepaid-SIM" } },
+      { id: "zgodovina-naprave", src: "img/NovoZgodovina.jpg", fit: "tall",
+        cap: { sl: "Zgodovina krmljenja na spletu", en: "Feeding history online", hr: "Povijest hranjenja na webu", it: "Storico delle distribuzioni online", de: "Fütterungsverlauf online" } }
+    ]
+  },
+
+  {
+    cat: "zgodovina",
     title: { sl: "Na terenu", en: "Out in the field", hr: "Na terenu", it: "Sul campo", de: "Im Einsatz" },
     text: {
       sl: "Testni kos v gozdu: krmilnica na sodu, obešena na drevo. Ob urniku sama izvrže krmo in po vsakem krmljenju pošlje SMS s stanjem: koliko krme je ostalo, zdravje motorja in kdaj je naslednje krmljenje. Krmilnica se pritrdi na pokrov soda, sod pa zapre z obročem.",
@@ -63,6 +93,7 @@ window.HF_GALLERY = [
   },
 
   {
+    cat: "posodobitve",
     title: { sl: "Aplikacija", en: "The app", hr: "Aplikacija", it: "L'app", de: "Die App" },
     text: {
       sl: "Trenutna aplikacija na enem zaslonu pokaže vse, kar potrebuješ: koliko krme je še v sodu, stanje baterije in signala ter kdaj bo naslednje krmljenje. Z enim gumbom lahko nakrmiš takoj.",
@@ -80,6 +111,7 @@ window.HF_GALLERY = [
   },
 
   {
+    cat: "zgodovina",
     title: { sl: "Najnovejši 3D-tiski", en: "The latest 3D prints", hr: "Najnoviji 3D ispisi",
              it: "Le ultime stampe 3D", de: "Die neuesten 3D-Drucke" },
     text: {
@@ -100,6 +132,7 @@ window.HF_GALLERY = [
   },
 
   {
+    cat: "zgodovina",
     title: { sl: "Nova baterijska enota", en: "New battery unit", hr: "Nova baterijska jedinica",
              it: "Nuova unità batteria", de: "Neue Akkueinheit" },
     text: {
@@ -120,6 +153,7 @@ window.HF_GALLERY = [
   },
 
   {
+    cat: "zgodovina",
     title: { sl: "Ohišje", en: "The housing", hr: "Kućište", it: "Il contenitore", de: "Das Gehäuse" },
     text: {
       sl: "Ohišje je natisnjeno iz ASA – materiala, ki je obstojen na UV-svetlobo in odporen na dež, zato zdrži celo leto na prostem. Ni pa namenjeno potapljanju v vodo. Elektronika sedi v ločenem predelu, krma pa teče skozi lijak po sredini.",
@@ -140,6 +174,7 @@ window.HF_GALLERY = [
   },
 
   {
+    cat: "zgodovina",
     title: { sl: "Tipala za krmo", en: "Feed sensors", hr: "Senzori za hranu", it: "Sensori del mangime", de: "Futtersensoren" },
     text: {
       sl: "Majhne ploščice s parom IR oddajnik–sprejemnik. Ko krma prekrije žarek, krmilnica ve, da je v posodi še hrana; ko žarek pride skozi, vam sporoči, da je posoda prazna.",
@@ -156,6 +191,7 @@ window.HF_GALLERY = [
   },
 
   {
+    cat: "zgodovina",
     title: { sl: "Prva produkcijska enota", en: "First production unit", hr: "Prva proizvodna jedinica",
              it: "Prima unità di produzione", de: "Erste Serieneinheit" },
     text: {
@@ -177,6 +213,7 @@ window.HF_GALLERY = [
   },
 
   {
+    cat: "zgodovina",
     title: { sl: "Testni modul", en: "Test module", hr: "Testni modul", it: "Modulo di prova", de: "Testmodul" },
     text: {
       sl: "Vmesni korak pred produkcijo: vse na eni plošči, IR oddajnik in sprejemnik pa na stranskih krilcih, ki se zložita ob steno posode za krmo.",
@@ -197,6 +234,7 @@ window.HF_GALLERY = [
   },
 
   {
+    cat: "zgodovina",
     title: { sl: "Kapacitivno zaznavanje krme", en: "Capacitive feed sensing", hr: "Kapacitivno otkrivanje hrane",
              it: "Rilevamento capacitivo del mangime", de: "Kapazitive Futtererkennung" },
     text: {
@@ -214,6 +252,7 @@ window.HF_GALLERY = [
   },
 
   {
+    cat: "zgodovina",
     title: { sl: "Vmesna enota z modemom SIM7070G", en: "Interim unit with the SIM7070G modem",
              hr: "Međujedinica s modemom SIM7070G", it: "Unità intermedia con il modem SIM7070G",
              de: "Zwischenstufe mit dem SIM7070G-Modem" },
@@ -237,6 +276,7 @@ window.HF_GALLERY = [
   },
 
   {
+    cat: "zgodovina",
     title: { sl: "Prva aplikacija", en: "The first app", hr: "Prva aplikacija", it: "La prima app", de: "Die erste App" },
     text: {
       sl: "Že prva različica se je nastavljala s telefonom prek WiFi krmilnice na 192.168.4.1 – brez namestitve. Izbira jezika, pogoji uporabe, čarovnik v treh korakih, nastavitve krmljenja in dodatne telefonske številke. Ob strani še prvi SMS-ukazi. Primerjajte s sedanjo aplikacijo, ki jo lahko preizkusite na tej strani.",
@@ -267,6 +307,7 @@ window.HF_GALLERY = [
   },
 
   {
+    cat: "zgodovina",
     title: { sl: "Prva generacija", en: "First generation", hr: "Prva generacija",
              it: "Prima generazione", de: "Erste Generation" },
     text: {

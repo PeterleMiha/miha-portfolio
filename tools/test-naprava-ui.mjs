@@ -273,11 +273,8 @@ await p.locator("#ttime").click(); await p.waitForTimeout(300);
 time.add(8 * 60 + 45); a.wake(); await sync();
 ok(await until(() => true, "") && await (async () => { for (let i = 0; i < 12 && cmds("live").length < 2; i++) { await p.waitForTimeout(700); } return cmds("live").length === 2; })(), "before the ten minutes end it asks again", cmds("live"));
 await sync();
-await p.locator("#tauto").click(); await p.waitForTimeout(700); await sync();
-ok(/"m":0/.test(cmds("live").pop()) && !a.live(), "the switch off: the feeder stops", cmds("live").slice(-1));
-await p.waitForTimeout(3500);
-ok(/izklopljen/.test(await tx("#tlive")) && cmds("live").length === 3, "and nothing is asked for while it is off", await tx("#tlive"));
-await p.locator("#tauto").click(); await p.waitForTimeout(500);
+/* (HuntersFeeder step 250) one switch, "Dnevnik ob vsakem stiku" (3.4+); this feeder has 3.3: no switch, the stream runs */
+ok(await p.locator("#tauto").count() === 0 && await p.locator("#tcauto").isDisabled() && a.live(), "before 3.4: no switch, the stream runs by itself");
 
 print("developer mode: service");
 await go("/menu/service"); await p.waitForTimeout(900);

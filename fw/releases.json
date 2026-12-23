@@ -1,6 +1,19 @@
 [
   {
     "product": "HuntersFeeder",
+    "ver": "3.5.0",
+    "file": "HuntersFeeder-3.5.0.hfu",
+    "size": 1448841,
+    "sha256": "2d84738160332a3d160e8394518b66886b23c37436c84bbba5d513a67f9a6a40",
+    "date": "2026-12-23",
+    "key": 1,
+    "notes": {
+      "sl": "SMS STANJE, OMREZJE in GESLO. INFO pove, zakaj splet ne dela. Pet korenskih potrdil, nova prijava v omrežje po napakah. SMS operaterja lastniku, prejeti SMS ostanejo. Lažji prvi zagon.",
+      "en": "SMS BALANCE, NETWORK and PASSWORD. INFO says why the web fails. Five root certificates, a new network attach after failures. Operator SMS to the owner, received SMS kept. An easier first run."
+    }
+  },
+  {
+    "product": "HuntersFeeder",
     "ver": "3.4.0",
     "file": "HuntersFeeder-3.4.0.hfu",
     "size": 1376329,
@@ -62,7 +75,8 @@
     "notes": {
       "sl": "Posodobitev prek mobilnih podatkov se zdaj zares namesti. Ko je portal odprt, se krmilnik javi vsako minuto. Tihi SMS BUDI ga zbudi brez odgovora.",
       "en": "Updates over mobile data now really install. With the portal open the feeder checks in every minute. A silent SMS WAKE (BUDI) wakes it with no reply."
-    }
+    },
+    "gone": true
   },
   {
     "product": "HuntersFeeder",

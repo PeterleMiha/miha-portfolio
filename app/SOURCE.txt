@@ -1,1 +1,1 @@
-22fbe66 2026-12-22 Handoff: the website with step 225 is live (miha-portfolio 15f151a); 3.5.0-test2 and the data-registration fix wait for the owner
+63b787c 2026-12-23 3.5.0: version and notes (official release of 3.5.0-test4, owner 23.12)

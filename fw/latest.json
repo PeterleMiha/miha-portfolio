@@ -1,13 +1,13 @@
 {
   "product": "HuntersFeeder",
-  "ver": "3.4.0",
-  "file": "HuntersFeeder-3.4.0.hfu",
-  "size": 1376329,
-  "sha256": "c227f1d080dee924a8e219899c1d7beb73a8806aba87b23255473de6d87ae438",
-  "date": "2026-12-19",
+  "ver": "3.5.0",
+  "file": "HuntersFeeder-3.5.0.hfu",
+  "size": 1448841,
+  "sha256": "2d84738160332a3d160e8394518b66886b23c37436c84bbba5d513a67f9a6a40",
+  "date": "2026-12-23",
   "key": 1,
   "notes": {
-    "sl": "Servis na daljavo s poročilom meritev. Dnevnik je hitrejši, vsako bujenje pove svoj razlog (SMS ukaz, ura hranjenja, reset). Pričakovani odgovori modema niso več napake.",
-    "en": "Servicing from afar with a report of measurements. A faster log, and every wake says why (SMS command, feeding time, reset). Expected modem answers are no longer faults."
+    "sl": "SMS STANJE, OMREZJE in GESLO. INFO pove, zakaj splet ne dela. Pet korenskih potrdil, nova prijava v omrežje po napakah. SMS operaterja lastniku, prejeti SMS ostanejo. Lažji prvi zagon.",
+    "en": "SMS BALANCE, NETWORK and PASSWORD. INFO says why the web fails. Five root certificates, a new network attach after failures. Operator SMS to the owner, received SMS kept. An easier first run."
   }
 }

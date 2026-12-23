@@ -960,6 +960,30 @@ print("the sliders tell the truth; nothing foreign runs in the page");
   await q.context().close();
 }
 
+/* (HuntersFeeder step 247, owner 2026-12-23: "it said 53 minutes ago ... I refreshed and it said 7") The page asks
+   /now every 5 s while it is used, never while hidden, and again once it is visible - also when the browser sends no
+   visibilitychange (the chain used to end there, and the bar turned the old answer into "the feeder did not call"). */
+{
+  const v = await open();
+  const asks = [];
+  v.on("request", r => { if (/\/now\?/.test(r.url())) asks.push(Date.now()); });
+  await v.evaluate(() => { window.__hid = false; Object.defineProperty(document, "hidden", { configurable: true, get: () => window.__hid }); });
+  const since = t0 => asks.filter(x => x >= t0).length;
+  let t0 = Date.now();
+  for (let i = 0; i < 6; i++) { await v.keyboard.press("Shift"); await v.waitForTimeout(2000); }
+  ok(since(t0) >= 2, "in use: /now every 5 s", since(t0));
+  await v.evaluate(() => { window.__hid = true; });
+  await v.waitForTimeout(1500);
+  t0 = Date.now();
+  await v.waitForTimeout(17000);
+  ok(since(t0) === 0, "hidden: no /now", since(t0));
+  await v.evaluate(() => { window.__hid = false; });
+  t0 = Date.now();
+  await v.waitForTimeout(4000);
+  ok(since(t0) >= 1, "visible again, no event from the browser: /now within 4 s", since(t0));
+  await v.context().close();
+}
+
 ok(errors.length === 0, "no script errors", errors);
 await br.close(); k.close();
 print(`\n${pass} passed, ${fail} failed  (screenshots: ${outDir})`);

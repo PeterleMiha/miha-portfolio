@@ -1,14 +1,14 @@
 {
   "product": "HuntersFeeder",
-  "ver": "3.5.0-test2",
-  "file": "HuntersFeeder-3.5.0-test2.hfu",
-  "size": 1412457,
-  "sha256": "02fbd62dd04aaf6a655399c051ea10e79641980e65fef3fc21247d59314c3ab8",
-  "date": "2026-12-22",
+  "ver": "3.5.0-test3",
+  "file": "HuntersFeeder-3.5.0-test3.hfu",
+  "size": 1443977,
+  "sha256": "270db7356330a63a1973dc69b22220ae5585ec33879d8c9733230e5d8487a0b7",
+  "date": "2026-12-23",
   "key": 1,
   "notes": {
-    "sl": "Preizkusi: signal ni nikoli 0 %, SMS GESLO, vezava druge naprave (Potrdi), Sistemski podatki - Vzdrževanje, splet čaka na prijavo za podatke.",
-    "en": "Test: signal never 0 %, SMS PASSWORD, pairing a second feeder (Confirm), System - Maintenance rows, the website waits for data registration."
+    "sl": "Preizkusi: SMS STANJE in OMREZJE, INFO z razlogom, zakaj splet ne dela, SMS 696 lastniku, po posodobitvi stik s spletom, nova prijava v omrežje, več korenskih potrdil.",
+    "en": "Test: SMS BALANCE and NETWORK, INFO says why the web fails, SMS from 696 to the owner, the portal check after an update, a new network attach, more root certificates."
   },
   "test": true
 }

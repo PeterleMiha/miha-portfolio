@@ -1,14 +1,14 @@
 {
   "product": "HuntersFeeder",
-  "ver": "3.5.0-test3",
-  "file": "HuntersFeeder-3.5.0-test3.hfu",
-  "size": 1443977,
-  "sha256": "270db7356330a63a1973dc69b22220ae5585ec33879d8c9733230e5d8487a0b7",
+  "ver": "3.5.0-test4",
+  "file": "HuntersFeeder-3.5.0-test4.hfu",
+  "size": 1448825,
+  "sha256": "cac9d881c807c92397194b104c8f2b0b28cbcce4cac546968cec142288b73a92",
   "date": "2026-12-23",
   "key": 1,
   "notes": {
-    "sl": "Preizkusi: SMS STANJE in OMREZJE, INFO z razlogom, zakaj splet ne dela, SMS 696 lastniku, po posodobitvi stik s spletom, nova prijava v omrežje, več korenskih potrdil.",
-    "en": "Test: SMS BALANCE and NETWORK, INFO says why the web fails, SMS from 696 to the owner, the portal check after an update, a new network attach, more root certificates."
+    "sl": "Popravki po preizkusu test3: STANJE na HoT po SMS, prejeti SMS ostanejo po ponovnem zagonu, številka s kartice SIM, preizkus korenskih potrdil (Razvijalski način → Telefon).",
+    "en": "Fixes after the test3 test: STANJE on HoT by SMS, received SMS kept over a restart, the number read from the SIM card, a root certificates test (Developer mode → Phone)."
   },
   "test": true
 }

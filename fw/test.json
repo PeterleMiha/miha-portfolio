@@ -1,0 +1,14 @@
+{
+  "product": "HuntersFeeder",
+  "ver": "3.5.1-test1",
+  "file": "HuntersFeeder-3.5.1-test1.hfu",
+  "size": 1452505,
+  "sha256": "8316014b0bf28af28837ed0d4d36de172ecb642c50f7ee86287d78d6106ebaaf",
+  "date": "2026-12-24",
+  "key": 1,
+  "notes": {
+    "sl": "Preizkusi: ? pri signalu, v razvijalskem načinu Popolna analiza omrežja in Pojdi v terminal; ? pri bateriji: Pojdi v Napajanje.",
+    "en": "Test: the ? on the signal card; in developer mode the full network analysis and Go to the terminal; the battery ?: Go to Power."
+  },
+  "test": true
+}

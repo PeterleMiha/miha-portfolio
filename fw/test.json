@@ -1,14 +1,14 @@
 {
   "product": "HuntersFeeder",
-  "ver": "3.5.1-test2",
-  "file": "HuntersFeeder-3.5.1-test2.hfu",
-  "size": 1453225,
-  "sha256": "24a3f7efb25c6321b6cde7216185f9ebb78d7d4abb9326e61ac19f16be5c8c6f",
+  "ver": "3.5.1-test4",
+  "file": "HuntersFeeder-3.5.1-test4.hfu",
+  "size": 1462585,
+  "sha256": "5587db9a87a1c9163242f236d528db8697237faaf134e8a4c58266e2e5700f56",
   "date": "2026-12-24",
   "key": 1,
   "notes": {
-    "sl": "TEST. 2G samo, ko ni drugega omrežja. Padec napetosti ob SMS ne sproži novega SMS. BUDI vklopi tudi WiFi. Barvne pike v Terminalu.",
-    "en": "TEST. 2G only when there is no other network. A supply dip while sending an SMS sends no further SMS. WAKE also turns WiFi on. Dots in the Terminal."
+    "sl": "TEST. Padec napetosti izklopi 2G. Aplikacija pove vzrok, 5 min nato krmilnik sam ne pošilja. Preizkusi: INFO na Cat-M, prebujanje s SMS.",
+    "en": "TEST. A supply dip switches 2G off. The app names the cause; for 5 min the feeder sends nothing by itself. Try: INFO on Cat-M, waking by SMS."
   },
   "test": true
 }

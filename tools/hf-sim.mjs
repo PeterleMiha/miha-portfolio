@@ -49,6 +49,10 @@
      - svc.report: the service report (svcreport.cpp) to POST /device/log as k "svc", one JSON
        object with what each part measures; report(parts) lets a test break a part;
      - log.cloud_auto: the new log lines go after every exchange, not only while live.
+   Firmware 3.5.1 (fw "3.5.1" and newer; HuntersFeeder-V3 docs/cloud.md §18):
+     - api, at: what the app at the feeder can do (hf-sim-app.mjs), the answer to POST /device/log as
+       k "rpc" in the same session; cloud.remote = false refuses all ("remote off"); a restart or a reset
+       waits until its answer went out; a wrong developer proof counts, five lock for a minute.
 
    Use (Node 22 or newer: zlib.crc32):
      node tools/hf-sim.mjs pair K7Q2-M9XD      a new simulated feeder joins the account with this code
@@ -74,6 +78,7 @@ import os from "node:os";
 import path from "node:path";
 import zlib from "node:zlib";
 import { fileURLToPath } from "node:url";
+import { newApp, appCall, atCall, proofOf } from "./hf-sim-app.mjs";
 
 export const LIVE = "https://huntersfeeder.miha-peterlea.workers.dev";
 const hmac = (keyHex, text) => createHmac("sha256", Buffer.from(keyHex, "hex")).update(text, "utf8").digest("hex");
@@ -126,6 +131,7 @@ export const JAM_WHY = "motor is flagged JAMMED";
    a log piece starts from at most CLOUD_LOG_RAW_MAX bytes of text; OTA_MIN_BATT_PCT */
 export const FW_PIECE = 3072;
 const LOG_RAW_MAX = 12288, LOG_BODY_MAX = 3072, LOG_LINES_KEPT = 400, MIN_BATT_PCT = 30;
+const REPLIES_MAX = 6, REPLY_TRIES = 5, GUARD_MIN_S = 60;      // 3.5.1 (config.h REMOTE_*)
 
 /* "3.1.10" > "3.1.9"; a part that is not a number counts as 0 */
 export function verCmp(a, b) {
@@ -172,12 +178,18 @@ export class SimFeeder {
     this.s = s; this.send = send; this.keep = save; this.fw = s.fw || fw;
     this.badZip = false;                              // a test: the next log piece goes out as broken deflate
     this.damage = 0;                                  // a test: this many update pieces arrive with a bit flipped
+    this.answerCut = 0;                               // a test: an answer to a call goes in pieces of this many bytes
+    this.after = "";                                  // restart | factory, once the answers are out
+    if (this.v351() && !s.app) s.app = newApp();
+    if (this.v351() && !s.replies) s.replies = [];
   }
   save() { this.keep(this.s); }
   now() { return Math.floor(Date.now() / 1000) + this.s.skew; }
   v32() { return verCmp(this.fw, "3.2.0") >= 0; }
   v33() { return verCmp(this.fw, "3.3.0") >= 0; }
   v34() { return verCmp(this.fw, "3.4.0") >= 0; }
+  v351() { return verCmp(this.fw, "3.5.1") >= 0; }
+  cfgOk(k) { return FEEDER_CFG[k]; }
   ready() { return this.v33() && (this.s.readyUntil || 0) > this.now() ? this.s.readyUntil - this.now() : 0; }
   /* an SMS BUDI from a person */
   wake() { if (this.v33()) { this.s.readyUntil = this.now() + READY_S; this.s.readyTell = true; this.save(); } }
@@ -230,6 +242,7 @@ export class SimFeeder {
       s.batt = Math.max(5, s.batt - 0.15);
       if (h.in <= 0 && h.sure && !h.seen) { h.cap = h.used; h.seen = true; }       // the first emptying: learned
       const lv = this.level();
+      if (s.app) s.app.throws.unshift([s.app.throwN++, this.now(), "feed", ms, fs, why, 0, lv === null ? -1 : lv, Math.round(s.batt)]);
       this.event("feed", Object.assign({ ms, fs, why, end: "ok", b: Math.round(s.batt) }, lv === null ? {} : { lv }));
       return;
     }
@@ -278,6 +291,7 @@ export class SimFeeder {
       if (lv !== null) { st["feed.level_pct"] = lv; st["feed.doses_left"] = Math.floor(Math.max(0, (h.cap || 0) - h.used) / one); st["feed.days_left"] = st["feed.doses_left"]; }
       if (g) st["feed.g_now"] = Math.round(g * 10) / 10;
       if (h.at) st["feed.fill_at"] = h.at;
+      if (this.v351()) { st["cloud.remote"] = s.remote !== false; st["cloud.guard"] = s.guard || ""; if (s.msisdn) st["sim.msisdn"] = s.msisdn; }
     }
     return st;
   }
@@ -308,13 +322,70 @@ export class SimFeeder {
     for (let i = 0; i < 3; i++) {
       const r = await this.sync(2, withState);
       out.push(r);
+      if (r.ok && this.v351() && !(await this.sendAnswers())) break;       // the connection broke under one of them
       if (!r.ok || !r.again) break;
-      withState = (stateAfterCfg && !!r.cfg) || (this.v32() && (!!r.full || this.s.needFull));
+      withState = (stateAfterCfg && !!r.cfg) || !!r.called || !!r.proven || (this.v32() && (!!r.full || this.s.needFull));
     }
     /* "V živo": the log goes by itself (cloud.cpp runSync: every CLOUD_LIVE_LOG_S; here with every
        session); from 3.4 also without it, when log.cloud_auto is on */
     if ((this.live() || (this.v34() && this.s.cfg["log.cloud_auto"])) && out[out.length - 1].ok && this.s.log && this.s.logSent < this.s.logBase + this.s.log.length) await this.sendLog({ k: "ram" });
     return out;
+  }
+
+  /* 3.5.1: a call from the account (remote.cpp). null = its answer goes by itself (sendAnswers) */
+  remote(c) {
+    const s = this.s, a = c.a || {}, at = c.c === "at";
+    const put = r => {
+      if (s.replies.length >= REPLIES_MAX) s.done.push({ id: s.replies.shift().id, ok: false, r: "reply not sent" });
+      s.replies.push({ id: c.id, code: r[0], text: typeof r[1] === "string" ? r[1] : JSON.stringify(r[1]), tries: 0 });
+      return null;
+    };
+    if (s.remote === false) return { ok: false, r: "remote off" };
+    let dev = false;
+    if (a.k !== undefined) {
+      const p = proofOf(this, a.n || "", at ? (a.l || []).join("\n") : a.m + " " + a.p + "?" + (a.q || "") + "\n" + (a.b || ""), a.k);
+      if (p === "locked") return put([423, { ok: false, err: "locked", lockoutS: s.app.lockUntil - this.now() }]);
+      if (p !== "ok") return put(p === "old" ? [408, { ok: false, err: "old" }] : [401, { ok: false, err: "devpw" }]);
+      dev = true;
+    }
+    this.logLine("☁️ [CLOUD] from the website: " + (at ? a.l.length + " AT" : a.m + " " + a.p) + (dev ? " (developer)" : ""));
+    return put(at ? atCall(this, a.l || [], dev) : appCall(this, a.m, a.p, a.q, a.b, dev));
+  }
+  /* The answers that wait, each in pieces to /device/log; then the restart one of them asked for. false = one did not get through */
+  async sendAnswers() {
+    const s = this.s;
+    while (s.replies.length) {
+      const r = s.replies[0], all = Buffer.from(r.text);
+      let at = 0, st = 200, plain = false;
+      do {
+        const piece = all.subarray(at, Math.min(all.length, at + (this.answerCut || LOG_RAW_MAX)));
+        const z = this.badZip && !plain ? Buffer.from("this is not deflate") : zlib.deflateRawSync(piece);
+        const head = { v: 1, id: s.id, k: "rpc", f: r.id, t: all.length, s: r.code, a: at, b: at + piece.length, z: plain ? 0 : 1 };
+        const body = Buffer.concat([Buffer.from(JSON.stringify(head) + "\n"), plain ? piece : z]);
+        const sig = createHmac("sha256", Buffer.from(s.key, "hex")).update(Buffer.from("0\n")).update(body).digest("hex");
+        try { st = (await this.send("/device/log", { "X-HF-Id": s.id, "X-HF-T": "0", "X-HF-Sig": sig }, body)).status; } catch (e) { st = 599; }
+        if (st === 400 && !plain) { plain = true; continue; }
+        if (st !== 200) break;
+        at += piece.length;
+      } while (at < all.length);
+      this.answered = st;
+      if (st === 200 || (st >= 400 && st < 500 && st !== 408 && st !== 429)) { s.replies.shift(); continue; }
+      if (++r.tries >= REPLY_TRIES) { s.replies.shift(); s.done.push({ id: r.id, ok: false, r: "reply not sent" }); }
+      this.save();
+      return false;
+    }
+    if (this.after && !s.replies.length) {
+      if (this.after === "factory") {                  // (owner, 2026-12-24) keeps the SIM's PIN, the APN, the link and the developer password
+        const keep = { pin: s.app.pin, apn: s.app.apn, dev: s.app.dev };
+        s.app = Object.assign(newApp(), keep, { owner: { name: "", surname: "", phone: "" }, people: [], wifi: "" });
+        s.cfg = Object.assign({}, DEFAULTS, DEFAULTS33, DEFAULTS34, { "sys.name": "", "sched.enabled": false });
+        s.remote = true;
+      }
+      this.restart(this.after);
+      this.after = "";
+    }
+    this.save();
+    return true;
   }
 
   /* One exchange. retry: how many times a 409 or a 401 "time" may be put right at once;
@@ -366,6 +437,8 @@ export class SimFeeder {
 
     s.skew = a.t - Math.floor(Date.now() / 1000);
     s.clock = true;
+    const proven = s.guard === "wait" && this.now() - s.guardAt >= GUARD_MIN_S;           // 3.5.1: an exchange proves the new network settings
+    if (proven) s.guard = "";                                                             // and another one tells it at once
     if (body.ready !== undefined) s.readyTell = body.ready > 0;   // once more with 0 when the window ends
     s.ev = s.ev.filter(e => e.n > a.ev_ok);
     if (body.ack) s.ack = null;
@@ -395,9 +468,10 @@ export class SimFeeder {
       s.lastCmd = c.id;
       this.logLine("☁️ [CLOUD] command #" + c.id + " " + c.c);
       const res = c.exp <= this.now() ? { ok: false, r: "expired" } : await this.run(c);
-      s.done.push(Object.assign({ id: c.id }, res));
+      if (res) s.done.push(Object.assign({ id: c.id }, res));
       ran.push(Object.assign({ c: c.c }, res));
     }
+    const called = ran.some(x => x.c === "api" || x.c === "at");
     if (this.v33() && ((a.cfg && cfg) || ran.length || (a.stay === 1 && !this.ready()))) {
       s.readyUntil = this.now() + READY_S;                          // whatever came from the cloud: the full time again
       s.readyTell = true;
@@ -405,8 +479,8 @@ export class SimFeeder {
     if (restart) this.restart("cloud");
     this.save();
     return { ok: true, status: 200, seq: s.seq, ev_ok: a.ev_ok, cfg, cmd: ran, next_s: a.next_s, full: this.v32() && a.full === 1,
-             part: !!body.part, keys: body.state ? Object.keys(body.state).length : 0, live: !!body.live, ready: this.ready(), stay: a.stay === 1,
-             again: !!(s.ack || s.done.length) || ran.some(x => x.c === "sync") || (this.v32() && a.full === 1) };
+             part: !!body.part, keys: body.state ? Object.keys(body.state).length : 0, live: !!body.live, ready: this.ready(), stay: a.stay === 1, called, proven,
+             bytes: Buffer.byteLength(r.text), again: !!(s.ack || s.done.length) || called || proven || ran.some(x => x.c === "sync") || (this.v32() && a.full === 1) };
   }
 
   /* The feeder starts again: the whole state next, not live, a new log session. */
@@ -434,6 +508,7 @@ export class SimFeeder {
       return { ok: true };
     }
     if (!this.v32()) return { ok: false, r: "unknown" };
+    if ((c.c === "api" || c.c === "at") && this.v351()) return this.remote(c);
     if (c.c === "hop.fill" && this.v33()) { this.fill(true); return { ok: true, r: "counting from full" }; }
     if (c.c === "sys.reboot") { s.rebootAfter = c.id; return { ok: true, r: "restarting" }; }
     if (c.c === "live") {

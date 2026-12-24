@@ -21,9 +21,13 @@ GOOGLE_CLIENT_ID = "148331139476-g951rr8a9r4v0riijikobkmnibgkgr3s.apps.googleuse
 [observability]
 enabled = true
 
-# Every night at 02:17 UTC: what is past its time goes (worker.js cleanUp).
+# Every night at 02:17 UTC: what is past its time goes (worker.js cleanUp). Every 5 minutes: the calls to
+# a feeder and their answers that nobody read (callSweep), because people's phone numbers can be in them.
 [triggers]
-crons = ["17 2 * * *"]
+crons = ["17 2 * * *", "*/5 * * * *"]
+
+# The feeder run from its owner's account (worker.js callPost, 2026-12-24) is on. To switch it off for
+# everybody: a plain variable REMOTE_FULL = 0 in the dashboard (keep_vars keeps it).
 
 # Optional (2026-12-06, plan B4): a D1 database for feeder reports, customers and
 # inquiries with their AI drafts. Create it once (Cloudflare -> Storage & Databases ->

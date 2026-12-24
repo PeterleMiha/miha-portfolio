@@ -95,7 +95,9 @@ export default {
     if (path.startsWith("/auth/") || path.startsWith("/api/")) return cors(await account(request, env, path), request);
     return cors(await handle(request, env, ctx), request);
   },
-  async scheduled(event, env, ctx) { ctx.waitUntil(cleanUp(env, Date.now())); }
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(event && event.cron === SWEEP_CRON ? callSweep(env, Date.now()) : cleanUp(env, Date.now()));
+  }
 };
 
 async function handle(request, env, ctx) {
@@ -843,6 +845,9 @@ function plain(status, text) {
      POST /api/device/<id>/cmd            {c: "feed.now", a: {s: 3}} - CLOUD_CMDS; owner
                                            only; lives CMD_TTL_S; at most 5 waiting
      POST /api/device/<id>/cancel         {id}: a command not yet done
+     POST /api/device/<id>/call           (2026-12-24, firmware 3.5.1) what the app at the feeder can do:
+     GET  /api/device/<id>/call?ids=      one of its requests or a list of AT commands, and the
+                                           answers, each handed out once; owner only (callPost)
      POST /api/device/<id>/prefs          {g_per_10s} - portal-only, per account
      GET  /api/device/<id>/term?after=<n> what the feeder's log sent (firmware 3.2,
                                            /device/log) after row n: {rows, last}; owner only.
@@ -942,7 +947,7 @@ async function signedIn(request, env, d, s, m, path, now) {
   if (m === "POST" && path === "/api/me/delete") return await deleteAccount(request, d, s);
   if (m === "GET" && path === "/api/devices") return json(await deviceList(d, s, now));
   if (path === "/api/fleet" || path === "/api/fleet/rollout") return isAdmin(env, s) ? await fleet(request, env, d, s, m, path, now) : json({ error: "not found" }, 404);
-  const dm = /^\/api\/device\/(HF-[0-9A-F]{6})(?:\/(cfg|cmd|cancel|prefs|term|termdays|termkeep|now|year))?$/.exec(path);
+  const dm = /^\/api\/device\/(HF-[0-9A-F]{6})(?:\/(cfg|cmd|call|cancel|prefs|term|termdays|termkeep|now|year))?$/.exec(path);
   if (dm) return await deviceRoute(request, env, d, s, m, dm[1], dm[2] || "", now);
   return json({ error: "not found" }, 404);
 }
@@ -1281,6 +1286,7 @@ async function cleanUp(env, now) {
   const quiet = ((await d.prepare("SELECT device_id FROM device_state WHERE seen < ?").bind(nowS - 86400).all()).results || []).map(r => r.device_id);
   const parts = {
     cmds: [d.prepare("DELETE FROM device_cmds WHERE created < ? AND status NOT IN ('wait','sent')").bind(old)],
+    calls: callSweepList(d, nowS),
     reports: [d.prepare("DELETE FROM device_events WHERE t < ?").bind(now - SYNC_KEEP_DAYS * 86400000)],
     signin: [d.prepare("DELETE FROM sessions WHERE expires <= ?").bind(now), d.prepare("DELETE FROM login_codes WHERE created < ?").bind(two)],
     counters: [d.prepare("DELETE FROM ai_use WHERE last < ?").bind(two), d.prepare("DELETE FROM code_tries WHERE last < ?").bind(two),
@@ -1464,7 +1470,7 @@ function pairCodeOf(s) {
    account): its history, settings, commands, portal notes and who could see it. The
    key row (device_keys) is the caller's business. */
 const DEVICE_DATA = ["device_access", "device_state", "device_samples", "device_log", "device_cfg", "device_cmds", "device_prefs",
-                     "device_term", "device_term_keep", "device_wake", "device_fw", "device_watch"];
+                     "device_term", "device_term_keep", "device_wake", "device_fw", "device_watch", "device_rpc"];
 function forgetDevice(d, id) {
   return DEVICE_DATA.map(t => d.prepare("DELETE FROM " + t + " WHERE device_id = ?").bind(id));
 }
@@ -1513,6 +1519,7 @@ function forgetDevice(d, id) {
      request "ready": 287   the feeder stays awake for the portal this many more seconds (0 =
                             no longer) and exchanges every 5 s: READY_SYNCS_PER_HOUR. Kept as
                             device_state.ready_until; the page shows it a minute shorter.
+                            (firmware 3.5.1) after a call every 2 s for half a minute.
      answer "stay": 1       somebody uses the page right now (device_watch.touch): a feeder that
                             only looked in stays ready once. Settings and commands do that too.
      events feed and jam    every throw: ms, fs (full-speed seconds), why, end ok | stop, lv
@@ -1534,6 +1541,11 @@ const SYNCS_PER_HOUR = 90;                // per feeder (a loop, or a copied key
 const SYNC_CLOCK_S = 600;
 const SYNC_MAX_EVENTS = 100;
 const SYNC_MAX_CMDS = 10;                 // per answer; done[] may report twice as many
+/* (2026-12-24) The feeder reads 2048 bytes of an answer, its signature line included: the commands stop
+   before that and the rest goes with the next one. At most SYNC_MAX_CALLS calls at a time: the feeder
+   keeps six answers until they are sent. */
+const SYNC_OUT_MAX = 1900;
+const SYNC_MAX_CALLS = 4;
 const SYNC_NEXT_S = 1800;
 /* (2026-12-15, owner choice "C": "da me naprava ne ignorira") While somebody with access has
    the feeder open in the portal (deviceRoute GETs mark device_watch), next_s is WATCH_NEXT_S,
@@ -1549,7 +1561,7 @@ const FW_SLEPT_BEFORE_RESTART = /^3\.2\.[0-2]$/;
 /* (2026-12-15, firmware 3.3) The ready window, see "ready" above. From this version on next_s
    is never shortened for an open page: the feeder sleeps as set, an SMS BUDI wakes it. */
 const READY_MIN_FW = "3.3.0";
-const READY_SYNCS_PER_HOUR = 900;         // an exchange every 5 s is 720, and one more after every change
+const READY_SYNCS_PER_HOUR = 2000;        // an exchange every 5 s is 720, one more after every change; every 2 s after a call (3.5.1)
 const STAY_TOUCH_S = 120;                 // the page was touched this recently: "stay"
 const SAMPLE_GAP_S = 600;                 // one sample (battery, hopper, signal) per 10 min at most: D1 counts every write
 const SYNC_KEEP_DAYS = 400;
@@ -1570,8 +1582,9 @@ const EVENT_POSITION = ["lat", "lon", "alt", "acc"];
 
 /* The settings the portal may change on a feeder (plan §4), each with the feeder's own
    check (src/web_api.cpp, /api/config), so a value the feeder would refuse is refused
-   here first. Never: phone numbers, PIN, WiFi, network mode, calibration - a mistake
-   made from afar must not lock the owner out of his feeder. */
+   here first. They wait here for a feeder that sleeps, so never phone numbers, PIN, WiFi, network
+   mode or calibration: those go as a call to a feeder that is awake (callPost), which
+   takes a network setting back when it can no longer reach us with it. */
 const intIn = (lo, hi, step = 1) => v => Number.isInteger(v) && v >= lo && v <= hi && (v - lo) % step === 0;
 const isBool = v => typeof v === "boolean";
 const CLOUD_CFG = {
@@ -1763,7 +1776,7 @@ async function syncTake(d, env, key, id, r, prev, now, nowS, sigIn) {
     d.prepare("UPDATE devices SET fw = ?, last_seen = ?, last_ev = 'sync', batt = COALESCE(?, batt) WHERE id = ? " +
               "AND (last_seen < ? OR fw IS NOT ? OR last_ev IS NOT 'sync')")
       .bind(r.fw, now, battPct, id, now - SAMPLE_GAP_S * 1000, r.fw),
-    d.prepare("UPDATE device_cmds SET status = 'expired' WHERE device_id = ? AND status IN ('wait','sent') AND expires <= ?")
+    d.prepare("UPDATE device_cmds SET status = 'expired', " + CALL_WIPE + " WHERE device_id = ? AND status IN ('wait','sent') AND expires <= ?")
       .bind(id, nowS)
   ];
   /* the owner stopped sharing where the feeder is: where it was goes too */
@@ -1797,7 +1810,7 @@ async function syncTake(d, env, key, id, r, prev, now, nowS, sigIn) {
   let sleptUpdate = 0;                      // a fw.update 3.2.0-3.2.2 called "rolled back" (FW_SLEPT_BEFORE_RESTART)
   for (const x of r.done || []) {
     if (!isObj(x) || !Number.isInteger(x.id)) continue;
-    stmts.push(d.prepare("UPDATE device_cmds SET status = ?, done = ?, result = ? WHERE id = ? AND device_id = ? AND status IN ('sent','expired')")
+    stmts.push(d.prepare("UPDATE device_cmds SET status = ?, done = ?, result = ?, " + CALL_WIPE + " WHERE id = ? AND device_id = ? AND status IN ('sent','expired')")
       .bind(x.ok === true ? "ok" : "fail", nowS, x.r === undefined ? null : clean(x.r, 64), x.id, id));
     if (x.ok !== true && typeof x.r === "string" && /^rolled back/.test(x.r) && FW_SLEPT_BEFORE_RESTART.test(String(r.fw || ""))) sleptUpdate = x.id;
   }
@@ -1837,8 +1850,11 @@ async function syncTake(d, env, key, id, r, prev, now, nowS, sigIn) {
   if (!inUse && !(r.ready > 0)) {
     try { await autoUpdate(d, env, id, state, r.fw, nowS); } catch (e) { logLine("auto_update_error", { id, msg: errText(e) }); }
   }
-  let cmds = (await d.prepare("SELECT id, cmd, args, expires FROM device_cmds WHERE device_id = ? AND status IN ('wait','sent') " +
-                              "AND expires > ? ORDER BY id LIMIT ?").bind(id, nowS, SYNC_MAX_CMDS).all()).results || [];
+  /* a call (api, at) goes out again only for CALL_RESEND_S: what the feeder got it does not run twice, and it may
+     take minutes to answer */
+  let cmds = (await d.prepare("SELECT id, cmd, args, created, expires FROM device_cmds WHERE device_id = ? AND status IN ('wait','sent') " +
+                              "AND expires > ? AND (status = 'wait' OR sent > ? OR cmd NOT IN ('api','at')) ORDER BY id LIMIT ?")
+    .bind(id, nowS, nowS - CALL_RESEND_S, SYNC_MAX_CMDS).all()).results || [];
   /* (2026-12-15, owner: two sessions asked for, the second came back "another one first")
      The feeder runs one log.get at a time, and skips any id at or under the highest it has
      seen: so the answer stops before a second log.get, and that one (with what follows it)
@@ -1847,15 +1863,27 @@ async function syncTake(d, env, key, id, r, prev, now, nowS, sigIn) {
     const logs = cmds.filter(c => c.cmd === "log.get" || c.cmd === "svc.report");
     if (logs.length > 1) cmds = cmds.filter(c => c.id < logs[1].id);
   }
-  if (cmds.length) {
-    await d.prepare("UPDATE device_cmds SET status = 'sent', sent = ? WHERE device_id = ? AND status = 'wait' AND id <= ?")
-      .bind(nowS, id, cmds[cmds.length - 1].id).run();
-  }
-  out.cmd = cmds.map(c => ({ id: c.id, c: c.cmd, a: JSON.parse(c.args || "{}"), exp: c.expires }));
+  out.cmd = [];
   out.next_s = intIn(15, 1440)(state["cloud.sync_min"]) ? state["cloud.sync_min"] * 60 : SYNC_NEXT_S;
   if (fwAtLeast(r.fw, READY_MIN_FW)) { if (inUse) out.stay = 1; }
   else if (watch && watch.until > nowS) out.next_s = Math.min(out.next_s, WATCH_NEXT_S);   // somebody has it open in the portal
-  logLine("device_sync", { id, seq: r.seq, ev: evs.length, cfg: out.cfg ? out.cfg.rev : 0, cmd: cmds.length, next: out.next_s });
+  let room = SYNC_OUT_MAX - bytesOf(JSON.stringify(out)), calls = 0;
+  for (const c of cmds) {                   // always the first ones: the feeder skips an id under the highest it has seen
+    const call = isCall(c.cmd);
+    if (call && calls >= SYNC_MAX_CALLS) break;
+    const a = call ? await openCall(env, id, c.args) : JSON.parse(c.args || "{}");
+    const x = { id: c.id, c: c.cmd, a: a || {}, exp: call ? c.created + CALL_START_S : c.expires };
+    room -= bytesOf(JSON.stringify(x)) + 1;
+    if (room < 0 && (out.cmd.length || out.cfg)) break;
+    out.cmd.push(x);
+    calls += call ? 1 : 0;
+  }
+  if (out.cmd.length) {
+    await d.prepare("UPDATE device_cmds SET status = 'sent', sent = ?, expires = CASE WHEN cmd IN ('api','at') THEN ? ELSE expires END " +
+                    "WHERE device_id = ? AND status = 'wait' AND id <= ?")
+      .bind(nowS, nowS + CALL_ANSWER_S, id, out.cmd[out.cmd.length - 1].id).run();
+  }
+  logLine("device_sync", { id, seq: r.seq, ev: evs.length, cfg: out.cfg ? out.cfg.rev : 0, cmd: out.cmd.length, next: out.next_s });
   return signedJson(key, r.seq, out, 200, sigIn);
 }
 
@@ -2040,7 +2068,8 @@ async function supportAs(request, env, d, own, m, path, now) {
   const res = await signedIn(request, env, d, s, m, path, now);
   if (copy && res.status === 200) {
     const b = (await smallJson(copy)) || {}, id = (/^\/api\/device\/(HF-[0-9A-F]{6})\//.exec(path) || [])[1] || (typeof b.id === "string" ? b.id.slice(0, 9) : null);
-    const what = path.replace(/^\/api\/(device\/[^/]+\/)?/, "") + (typeof b.c === "string" ? " " + b.c : isObj(b.set) ? " " + Object.keys(b.set).join(" ") : "");
+    const what = path.replace(/^\/api\/(device\/[^/]+\/)?/, "") + (path.endsWith("/call") ? " " + callName(b.c, b.a) :
+                 typeof b.c === "string" ? " " + b.c : isObj(b.set) ? " " + Object.keys(b.set).join(" ") : "");
     await d.batch(supportNote(d, now, own.account_id, a.id, what, id));
   } else if (m === "GET" && path === "/api/me") {                       /* the app was opened; once an hour is enough */
     const seen = await d.prepare("SELECT 1 AS x FROM support_log WHERE account_id = ? AND actor = ? AND what = 'looked' AND t > ?").bind(a.id, own.account_id, now - 3600000).first();
@@ -2242,6 +2271,8 @@ async function signedJson(key, seq, obj, status = 200, inBody = false) {
    k ram: the feeder's log from its position a to b; ls: its saved sessions, one per line;
    file: saved session f (a, b its bytes); svc (firmware 3.4): the service report, one JSON
    object with what every part measures, t its length, a..b this piece of it (usually all).
+   k rpc (firmware 3.5.1): the answer to a call, f its command id, s its HTTP status, t its length
+   (takeAnswer): never in the terminal, not masked, handed out once. 410 gone = nobody waits for it.
    Kept in device_term, at most TERM_KEEP_BYTES per
    feeder (the oldest go), for the portal's terminal (Napredno). Phone numbers are masked
    here as well; the feeder masks them before sending.
@@ -2285,7 +2316,9 @@ const FW_ORIGIN = "https://huntersfeeder.com/fw/";
 const FW_PIECE_MAX = 4096;
 const FW_SIZE_MAX = 2000000;
 const FW_PIECES_PER_HOUR = 3000;          // per feeder: 1.3 MB is about 440 pieces of 3 KB
+const RPC_POSTS_PER_HOUR = 2000;          // per feeder: answers to calls
 const logHits = new Map();
+const rpcHits = new Map();
 const fwHits = new Map();
 
 async function deviceLog(request, env) {
@@ -2305,13 +2338,15 @@ async function deviceLog(request, env) {
     catch (e) { return refuse(400, "json", request, id); }
     const bad = logProblem(h, id);
     if (bad) return refuse(400, bad, request, id);
-    if (!allow(logHits, id, now, LOG_POSTS_PER_HOUR)) return refuse(429, "rate", request, id);
+    const rpc = h.k === "rpc";
+    if (!allow(rpc ? rpcHits : logHits, id, now, rpc ? RPC_POSTS_PER_HOUR : LOG_POSTS_PER_HOUR)) return refuse(429, "rate", request, id);
     let raw = cut < 0 ? new Uint8Array(0) : bytes.subarray(cut + 1);
     if (h.z === 1) {
       raw = await inflateRaw(raw, LOG_MAX_TEXT);
       if (raw === null) return refuse(400, "inflate", request, id);
       if (raw === false) return refuse(413, "size", request, id);
     }
+    if (rpc) return await takeAnswer(request, d, env, id, h, raw, nowS);
     const txt = maskPhones(new TextDecoder().decode(raw)).replace(/\r\n?/g, "\n").replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, "");
     const f = h.k === "file" ? h.f : null;
     const ins = h.k === "ls" || h.k === "svc"
@@ -2381,11 +2416,12 @@ function logProblem(h, id) {
   if (!isObj(h)) return "json";
   if (h.v !== 1) return "version";
   if (h.id !== id) return "id";
-  if (!["ram", "ls", "file", "svc"].includes(h.k)) return "kind";
+  if (!["ram", "ls", "file", "svc", "rpc"].includes(h.k)) return "kind";
   const n = v => Number.isInteger(v) && v >= 0 && v <= 4294967295;
-  if (h.k === "file" ? !n(h.f) : h.f !== undefined) return "file";
+  if (h.k === "file" || h.k === "rpc" ? !n(h.f) : h.f !== undefined) return "file";
   if (!n(h.a) || !n(h.b) || h.b < h.a) return "range";
   if (h.t !== undefined && !n(h.t)) return "time";
+  if (h.k === "rpc" && !(n(h.t) && h.t <= LOG_MAX_TEXT && h.b <= h.t && intIn(100, 599)(h.s))) return "answer";
   if (h.z !== 0 && h.z !== 1) return "z";
   return "";
 }
@@ -2587,7 +2623,7 @@ const cfgHits = new Map();
                                  calibrates the sensor, unlike the same button on the feeder.
    Firmware 3.4: svc.report {}   what every part of it measures now (battery, motor, sensor, signal,
                                  memory, errors), to the terminal as k "svc": the page Servis.
-   Never a raw AT command: the modem stays the firmware's own. */
+   Never a raw AT command here: one goes only as a call (callPost), with the developer's proof. */
 const noArgs = a => Object.keys(a).length === 0;
 const onlyKeys = (a, keys) => Object.keys(a).every(k => keys.includes(k));
 const FW_FILE_RE = /^HuntersFeeder-[0-9A-Za-z.+-]{1,24}\.hfu$/;
@@ -2622,7 +2658,7 @@ const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 async function deviceList(d, s, now) {
   const rows = (await d.prepare(
     "SELECT a.device_id AS id, a.role, a.since, st.state, st.fw, st.seen, dv.fw AS dfw, dv.last_seen, p.prefs, " +
-    "(SELECT COUNT(*) FROM device_cmds c WHERE c.device_id = a.device_id AND c.status IN ('wait','sent') AND c.expires > ?) AS cmds, " +
+    "(SELECT COUNT(*) FROM device_cmds c WHERE c.device_id = a.device_id AND c.status IN ('wait','sent') AND c.expires > ? AND c.cmd NOT IN ('api','at')) AS cmds, " +
     "(SELECT g.rev > g.acked_rev FROM device_cfg g WHERE g.device_id = a.device_id) AS cfg_pending, " +
     /* (V3 step 226) the last signal that was not 0: a feeder that reached us had a signal, a 0 is a reading taken too early */
     "(SELECT x.sig_pct FROM device_samples x WHERE x.device_id = a.device_id AND x.sig_pct > 0 ORDER BY x.t DESC LIMIT 1) AS sig_last " +
@@ -2653,10 +2689,11 @@ async function deviceRoute(request, env, d, s, m, id, what, now) {
   if (m === "GET" && (!what || what === "term"))
     await d.prepare("INSERT INTO device_watch (device_id, until) VALUES (?, ?) ON CONFLICT(device_id) DO UPDATE SET until = excluded.until " +
                     "WHERE device_watch.until < excluded.until - 60").bind(id, nowS + WATCH_HOLD_S).run();
+  const calls = acc.role === "owner" ? callsOpen(env, s) : 0;
   if (m === "GET" && !what) {
     const asked = parseInt(new URL(request.url).searchParams.get("days") || "30", 10);
     const days = Math.min(Math.max(Number.isFinite(asked) ? asked : 30, 1), SYNC_KEEP_DAYS);
-    return json(await deviceDetail(d, s, id, acc, days, nowS));
+    return json(Object.assign(await deviceDetail(d, s, id, acc, days, nowS), { calls }));
   }
   if (m === "GET" && (what === "term" || what === "termdays")) {
     if (acc.role !== "owner") return json({ error: "role" }, 403);
@@ -2676,7 +2713,11 @@ async function deviceRoute(request, env, d, s, m, id, what, now) {
                    ...termDayPrune(d, id, nowS)]);
     return json({ ok: true, keep: b.days });
   }
-  if (m === "GET" && what === "now") return json(await deviceNow(new URL(request.url).searchParams, d, id, acc, nowS));
+  if (m === "GET" && what === "now") return json(Object.assign(await deviceNow(new URL(request.url).searchParams, d, id, acc, nowS), { calls }));
+  if (what === "call" && (m === "GET" || m === "POST")) {
+    if (acc.role !== "owner") return json({ error: "role" }, 403);
+    return m === "GET" ? await callGet(new URL(request.url).searchParams, d, env, s, id, nowS) : await callPost(request, d, env, s, id, now);
+  }
   if (m === "GET" && what === "year") return json(await deviceYear(d, id, nowS));
   if (m !== "POST" || !["cfg", "cmd", "cancel", "prefs"].includes(what)) return json({ error: "not found" }, 404);
   if (what === "prefs") return await savePrefs(request, d, s, id);
@@ -2818,7 +2859,7 @@ function cfgView(row) {
 
 async function cmdList(d, id) {
   const rows = (await d.prepare("SELECT id, cmd, args, status, created, expires, sent, done, result FROM device_cmds " +
-                                "WHERE device_id = ? ORDER BY id DESC LIMIT 20").bind(id).all()).results || [];
+                                "WHERE device_id = ? AND cmd NOT IN ('api','at') ORDER BY id DESC LIMIT 20").bind(id).all()).results || [];
   return rows.map(r => ({ id: r.id, c: r.cmd, a: JSON.parse(r.args || "{}"), status: r.status, created: r.created,
                           expires: r.expires, sent: r.sent, done: r.done, result: r.result }));
 }
@@ -2875,7 +2916,7 @@ async function sendCmd(request, d, s, id, now, dev) {
     : b.c === "feed.now" ? CMD_TTL_S
     : b.c === "fw.update" ? wait + CMD_TTL[b.c]
     : Math.max(CMD_TTL_S, wait + CMD_GRACE_S);
-  const q = await d.prepare("SELECT COUNT(*) AS n FROM device_cmds WHERE device_id = ? AND status IN ('wait','sent') AND expires > ?")
+  const q = await d.prepare("SELECT COUNT(*) AS n FROM device_cmds WHERE device_id = ? AND status IN ('wait','sent') AND expires > ? AND cmd NOT IN ('api','at')")
     .bind(id, nowS).first();
   if (q.n >= CMDS_WAITING_MAX) return json({ error: "queue" }, 429);
   const row = await d.prepare("INSERT INTO device_cmds (device_id, cmd, args, made_by, created, expires) VALUES (?,?,?,?,?,?) RETURNING id")
@@ -2888,10 +2929,207 @@ async function sendCmd(request, d, s, id, now, dev) {
 async function cancelCmd(request, d, id, nowS) {
   const b = await smallJson(request);
   if (!b || !Number.isInteger(b.id)) return json({ error: "id" }, 400);
-  const res = await d.prepare("UPDATE device_cmds SET status = 'cancelled', done = ? WHERE id = ? AND device_id = ? AND status IN ('wait','sent')")
+  const res = await d.prepare("UPDATE device_cmds SET status = 'cancelled', done = ?, " + CALL_WIPE + " WHERE id = ? AND device_id = ? AND status IN ('wait','sent')")
     .bind(nowS, b.id, id).run();
   if (!res.meta || res.meta.changes !== 1) return json({ error: "state" }, 409);
   return json({ cmds: await cmdList(d, id) });
+}
+
+/* ---------- the feeder run from its owner's account: /api/device/<id>/call (2026-12-24, firmware 3.5.1) ----------
+   Owner: "can i controll everything that i can do near device but via users account from web. Even reseting
+   device if i want." HuntersFeeder-V3 docs/cloud.md §18. A call is one request of the app at the feeder, or a
+   list of AT commands. The feeder gets it as a command (api, at) in its next exchange, runs its own route with
+   all its checks, and sends the answer to /device/log as k "rpc".
+     POST {c: "api", a: {m, p, q, b, n, k}}      m GET | POST, p "/api/<route>", q the query, b the body (JSON text)
+          {c: "at", a: {l: ["AT+CSQ", ...], ms, n, k}}                       -> {id, until}
+          400 args | fw | 403 role | off | remote | devpw | support | 409 asleep | 429 busy | queue
+     GET  ?ids=12,13                              -> {now, r: [{id, st, ...}]}, st:
+          wait   the feeder has not taken it yet      sent   it has; got of of bytes of the answer are here
+          answer code, text                           none   it ended without one: why
+          late   not in time (sent 1: it may have run; 0: it did not and will not)
+          gone   no such call of this account, or its answer was handed out already
+   The developer's own (the lists' 1, and every AT command that is not in AT_OPEN) needs the proof n, k of the
+   feeder's own developer password (HMAC, §18.2). The feeder checks it: the password never comes here.
+   People's numbers, a PIN or a password can be in a call and in its answer. So
+     - both are kept encrypted (sealCall) with the Worker's key, which is not in the database: D1's own
+       backups keep deleted rows for days;
+     - a call's text goes when it has its answer, an answer when it is read, by the account that asked, once;
+       callSweep every 5 minutes takes what is older than CALL_KEEP_S: nothing stays 10 minutes;
+     - the log lines and support_log name the route, never what was in it.
+   Only for a feeder that is awake for us (ready): a call left waiting for hours would turn a motor nobody
+   expects any more. Not begun in CALL_START_S = it never runs.
+   Off for everybody: the plain variable REMOTE_FULL = 0 (Cloudflare -> Worker -> Settings -> Variables and
+   Secrets). For one feeder: its setting cloud.remote (Spletni račun in the app at the feeder). */
+const CALL_MIN_FW = "3.5.1";
+const CALL_START_S = 120;
+const CALL_ANSWER_S = 900;                // from when it was sent: a scan for networks, a calibration
+const CALL_RESEND_S = 30;
+const CALL_KEEP_S = 290;
+const CALL_ROWS_S = 3600;                 // that there was a call: then the row goes too
+const CALLS_WAITING_MAX = 12;             // per feeder
+const CALLS_PER_HOUR = 1200;              // per account
+const CALL_ARGS_MAX = 1400;               // bytes, as they go to the feeder (SYNC_OUT_MAX)
+const SWEEP_CRON = "*/5 * * * *";         // wrangler.toml
+const callHits = new Map();
+const isCall = c => c === "api" || c === "at";
+const CALL_WIPE = "args = CASE WHEN cmd IN ('api','at') THEN '{}' ELSE args END";
+const bytesOf = s => new TextEncoder().encode(s).length;
+/* The feeder's REMOTE_ROUTES (web_api.cpp); 1 = the developer's. */
+const CALL_GET = { "state": 0, "net": 0, "throws": 0, "users": 0, "location": 0, "motor-curve": 0, "motor-trace": 0, "batt-sag": 0, "ir-trace": 0,
+                   "svc-report": 0, "sms-inbox": 1, "errors": 1, "nvs-dump": 1, "faults": 1, "logs-snapshot": 1 };
+const CALL_POST = { "config": 0, "action": 0, "users": 0, "users-delete": 0, "users-rights": 0, "location": 0, "set-time": 0, "reset": 0,
+                    "sms-send": 1, "nvs-set": 1, "dev-password": 1, "faults-clear": 1, "logs-clear": 1 };
+/* The network analysis: these only ask, and none returns a number of the SIM or the modem (the feeder's webAtOpen). */
+const AT_OPEN = ["AT+CPSI?", "AT+CSQ", "AT+CEREG?", "AT+CGREG?", "AT+CREG?", "AT+CGATT?", "AT+COPS?", "AT+CNMP?", "AT+CMNB?", "AT+CBANDCFG?", "AT+COPS=?"];
+/* The company in a customer's account: what every part measures, the motor and the open AT queries. Never people's
+   numbers, the PIN, the WiFi password, the feeder's place (net has where each network was seen) or a reset: the
+   customer agreed to something else (zasebnost.html). */
+const SUPPORT_CALLS = ["throws", "motor-curve", "motor-trace", "batt-sag", "ir-trace", "svc-report"];
+const SUPPORT_ACTIONS = ["motor.test", "motor.unjam", "motor.clearjam", "calib.start"];
+
+/* 0 = off, 1 = everything, 2 = support access: for the page, which shows what it may. */
+const callsOpen = (env, s) => String(env.REMOTE_FULL || "1").trim() === "0" ? 0 : s.actor ? 2 : 1;
+
+const callBody = a => { try { const v = JSON.parse(a.b); return isObj(v) ? v : null; } catch (e) { return null; } };
+/* "" when the call is well-formed, else args, or devpw: it needs the developer's proof. */
+function callProblem(c, a) {
+  if (!isObj(a)) return "args";
+  const proof = a.k !== undefined || a.n !== undefined;
+  if (proof && !(typeof a.n === "string" && /^\d{10}\.[0-9a-z]{6,24}$/.test(a.n) && typeof a.k === "string" && /^[0-9a-f]{64}$/.test(a.k))) return "args";
+  if (bytesOf(JSON.stringify(a)) > CALL_ARGS_MAX) return "args";
+  if (c === "at") {
+    if (!onlyKeys(a, ["l", "ms", "n", "k"]) || !Array.isArray(a.l) || !a.l.length || a.l.length > 12) return "args";
+    if (!a.l.every(x => typeof x === "string" && /^at[\x20-\x7e]{0,93}$/i.test(x)) || !(a.ms === undefined || intIn(0, 600000)(a.ms))) return "args";
+    return proof || a.l.every(x => AT_OPEN.includes(x.toUpperCase())) ? "" : "devpw";
+  }
+  if (!onlyKeys(a, ["m", "p", "q", "b", "n", "k"]) || !["GET", "POST"].includes(a.m)) return "args";
+  const p = /^\/api\/([a-z-]{2,20})$/.exec(typeof a.p === "string" ? a.p : ""), routes = a.m === "GET" ? CALL_GET : CALL_POST;
+  if (!p || !has(routes, p[1])) return "args";
+  if (a.q !== undefined && !(a.m === "GET" && typeof a.q === "string" && /^[\x21-\x7e]{0,200}$/.test(a.q))) return "args";
+  if (a.m === "GET" ? a.b !== undefined : !(typeof a.b === "string" && callBody(a))) return "args";
+  return proof || !routes[p[1]] ? "" : "devpw";
+}
+function supportMay(c, a) {
+  if (a.k !== undefined) return false;
+  if (c === "at") return true;                                          /* callProblem let only AT_OPEN through */
+  return a.m === "GET" ? SUPPORT_CALLS.includes(a.p.slice(5)) : a.p === "/api/action" && SUPPORT_ACTIONS.includes(callBody(a).cmd);
+}
+/* For the records: which route, never what was in it. */
+function callName(c, a) {
+  if (!isObj(a)) return clean(c, 8);
+  if (c === "at") return "at x" + (Array.isArray(a.l) ? a.l.length : 0) + (a.k ? " dev" : "");
+  const act = a.p === "/api/action" && callBody(a);
+  return clean(a.m, 4) + " " + clean(a.p, 26) + (act ? " " + clean(act.cmd, 24) : "") + (a.k ? " dev" : "");
+}
+
+/* The text of a call or of an answer, encrypted as the feeders' keys are; "|call" so that one never opens as the other. */
+async function sealCall(env, id, bytes) { return JSON.stringify(await wrapDeviceKey(await wrapKey(env), id + "|call", bytes)); }
+async function unsealCall(env, id, box) {
+  const wrap = await wrapKey(env);
+  let v = null;
+  try { v = JSON.parse(box); } catch (e) { /* not one of ours */ }
+  return wrap && typeof v === "string" ? await unwrapDeviceKey(wrap, id + "|call", v) : null;
+}
+async function openCall(env, id, box) {
+  const b = await unsealCall(env, id, box);
+  try { return b ? JSON.parse(new TextDecoder().decode(b)) : null; } catch (e) { return null; }
+}
+
+async function callPost(request, d, env, s, id, now) {
+  if (!callsOpen(env, s)) return json({ error: "off" }, 403);
+  if (!allow(callHits, String(doer(s)), now, CALLS_PER_HOUR)) return json({ error: "busy" }, 429);
+  const b = await smallJson(request, 4096);
+  if (!b || !isCall(b.c)) return json({ error: "cmd" }, 400);
+  const bad = callProblem(b.c, b.a);
+  if (bad) return json({ error: bad }, bad === "devpw" ? 403 : 400);
+  if (s.actor && !supportMay(b.c, b.a)) return json({ error: "support", why: "not here" }, 403);
+  if (!(await wrapKey(env))) return json({ error: "off" }, 503);
+  const nowS = Math.floor(now / 1000);
+  const st = await d.prepare("SELECT state, ready_until FROM device_state WHERE device_id = ?").bind(id).first();
+  const may = st ? JSON.parse(st.state)["cloud.remote"] : undefined;
+  if (typeof may !== "boolean") return json({ error: "fw", need: CALL_MIN_FW }, 400);
+  if (!may) return json({ error: "remote" }, 403);
+  if (!(st.ready_until > nowS)) return json({ error: "asleep" }, 409);
+  const q = await d.prepare("SELECT COUNT(*) AS n FROM device_cmds WHERE device_id = ? AND status IN ('wait','sent') AND cmd IN ('api','at') AND created > ?")
+    .bind(id, nowS - CALL_START_S).first();
+  if (q.n >= CALLS_WAITING_MAX) return json({ error: "queue" }, 429);
+  const box = await sealCall(env, id, new TextEncoder().encode(JSON.stringify(b.a)));
+  const row = await d.prepare("INSERT INTO device_cmds (device_id, cmd, args, made_by, created, expires) VALUES (?,?,?,?,?,?) RETURNING id")
+    .bind(id, b.c, box, doer(s), nowS, nowS + CALL_START_S).first();
+  logLine("device_call", { id, cmd_id: row.id, what: callName(b.c, b.a), account: doer(s) });
+  return json({ id: row.id, until: nowS + CALL_START_S });
+}
+
+async function callGet(q, d, env, s, id, nowS) {
+  const ids = [...new Set((q.get("ids") || "").split(",").map(Number))].filter(n => Number.isInteger(n) && n > 0).slice(0, 2 * CALLS_WAITING_MAX);
+  if (!ids.length) return json({ error: "ids" }, 400);
+  const rows = (await d.prepare("SELECT id, status, sent, expires, result FROM device_cmds WHERE id IN (SELECT value FROM json_each(?)) " +
+                                "AND device_id = ? AND made_by = ? AND cmd IN ('api','at')").bind(JSON.stringify(ids), id, doer(s)).all()).results || [];
+  const parts = rows.some(r => r.sent !== null)
+    ? (await d.prepare("SELECT id, a, b, total, code, box FROM device_rpc WHERE id IN (SELECT value FROM json_each(?)) AND device_id = ? ORDER BY id, a")
+        .bind(JSON.stringify(rows.map(r => r.id)), id).all()).results || [] : [];
+  const out = [], over = [];
+  for (const n of ids) {
+    const r = rows.find(x => x.id === n), p = parts.filter(x => x.id === n);
+    if (!r) { out.push({ id: n, st: "gone" }); continue; }
+    const open = r.status === "wait" || r.status === "sent";
+    if (open && r.expires > nowS) {
+      out.push(Object.assign({ id: n, st: r.status }, p.length ? { got: p.reduce((x, y) => Math.max(x, y.b), 0), of: p[0].total } : {}));
+      continue;
+    }
+    over.push(n);
+    if (open || r.status === "expired") out.push({ id: n, st: "late", sent: r.sent === null ? 0 : 1 });
+    else if (r.status === "cancelled") out.push({ id: n, st: "gone" });
+    else if (!p.length) out.push(r.result && /^\d{3}$/.test(r.result) ? { id: n, st: "gone" } : { id: n, st: "none", why: r.result || "" });
+    else {
+      const text = new Uint8Array(p[0].total);
+      let ok = true;
+      for (const x of p) {
+        const b = await unsealCall(env, id, x.box);
+        if (b && b.length === x.b - x.a) text.set(b, x.a); else ok = false;
+      }
+      out.push(ok ? { id: n, st: "answer", code: p[0].code, text: new TextDecoder().decode(text) } : { id: n, st: "gone" });
+    }
+  }
+  if (over.length) {
+    const l = JSON.stringify(over);
+    await d.batch([d.prepare("DELETE FROM device_rpc WHERE id IN (SELECT value FROM json_each(?)) AND device_id = ?").bind(l, id),
+                   d.prepare("DELETE FROM device_cmds WHERE id IN (SELECT value FROM json_each(?)) AND device_id = ? AND cmd IN ('api','at')").bind(l, id)]);
+  }
+  return json({ now: nowS, r: out });
+}
+
+/* A piece of the answer to a call (/device/log, k rpc): [a, b) of its t bytes. The last one ends the call. */
+async function takeAnswer(request, d, env, id, h, raw, nowS) {
+  const c = await d.prepare("SELECT made_by FROM device_cmds WHERE id = ? AND device_id = ? AND cmd IN ('api','at') AND status = 'sent' AND expires > ?")
+    .bind(h.f, id, nowS).first();
+  if (!c) return refuse(410, "gone", request, id);
+  if (raw.length !== h.b - h.a) return refuse(400, "range", request, id);
+  await d.prepare("INSERT OR REPLACE INTO device_rpc (id, a, b, total, code, device_id, t, box) VALUES (?,?,?,?,?,?,?,?)")
+    .bind(h.f, h.a, h.b, h.t, h.s, id, nowS, await sealCall(env, id, raw)).run();
+  let at = h.a === 0 ? h.b : 0;
+  if (at < h.t) {
+    at = 0;
+    for (const p of (await d.prepare("SELECT a, b FROM device_rpc WHERE id = ? AND device_id = ? ORDER BY a").bind(h.f, id).all()).results || []) if (p.a <= at) at = Math.max(at, p.b);
+  }
+  if (at >= h.t)
+    await d.prepare("UPDATE device_cmds SET status = ?, done = ?, result = ?, args = '{}' WHERE id = ? AND device_id = ? AND status = 'sent'")
+      .bind(h.s < 400 ? "ok" : "fail", nowS, String(h.s), h.f, id).run();
+  logLine("device_answer", { id, cmd_id: h.f, code: h.s, bytes: h.t, upto: at });
+  return plain(200, "ok");
+}
+
+/* What nobody read, the text of calls past their time, and an hour later the calls themselves. The index device_cmds_calls
+   holds only calls, so this reads a handful of rows. */
+function callSweepList(d, nowS) {
+  return [d.prepare("DELETE FROM device_rpc WHERE t < ?").bind(nowS - CALL_KEEP_S),
+          d.prepare("UPDATE device_cmds SET args = '{}' WHERE cmd IN ('api','at') AND created < ? AND args <> '{}'").bind(nowS - CALL_KEEP_S),
+          d.prepare("DELETE FROM device_cmds WHERE cmd IN ('api','at') AND created < ?").bind(nowS - CALL_ROWS_S)];
+}
+async function callSweep(env, now) {
+  if (!env.DB) return;
+  try { await env.DB.batch(callSweepList(env.DB, Math.floor(now / 1000))); }
+  catch (e) { if (!/no such table/i.test(errText(e))) logLine("call_sweep_error", { msg: errText(e) }); }   // before the first request made the tables
 }
 
 async function savePrefs(request, d, s, id) {
@@ -3073,6 +3311,10 @@ const SCHEMA = [
     "args TEXT NOT NULL DEFAULT '{}', made_by INTEGER, created INTEGER NOT NULL, expires INTEGER NOT NULL, " +
     "status TEXT NOT NULL DEFAULT 'wait', sent INTEGER, done INTEGER, result TEXT)",
   "CREATE INDEX IF NOT EXISTS device_cmds_by_device ON device_cmds (device_id, status)",
+  /* (2026-12-24) calls (callPost): their text is in args, encrypted; the pieces [a, b) of their answers, encrypted too */
+  "CREATE INDEX IF NOT EXISTS device_cmds_calls ON device_cmds (created) WHERE cmd IN ('api','at')",
+  "CREATE TABLE IF NOT EXISTS device_rpc (id INTEGER NOT NULL, a INTEGER NOT NULL, b INTEGER NOT NULL, total INTEGER NOT NULL, code INTEGER NOT NULL, " +
+    "device_id TEXT NOT NULL, t INTEGER NOT NULL, box TEXT NOT NULL, PRIMARY KEY (id, a))",
   "CREATE TABLE IF NOT EXISTS device_prefs (device_id TEXT NOT NULL, account_id INTEGER NOT NULL REFERENCES accounts(id), " +
     "prefs TEXT NOT NULL DEFAULT '{}', PRIMARY KEY (device_id, account_id))",
   /* (2026-12-15) until when somebody has the feeder open in the portal (WATCH_NEXT_S), and when

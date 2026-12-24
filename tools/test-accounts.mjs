@@ -13,10 +13,11 @@ import { DatabaseSync } from "node:sqlite";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import path from "node:path";
 import { SimFeeder, newFeeder, JAM_WHY } from "./hf-sim.mjs";
+import { SIM_DEV_PASS } from "./hf-sim-app.mjs";
 import vm from "node:vm";
 import fs from "node:fs";
 import zlib from "node:zlib";
-import { createHash } from "node:crypto";
+import { createHash, createHmac } from "node:crypto";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const workerUrl = pathToFileURL(path.join(here, "..", "worker", "worker.js")).href;
@@ -2282,6 +2283,302 @@ console.log("the contact form and somebody else's address");
   const m = mails.length;
   r = await call("POST", "/", { body: { mode: "notify", kind: "bambi", subject: "Bambi", text: "x", meta: {} } });
   ok(r.status === 200 && r.json.kept === false && mails.length === m, "a chat log over its share: dropped quietly", r.json);
+  env = envBefore;
+}
+
+console.log("the feeder run from its owner's account (firmware 3.5.1, /api/device/<id>/call)");
+{
+  freshIp();
+  const envBefore = env, PASS = "Hrast in jelen 1987";
+  env = Object.assign({}, env, { DEVICE_REPORT_KEY: KEY_HEX, DEVICE_KEY_WRAP: WRAP_HEX, ADMIN_EMAILS: "podjetje@gmail.com", ADMIN_PASS: PASS });
+  const own = (await mailLogin("sim351@example.si")).json, other = (await mailLogin("tujec351@example.si")).json;
+  const api = (m, p, body) => call(m, p, { token: own.token, body });
+  const send = async (p, headers, body, method = "POST") => {
+    const res = await worker.fetch(new Request("https://w.test" + p, { method, headers, body }), env, ctx);
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    return { status: res.status, text: new TextDecoder().decode(bytes), bytes, sig: res.headers.get("X-HF-Sig") };
+  };
+  const st = r => r.status + " " + ((r.json && r.json.error) || "");
+  const sim = new SimFeeder(newFeeder("HF-0351C0"), send, { fw: "3.5.0" }), P = "/api/device/HF-0351C0";
+  await sim.pair(await codeOf(own.token), KEY_HEX);
+  await confirmOf(own.token, sim.s.id);
+  /* everything the database holds, and everything the Worker logs from here on */
+  const dump = () => env.DB.q("SELECT name FROM sqlite_master WHERE type = 'table'").map(t => JSON.stringify(env.DB.q("SELECT * FROM " + t.name))).join("\n");
+  const lines = [], say = console.log;
+  console.log = (...a) => { if (/^\{"t":"/.test(String(a[0]))) lines.push(a[0]); say(...a); };
+  const post = (c, a, token = own.token) => call("POST", P + "/call", { token, body: { c, a } });
+  const take = async (...ids) => (await api("GET", P + "/call?ids=" + ids.join(","))).json;
+  /* one call from the page to its answer */
+  const run = async (c, a) => { const p = await post(c, a); if (p.status !== 200) return p; await sim.session(true); return (await take(p.json.id)).r[0]; };
+  const get = (p, q) => run("api", q ? { m: "GET", p: "/api/" + p, q } : { m: "GET", p: "/api/" + p });
+  const put = (p, b) => run("api", { m: "POST", p: "/api/" + p, b: JSON.stringify(b) });
+  let nonce = 0;
+  const proof = (payload, pass = SIM_DEV_PASS, n = sec() + ".test" + String(++nonce).padStart(6, "0")) =>
+    ({ n, k: createHmac("sha256", pass).update("hfdev1\n" + sim.s.id + "\n" + n + "\n" + payload).digest("hex") });
+  const devCall = (m, p, b, pass) => { const t = b === undefined ? "" : JSON.stringify(b); return Object.assign({ m, p: "/api/" + p }, b === undefined ? {} : { b: t }, proof(m + " /api/" + p + "?\n" + t, pass)); };
+  const devAt = (l, pass) => Object.assign({ l }, proof(l.join("\n"), pass));
+
+  sim.wake();
+  await sim.session(true);
+  let r = await post("api", { m: "GET", p: "/api/users" });
+  ok(r.status === 400 && r.json.error === "fw" && r.json.need === "3.5.1", "firmware 3.5.0 cannot: says from which version", r.json);
+  sim.fw = sim.s.fw = "3.5.1";
+  Object.assign(sim, new SimFeeder(sim.s, send, { fw: "3.5.1" }));
+  await sim.session(true);
+  let n = (await api("GET", P + "/now")).json;
+  ok(n.calls === 1 && n.state["cloud.remote"] === true && (await api("GET", P)).json.calls === 1, "3.5.1: the page learns that it can", [n.calls, n.state["cloud.remote"]]);
+  shift += 301000;
+  await sim.session(true);
+  ok(st(await post("api", { m: "GET", p: "/api/users" })) === "409 asleep", "a feeder that is not ready: refused, never kept for later");
+
+  /* people's numbers: shown, never kept where somebody could read them */
+  sim.wake();
+  await sim.session(true);
+  r = await post("api", { m: "GET", p: "/api/users" });
+  const id1 = r.json.id;
+  ok(r.status === 200 && Number.isInteger(id1) && r.json.until > sec() + 100, "the page asks for the people", r.json);
+  ok((await take(id1)).r[0].st === "wait", "before the feeder's next exchange: wait");
+  await sim.session(true);
+  ok(sim.answered === 200 && env.DB.q("SELECT * FROM device_rpc").length === 1 && !/40333444|Ana Primer/.test(dump()), "the answer is here, and unreadable in the database");
+  ok((await call("GET", P + "/call?ids=" + id1, { token: other.token })).status === 404, "another account: 404");
+  r = (await take(id1)).r[0];
+  ok(r.st === "answer" && r.code === 200 && JSON.parse(r.text).slaves[0].phone === "+38640333444" && JSON.parse(r.text).slaves[0].name === "Ana Primer", "its owner reads it, numbers and all", r);
+  ok(env.DB.q("SELECT * FROM device_rpc").length === 0 && env.DB.q("SELECT * FROM device_cmds WHERE cmd = 'api'").length === 0, "read: the answer and the call are deleted");
+  ok((await take(id1)).r[0].st === "gone", "a second look: gone");
+  r = await post("api", { m: "POST", p: "/api/users", b: JSON.stringify({ name: "Cene Žagar", phone: "040 777 888", rights: 1 }) });
+  ok(r.status === 200 && !/777 888|40777888|Žagar/.test(dump()), "a new person on the way there: unreadable in the database too");
+  await sim.session(true);
+  ok((await take(r.json.id)).r[0].code === 200 && sim.s.app.people.some(x => x.name === "Cene Žagar" && x.phone === "+38640777888"), "and the feeder has them", sim.s.app.people);
+  r = await put("users", { slot: 0, name: "Ana Primer", phone: "+38640999000", rights: 0 });
+  ok(r.code === 200 && sim.s.app.people[0].phone === "+38640999000", "a number changed", sim.s.app.people[0]);
+  r = await put("users-delete", { slot: 1 });
+  ok(r.code === 200 && sim.s.app.people.length === 2, "a person removed");
+  r = await put("users", { name: "Brez", phone: "12" });
+  ok(r.st === "answer" && r.code === 400 && JSON.parse(r.text).err === "invalid phone", "the feeder's own refusal comes back as it is", r);
+
+  /* settings that never go through /cfg */
+  r = await put("config", { "sim.pin": "73519462", "ap.password": "novo-geslo-1", "owner.phone": "+38640222333", "net.mode": 1 });
+  ok(r.code === 200 && sim.s.app.pin === "73519462" && sim.s.app.wifi === "novo-geslo-1" && sim.s.app.owner.phone === "+38640222333" && sim.s.app.net === 1, "PIN, WiFi password, the owner's number, the network", r);
+  await sim.session(true);
+  n = (await api("GET", P + "/now")).json;
+  ok(n.state["cloud.guard"] === "wait" && !Object.keys(n.state).some(k => /^(owner|persons?|ap)\.|sim\.pin/.test(k)), "the kept state has none of it, only that the network is on trial", n.state["cloud.guard"]);
+  ok(!/73519462|novo-geslo|40222333/.test(dump()), "nor has the database");
+  shift += 61000;
+  await sim.session(true);
+  ok((await api("GET", P + "/now")).json.state["cloud.guard"] === "", "an exchange a minute later proves the new network");
+  r = await get("state", "pre=owner.,sim.");
+  ok(r.code === 200 && JSON.parse(r.text)["owner.phone"] === "+38640222333" && JSON.parse(r.text)["sim.pin"] === undefined && JSON.parse(r.text)["batt.pct"] === undefined, "GET state with pre=: only those keys, and never the PIN", r);
+  ok((await put("config", { "cloud.remote": true })).code === 400 && (await put("config", { "sim.remember_pin": false })).code === 400, "two switches only at the feeder");
+
+  /* long answers, broken pieces, a lost piece */
+  r = await get("state");
+  const whole = r.text;
+  sim.answerCut = 700;
+  r = await get("state");
+  ok(r.st === "answer" && Object.keys(JSON.parse(r.text)).length === Object.keys(JSON.parse(whole)).length, "an answer in many pieces is put together", r.st);
+  sim.answerCut = 0; sim.badZip = true;
+  r = await get("users");
+  ok(r.code === 200 && JSON.parse(r.text).slaves.length === 2, "a piece whose deflate is broken comes again plain", r);
+  sim.badZip = false; sim.answerCut = 700;
+  {
+    const real = sim.send; let k = 0;
+    sim.send = async (p, ...a) => { if (p === "/device/log" && ++k === 3) throw new Error("no signal"); return real(p, ...a); };
+    const c = (await post("api", { m: "GET", p: "/api/state" })).json.id;
+    await sim.session(true);
+    r = (await take(c)).r[0];
+    ok(r.st === "sent" && r.got === 1400 && r.of > 1400, "the connection broke: the page sees how much is here", r);
+    sim.send = real;
+    await sim.session(true);
+    r = (await take(c)).r[0];
+    ok(r.st === "answer" && JSON.parse(r.text)["owner.name"] === "Janez", "with the next exchange it is whole", r.st);
+  }
+  sim.answerCut = 0;
+
+  /* the motor, and nothing late */
+  r = await put("action", { cmd: "motor.test", args: { speed: 60 } });
+  ok(r.code === 200 && sim.s.app.speedTest === 60, "the motor test runs", r);
+  let c = (await post("api", { m: "POST", p: "/api/action", b: JSON.stringify({ cmd: "motor.test", args: { speed: 99 } }) })).json.id;
+  shift += 121000;
+  ok((r = (await take(c)).r[0]).st === "late" && r.sent === 0, "not taken in two minutes: late, and it did not run", r);
+  c = (await post("api", { m: "POST", p: "/api/action", b: JSON.stringify({ cmd: "motor.test", args: { speed: 98 } }) })).json.id;
+  shift += 121000;
+  await sim.session(true);
+  ok(sim.s.app.speedTest === 60 && (await take(c)).r[0].st === "late", "a feeder that comes later does not get it", sim.s.app.speedTest);
+  r = await put("action", { cmd: "feed.now" });
+  ok(r.code === 409, "a feeding has its own command", r);
+
+  /* sent and never answered */
+  sim.wake();
+  await sim.session(true);
+  c = (await post("api", { m: "GET", p: "/api/net" })).json.id;
+  {
+    const real = sim.sendAnswers;
+    sim.sendAnswers = async () => { sim.s.replies = []; };
+    await sim.session(true);
+    ok((r = (await take(c)).r[0]).st === "sent", "the feeder has it", r);
+    shift += 40000;
+    const seen = [], all = sim.send;
+    sim.send = async (p, h, b, m) => { const x = await all(p, h, b, m); if (p === "/device/sync") seen.push(JSON.parse(x.text).cmd.length); return x; };
+    await sim.session(true);
+    ok(seen.every(x => x === 0), "after half a minute it is not sent again: mobile data", seen);
+    sim.send = all;
+    sim.sendAnswers = real;
+    shift += 900000;
+    ok((r = (await take(c)).r[0]).st === "late" && r.sent === 1, "no answer in 15 minutes: late, it may have run", r);
+  }
+
+  /* what does not run is told apart from what was refused */
+  sim.wake();
+  await sim.session(true);
+  c = (await post("api", { m: "GET", p: "/api/net" })).json.id;
+  sim.s.remote = false;
+  await sim.session(true);
+  await sim.session(true);
+  ok((r = (await take(c)).r[0]).st === "none" && r.why === "remote off", "switched off at the feeder meanwhile: none, and why", r);
+  ok(st(await post("api", { m: "GET", p: "/api/net" })) === "403 remote", "and the next one is refused here");
+  sim.s.remote = true;
+  await sim.session(true);
+
+  /* the developer: a proof of the feeder's own password */
+  ok(st(await post("api", { m: "GET", p: "/api/nvs-dump" })) === "403 devpw" && st(await post("at", { l: ["AT+CSQ", "AT+CGSN"] })) === "403 devpw", "the developer's own without a proof: refused here");
+  r = await run("api", devCall("GET", "nvs-dump"));
+  ok(r.code === 200 && JSON.parse(r.text).nvs.length === 2 && !/40111222/.test(dump()), "with the proof: the memory", r.code);
+  const old = devCall("POST", "nvs-set", { ns: "cfg", key: "feed_dur", type: "u8", val: "5" });
+  r = await run("api", old);
+  ok(r.code === 200 && sim.s.app.nvs[0].val === "5", "and a write", r);
+  r = await run("api", old);
+  ok(r.code === 408, "the same proof again: too old", r);
+  r = await run("api", Object.assign({}, devCall("POST", "nvs-set", { ns: "cfg", key: "feed_dur", type: "u8", val: "5" }), { b: '{"ns":"cfg","key":"feed_dur","type":"u8","val":"9"}' }));
+  ok(r.code === 401 && sim.s.app.nvs[0].val === "5", "a proof is good only for what it was made for", r);
+  for (let i = 0; i < 4; i++) r = await run("api", devCall("GET", "errors", undefined, "narobe" + i));
+  ok(r.code === 401, "a wrong password: 401", r);
+  r = await run("api", devCall("GET", "errors"));
+  ok(r.code === 423 && JSON.parse(r.text).lockoutS > 50, "five wrong ones: locked for a minute, also for the right one", r);
+  shift += 61000;
+  r = await run("api", devCall("POST", "action", { cmd: "dev.unlock" }));
+  ok(r.code === 200, "then it is good again", r);
+  r = await run("at", { l: ["AT+CPSI?", "at+csq", "AT+COPS=?"], ms: 9000 });
+  ok(r.code === 200 && JSON.parse(r.text).r.length === 3 && /LTE CAT-M1/.test(JSON.parse(r.text).r[0].o), "the network analysis needs no password", r);
+  r = await run("at", devAt(["AT+CGSN", "AT+IPR=9600", "ATE0"]));
+  ok(r.code === 200 && JSON.parse(r.text).r.slice(1).every(x => x.e === "only at the feeder"), "any AT command with it, but not the ones that cut the modem off", r);
+  ok(!lines.some(l => /CGSN|IPR/.test(l)) && lines.some(l => /"device_call"/.test(l) && /at x3 dev/.test(l)), "the log lines say how many, never which (a PIN can be in one)");
+
+  /* malformed */
+  const J = JSON.stringify, bad = [
+    ["api", undefined], ["api", {}], ["api", { m: "GET" }], ["api", { m: "DELETE", p: "/api/users" }], ["api", { m: "GET", p: "/api/wifi" }], ["api", { m: "GET", p: "/api/config" }],
+    ["api", { m: "POST", p: "/api/config" }], ["api", { m: "POST", p: "/api/config", b: "x" }], ["api", { m: "POST", p: "/api/config", b: "[]" }], ["api", { m: "GET", p: "/api/users", b: "{}" }],
+    ["api", { m: "GET", p: "/api/state", q: "a b" }], ["api", { m: "GET", p: "/api/state", q: "x".repeat(201) }], ["api", { m: "GET", p: "/api/../users" }], ["api", { m: "GET", p: "/api/users", x: 1 }],
+    ["api", { m: "POST", p: "/api/config", b: J({ "sys.name": "š".repeat(700) }) }], ["api", { m: "GET", p: "/api/errors", n: "1", k: "2" }], ["api", { m: "GET", p: "/api/errors", k: "0".repeat(64) }],
+    ["at", { l: [] }], ["at", { l: Array(13).fill("AT+CSQ") }], ["at", { l: ["CSQ"] }], ["at", { l: ["AT+CSQ\r\nAT"] }], ["at", { l: ["AT" + "1".repeat(94)] }], ["at", { l: ["AT+CSQ"], ms: -1 }], ["at", { l: [5] }]];
+  const got = [];
+  for (const [k, a] of bad) { const x = await post(k, a); if (x.status !== 400 || x.json.error !== "args") got.push([k, a, x.status, x.json]); }
+  ok(got.length === 0, bad.length + " malformed calls: 400 args", got);
+  ok(st(await post("feed.now", {})) === "400 cmd" && st(await api("POST", P + "/cmd", { c: "api", a: { m: "GET", p: "/api/users" } })) === "400 cmd", "a call is not a command, nor the other way round");
+  ok(st(await api("GET", P + "/call")) === "400 ids" && st(await api("GET", P + "/call?ids=x,-1")) === "400 ids", "no ids: 400");
+
+  /* how many fit into one answer (the feeder reads 2048 bytes) */
+  sim.wake();
+  await sim.session(true);
+  await api("POST", P + "/cmd", { c: "sync" });
+  const many = [], sizes = [], counts = [], big = J({ "sys.name": "Krmilnica", x: "y".repeat(1100) });
+  for (let i = 0; i < 12; i++) many.push((await post("api", i % 3 ? { m: "GET", p: "/api/throws" } : { m: "POST", p: "/api/config", b: big })).json.id);
+  ok(st(await post("api", { m: "GET", p: "/api/net" })) === "429 queue" && (await api("POST", P + "/cmd", { c: "sync" })).status === 200, "twelve wait: no more calls, but a command still goes");
+  await api("POST", P + "/cfg", { set: { "sms.day_cap": 25, "sched.run_ms": 4000, "sys.name": "Krmilnica pri dolgem mostu" } });
+  {
+    const all = sim.send;
+    sim.send = async (p, h, b, m) => { const x = await all(p, h, b, m); if (p === "/device/sync" && x.status === 200) { sizes.push(x.bytes.length); counts.push(JSON.parse(x.text).cmd.filter(q => q.c === "api").length); } return x; };
+    for (let i = 0; i < 6; i++) await sim.session(true);
+    sim.send = all;
+  }
+  ok(Math.max(...sizes) <= 1983 && Math.max(...counts) <= 4, "no answer over what the feeder reads, at most four calls in one", [sizes, counts]);
+  r = await take(...many);
+  ok(r.r.length === 12 && r.r.every(x => x.st === "answer" && x.code === 200), "and all twelve were answered", r.r.map(x => x.st));
+  n = (await api("GET", P + "/now")).json;
+  ok(!n.cmds.some(x => x.c === "api" || x.c === "at") && (await api("GET", "/api/devices")).json.devices[0].cmds === 0, "calls are not among the commands the page lists");
+
+  /* an answer nobody waits for */
+  c = (await post("api", { m: "GET", p: "/api/net" })).json.id;
+  ok((await api("POST", P + "/cancel", { id: c })).status === 200 && (await take(c)).r[0].st === "gone", "a call taken back: gone");
+  sim.s.replies.push({ id: c, code: 200, text: "{}", tries: 0 });
+  await sim.session(true);
+  ok(sim.answered === 410 && sim.s.replies.length === 0, "its answer: 410, and the feeder drops it", sim.answered);
+  c = (await post("api", { m: "GET", p: "/api/users" })).json.id;
+  await sim.session(true);
+  ok(env.DB.q("SELECT * FROM device_rpc").length === 1, "(an answer nobody reads)");
+  shift += 300000;
+  await worker.scheduled({ cron: "*/5 * * * *" }, env, ctx);
+  await settled();
+  ok(env.DB.q("SELECT * FROM device_rpc").length === 0 && (await take(c)).r[0].st === "gone", "five minutes later it is deleted");
+  sim.wake();
+  await sim.session(true);
+  c = (await post("api", { m: "GET", p: "/api/users" })).json.id;
+  shift += 300000;
+  await worker.scheduled({ cron: "*/5 * * * *" }, env, ctx);
+  await settled();
+  ok(env.DB.q("SELECT args FROM device_cmds WHERE id = ?", c)[0].args === "{}", "so is the text of a call no feeder came for");
+  shift += 3400000;
+  await worker.scheduled({ cron: "*/5 * * * *" }, env, ctx);
+  await settled();
+  ok(env.DB.q("SELECT * FROM device_cmds WHERE id = ?", c).length === 0, "and in an hour the call itself");
+
+  /* off for everybody */
+  sim.wake();
+  await sim.session(true);
+  env = Object.assign({}, env, { REMOTE_FULL: "0" });
+  ok(st(await post("api", { m: "GET", p: "/api/net" })) === "403 off" && (await api("GET", P + "/now")).json.calls === 0, "REMOTE_FULL = 0: off, and the page knows");
+  env = Object.assign({}, env, { REMOTE_FULL: undefined });
+
+  /* the company in a customer's account: the motor and the measurements, never people's numbers */
+  {
+    const co = (await mailLogin("podjetje@gmail.com")).json, us = (m, p, body) => call(m, p, { token: co.token, body });
+    await us("POST", "/api/support/unlock", { pass: PASS });
+    const code = (await api("POST", "/api/me/support", { on: 1 })).json.support_code, no = (await api("GET", "/api/me")).json.no;
+    ok((await us("POST", "/api/support/open", { no, code })).status === 200, "(support is in)");
+    const as = (m, p, body) => call(m, p, { token: co.token, body, headers: { "X-HF-As": no } });
+    ok((await as("GET", P + "/now")).json.calls === 2, "the page learns that it may only some of it");
+    const no403 = [];
+    for (const [k, a] of [["api", { m: "GET", p: "/api/users" }], ["api", { m: "GET", p: "/api/state" }], ["api", { m: "GET", p: "/api/net" }], ["api", { m: "GET", p: "/api/location" }],
+                          ["api", { m: "POST", p: "/api/config", b: '{"net.mode":1}' }], ["api", { m: "POST", p: "/api/reset", b: '{"confirm":"RESET"}' }], ["api", { m: "POST", p: "/api/action", b: '{"cmd":"factory.reset"}' }],
+                          ["api", devCall("GET", "nvs-dump")], ["at", devAt(["AT+CGSN"])]]) {
+      const x = await as("POST", P + "/call", { c: k, a });
+      if (x.status !== 403 || x.json.error !== "support" || x.json.why !== "not here") no403.push([k, a, x.status, x.json]);
+    }
+    ok(no403.length === 0, "people, places, passwords, resets, the developer's: 403 for the company", no403);
+    const m1 = (await as("POST", P + "/call", { c: "api", a: { m: "POST", p: "/api/action", b: '{"cmd":"motor.test","args":{"speed":40}}' } })).json.id;
+    const m2 = (await as("POST", P + "/call", { c: "at", a: { l: ["AT+CPSI?"] } })).json.id;
+    await sim.session(true);
+    ok((await take(m1, m2)).r.every(x => x.st === "gone"), "the customer does not get the company's answers");
+    r = (await as("GET", P + "/call?ids=" + m1 + "," + m2)).json.r;
+    ok(r.every(x => x.st === "answer" && x.code === 200) && sim.s.app.speedTest === 40, "the motor test and the network analysis work", r);
+    const notes = env.DB.q("SELECT what FROM support_log WHERE device_id = ? ORDER BY id", sim.s.id).map(x => x.what);
+    ok(notes.join("|") === "call POST /api/action motor.test|call at x1", "both are written down", notes);
+    await us("POST", "/api/support/end", { no });
+  }
+
+  /* a factory reset, and the feeder comes back by itself */
+  r = await put("reset", { confirm: "no" });
+  ok(r.code === 400, "a reset without its word: refused", r);
+  c = (await post("api", { m: "POST", p: "/api/reset", b: '{"confirm":"RESET"}' })).json.id;
+  await sim.session(true);
+  ok((r = (await take(c)).r[0]).code === 200 && sim.s.app.people.length === 0 && sim.s.app.owner.phone === "" && sim.s.app.pin === "73519462" && sim.s.app.dev === SIM_DEV_PASS,
+     "a factory reset answers first, clears the people and keeps the PIN", sim.s.app.people);
+  await sim.session(true);
+  n = (await api("GET", P + "/now")).json;
+  ok(n.seen === n.now && n.state["sys.name"] === "" && n.state["cloud.remote"] === true, "and the feeder is still in the account", [n.seen, n.now]);
+  sim.wake();
+  await sim.session(true);
+  r = await put("action", { cmd: "reboot" });
+  const boots = sim.s.boots;
+  ok(r.code === 200 && boots >= 3, "a restart answers first too", boots);
+
+  ok(!lines.some(l => /40333444|40777888|40222333|73519462|novo-geslo|Žagar|Primer/.test(l)), "no name, number, PIN or password in any log line (" + lines.length + ")");
+  sim.wake();
+  await sim.session(true);
+  c = (await post("api", { m: "GET", p: "/api/users" })).json.id;
+  await sim.session(true);
+  await api("POST", "/api/me/unpair", { id: sim.s.id });
+  ok(env.DB.q("SELECT * FROM device_rpc").length === 0 && env.DB.q("SELECT * FROM device_cmds WHERE device_id = ?", sim.s.id).length === 0, "the feeder leaves the account: its calls and answers too");
+  console.log = say;
   env = envBefore;
 }
 

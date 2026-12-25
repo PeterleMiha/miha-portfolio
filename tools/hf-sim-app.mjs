@@ -14,22 +14,39 @@ export function newApp() {
   return { owner: { name: "Janez", surname: "Vzorec", phone: "+38640111222" }, pin: "4321", remember: true, wifi: "gozd-2026", apn: "", net: 0,
            people: [{ slot: 0, name: "Ana Primer", phone: "+38640333444", rights: 1 }, { slot: 1, name: "Bor Zgled", phone: "+38640555666", rights: 0 }],
            home: [45.6601, 14.9012], balQuery: "", balNote: false, bal: null, balSeq: 0, dev: SIM_DEV_PASS, wrong: 0, lockUntil: 0, nonces: [],
-           speedTest: 0, health: 96, calibAt: 0, throws: [], throwN: 0, sms: [], smsOut: { seq: 0, state: "none", to: "" }, faults: 2, errors: [{ t: 8162, code: "E_MODEM_TIMEOUT", param: 2 }],
+           speedTest: 0, health: 96, calibAt: 0, unjam: "", sweptAt: 0, throws: [], throwN: 0, sms: [], smsOut: { seq: 0, state: "none", to: "" }, errors: [{ t: 8162, code: "E_MODEM_TIMEOUT", param: 2 }],
+           faults: [{ i: 3, name: "f000003.txt", size: 912, fault: true }, { i: 4, name: "f000004.txt", size: 1480, fault: false }],
            nvs: [{ ns: "cfg", key: "feed_dur", type: "u8", val: "4" }, { ns: "cfg", key: "phone", type: "str", val: "+38640111222" }] };
+}
+
+/* A sweep of the motor takes this long; until then calib.running and sweeping are true */
+export const SIM_SWEEP_S = 6;
+const sweeping = f => f.s.app.calibAt > 0 && f.now() - f.s.app.calibAt < SIM_SWEEP_S;
+/* The motor turns: the feeder transmits nothing until it stands (remote.cpp: motorBusy()) */
+export const simTurns = f => !!f.s.app && sweeping(f);
+/* ... and at its end the jam test says how it went, and clears the flag when the motor turned */
+function settle(f) {
+  const a = f.s.app;
+  if (!a.calibAt || sweeping(f)) return;
+  a.calibAt = 0; a.sweptAt = f.now(); a.health = 98;
+  if (a.unjam === "run") { a.unjam = f.s.stuck ? "still_jammed" : "free"; if (!f.s.stuck) f.s.jam = false; }
 }
 
 /* The whole /api/state: what the cloud gets (f.state()) and the owner's own */
 export function appState(f) {
   const s = f.s, a = s.app, now = f.now();
+  settle(f);
   return Object.assign(f.state(), {
     "owner.name": a.owner.name, "owner.surname": a.owner.surname, "owner.phone": a.owner.phone, "persons.count": a.people.length + (a.owner.phone ? 1 : 0),
-    "sim.msisdn": s.msisdn || "", "sim.pin_set": !!a.pin, "sim.remember_pin": a.remember, "sim.state": "READY", "sim.check_seq": 1, "sim.bal_op": "HoT",
+    "sim.msisdn": s.msisdn || "", "sim.pin_set": !!a.pin, "sim.remember_pin": a.remember, "sim.state": "READY", "sim.check_seq": a.seq || 1, "sim.bal_op": "HoT",
     "sim.bal_from": "sim", "sim.bal_auto": "696:Stanje", "sim.bal_query": a.balQuery, "sim.bal_note": a.balNote, "sim.bal_seq": a.balSeq,
     ...(a.bal ? { "sim.bal_text": a.bal, "sim.bal_at": now } : {}),
     "ap.password_set": !!a.wifi, "net.mode": a.net, "net.step": 0, "sig.net": "registered", "sig.spn": "HoT", "sig.band": 20, "cloud.apn": a.apn, "cloud.paired": true, "cloud.pair": "",
     "cloud.check": "", "cloud.sync": "ok", "cloud.sync_ago_s": 3, "cloud.ready_s": f.ready(), "hw.modem": true, "batt.motor_ok": s.batt > 5, "batt.fresh": true, "batt.feed_min_mv": 3060,
-    "batt.pack_mv": Math.round((3.3 + s.batt / 100 * 0.9) * 1000), "calib.curve_valid": true, "calib.curve_max_dac": 140, "calib.curve_points": 256, "calib.health_pct": a.health, "calib.running": false,
-    "calib.motor_ref_adc": 1240, "calib.motor_last_adc": 1198, "calib.ir_live": 305, "calib.ir_thr": 418, "calib.ir_full": 310, "calib.ir_clear": 310, "feed.motor_busy": false, "feed.sensor_badref": false,
+    "batt.best_mv": Math.round((3.3 + s.batt / 100 * 0.9) * 1000), "batt.motor_v": 0.04, "batt.full_mv": 4180, "batt.empty_mv": 3000, "batt.low_mv": 3300, "batt.critical_mv": 2900, "batt.gasp_on": false, "batt.src": "modem",
+    "batt.pack_mv": Math.round((3.3 + s.batt / 100 * 0.9) * 1000), "calib.curve_valid": true, "calib.curve_max_dac": 140, "calib.curve_points": 256, "calib.health_pct": a.health, "calib.running": sweeping(f),
+    ...(a.unjam && a.unjam !== "run" ? { "calib.unjam": a.unjam, "calib.unjam_pct": a.unjam === "free" ? 97 : 12 } : {}),
+    "calib.motor_ref_adc": 1240, "calib.motor_last_adc": 1198, "calib.ir_live": 305, "calib.ir_thr": 418, "calib.ir_full": 310, "calib.ir_clear": 310, "feed.motor_busy": sweeping(f), "feed.sensor_badref": false,
     "gnss.home_dist": "18 m", "gnss.sats_view": 0, "gnss.searching": false, "gnss.age_text": "2 h 14 m", "dev.unlocked": false, "sys.id": s.id, "sys.built": "Dec 24 2026 12:00:00", "sys.mac": "02:00:00:00:00:01",
     "sys.uptime_s": 320, "sys.restarts": s.boots || 1, "sys.reset_cause": "DEEPSLEEP_WAKE", "sys.free_heap": 121000, "sys.flash_pct": 75, "sms.today": 1, "time.now": now, "time.quality": "NITZ", "time.auto_calib": true,
     "portal.limit_s": 300, "portal.warn_s": 20, "portal.idle_s": 300, "ota.min_pct": 30
@@ -69,19 +86,23 @@ function action(f, b, dev) {
   const s = f.s, a = s.app, c = b.cmd, args = b.args || {};
   switch (c) {
     case "feed.now": case "gnss.fix": return err(409, "own command");
-    case "motor.test": if (s.jam) return err(409, "motor is flagged JAMMED"); a.speedTest = args.speed; a.health = 97; return good();
-    case "motor.unjam": s.jam = false; return good();
+    case "motor.test":
+      if (!Number.isInteger(args.speed) || args.speed < 0 || args.speed > 100) return err(400, "args.speed 0..100 required");
+      if (s.jam) return err(409, "motor is flagged JAMMED");
+      a.speedTest = args.speed; a.health = 97; return good();
+    case "motor.unjam": a.calibAt = f.now(); a.unjam = "run"; return [202, { ok: true, etaMs: 12000 }];
     case "motor.clearjam": s.jam = false; return good();
-    case "calib.start": a.calibAt = f.now(); return [202, { ok: true }];
+    case "calib.start": if (s.batt <= 5) return err(409, "battery too low"); a.calibAt = f.now(); a.unjam = ""; return [202, { ok: true, etaMs: 12000 }];
     case "calib.ir": f.fill(true); return [202, { ok: true, irFull: 310 }];
-    case "gnss.sethome": a.home = s.pos.slice(); return good();
-    case "sim.balance": a.balSeq++; a.bal = "Vase stanje je 5,23 EUR."; return good();
+    case "gnss.sethome": if (s.nofix) return err(409, "no fix"); a.home = s.pos.slice(); return good();
+    case "sim.balance": if (a.balBusy) return err(409, "busy"); a.balSeq++; a.bal = "Vase stanje je 5,23 EUR."; return good();
     case "sim.check": case "motor.calsuggest.later": case "feed.stop": case "pwr.brownok": case "state.refresh": return good();
     case "cloud.guard_seen": if (s.guard === "back") s.guard = ""; return good();
     case "reboot": f.after = "restart"; return good();
     case "factory.reset": f.after = "factory"; return good();
     case "dev.unlock": return dev ? good() : err(401, "wrong password");
     case "dev.lock": return good();
+    case "pwr.sample": if (!dev) return err(403, "locked"); return good({ mv: Math.round((3.3 + s.batt / 100 * 0.9) * 1000), pct: Math.round(s.batt) });
     case "nvs.erase": if (!dev) return err(403, "locked"); f.after = "factory"; return good();
     case "dev.crash": if (!dev) return err(403, "locked"); f.after = "restart"; return good();
     default: return err(400, "unknown cmd");
@@ -91,21 +112,20 @@ function action(f, b, dev) {
 function users(f, b) {
   const p = f.s.app.people;
   if (!b.name || !b.phone) return err(400, "name/phone required");
-  if (String(b.name).length > 23) return err(400, "name too long");
+  if (Buffer.byteLength(String(b.name)) > 15) return err(400, "name too long");          /* SLAVE_NAME_LEN - 1, in bytes */
   if (!phoneOk(b.phone)) return err(400, "invalid phone");
-  if (b.slot !== undefined) {
-    const u = p.find(x => x.slot === b.slot);
-    if (!u) return err(400, "invalid slot");
-    Object.assign(u, { name: b.name, phone: phone(b.phone), rights: b.rights ? 1 : 0 });
-    return good({ slot: b.slot });
+  const n = phone(b.phone), rights = b.rights === 1 ? 1 : 0;
+  let slot = b.slot, u = null;
+  if (slot !== undefined) { u = p.find(x => x.slot === slot); if (!u) return err(400, "invalid slot"); }
+  else {
+    for (slot = 0; p.some(x => x.slot === slot); slot++);
+    if (slot >= 6) return err(409, "no space");
   }
-  if (p.some(x => x.phone === phone(b.phone))) return err(409, "exists");
-  if (p.length >= 6) return err(409, "full");
-  let slot = 0;
-  while (p.some(x => x.slot === slot)) slot++;
-  p.push({ slot, name: b.name, phone: phone(b.phone), rights: b.rights ? 1 : 0 });
-  p.sort((x, y) => x.slot - y.slot);
-  return good({ slot });
+  if (p.some(x => x !== u && x.phone === n)) return err(409, "number already listed");
+  if (n === f.s.app.owner.phone) return err(409, "number is the owner's");
+  if (u) Object.assign(u, { name: b.name, phone: n, rights });
+  else { p.push({ slot, name: b.name, phone: n, rights }); p.sort((x, y) => x.slot - y.slot); }
+  return good({ slot, phone: n, rights });
 }
 
 const DEV = ["GET sms-inbox", "GET errors", "GET nvs-dump", "GET faults", "GET logs-snapshot", "POST sms-send", "POST nvs-set", "POST dev-password", "POST faults-clear", "POST logs-clear"];
@@ -129,29 +149,61 @@ export function appCall(f, m, path, q, body, dev) {
     case "GET motor-curve": {
       const mv = [], pk = [];
       for (let i = 0; i < 256; i++) { const v = i < 62 ? 20 : i < 102 ? 2200 : Math.min(8800, 2200 + (i - 102) * 174); mv.push(v); pk.push(i <= 140 ? 3560 - Math.round(v / 40) : 0); }
-      return [200, { valid: true, step: 1, points: 256, max_dac: 140, jam_pct: 80, sweeping: false, sweep_idx: 141, mv, pk, measured: 141, stop: 2, paused_ms: 0, sag_mv: 3000, stop_v_mv: 13900,
+      settle(f);
+      const run = sweeping(f) || (a.half > 0 && a.half-- > 0);      /* half: somebody next to it has just started one */
+      return [200, { valid: true, step: 1, points: 256, max_dac: 140, jam_pct: 80, sweeping: run, sweep_idx: run ? 20 + 20 * (f.now() - a.calibAt) : 141, mv, pk, measured: 141, stop: 2, paused_ms: 0, sag_mv: 3000, stop_v_mv: 13900,
                      knees: true, on_dac: 62, lo_dac: 102, hi_dac: 140, lo_mv: 2200, hi_mv: 8800, plateau_mv: 2200, v_min_mv: 2200, v_max_mv: 8800 }];
     }
-    case "GET motor-trace": return [200, { w: args.get("w") || "run", kind: 1, end: 1, pct: 98, at: f.now() - 900, target_mv: 7300, d: [62, 80, 102, 120], v: [2200, 2210, 2190, 7300], p: [3540, 3530, 3500, 3400] }];
+    case "GET motor-trace":
+      if ((args.get("w") || "run") === "jam" && !s.jam) return err(404, "none");
+      return [200, { w: args.get("w") || "run", kind: 1, end: 1, pct: 98, at: f.now() - 900, ago_s: 900, target_mv: 7300, d: [62, 80, 102, 120], v: [2200, 2210, 2190, 7300], p: [3540, 3530, 3500, 3400],
+                     ts: { ms: 100, rest: 3920, p: [3920, 3860, 3790, 3740, 3720, 3730, 3800, 3880, 3900] } }];
     case "GET batt-sag": return [200, { n: 1, rows: [{ at: f.now() - 3600, rest: 3920, min: 3680, after: 3900, rail_mv: 7300, kind: 1 }] }];
     case "GET ir-trace": return [200, { full: true, thr: 418, live: 305, blocked: true, ms: 333, raw: Array.from({ length: 48 }, (x, i) => 300 + i % 7) }];
     case "GET svc-report": return [200, f.report()];
     case "POST config": return config(f, b);
     case "POST action": return action(f, b, dev);
     case "POST users": return users(f, b);
-    case "POST users-delete": { const n = a.people.length; a.people = a.people.filter(x => x.slot !== b.slot); return a.people.length < n ? good() : err(400, "invalid slot"); }
-    case "POST users-rights": { const u = a.people.find(x => x.slot === b.slot); if (!u) return err(400, "invalid slot"); u.rights = b.rights ? 1 : 0; return good(); }
-    case "POST location": if (b.action === "sethomexy") a.home = [b.lat, b.lon]; else if (b.action === "sethome") a.home = s.pos.slice(); return good();
-    case "POST set-time": return Number.isInteger(b.epoch) ? good() : err(400, "epoch");
+    case "POST users-delete": { if (b.slot === undefined) return err(400, "slot required"); const n = a.people.length; a.people = a.people.filter(x => x.slot !== b.slot); return a.people.length < n ? good() : err(400, "invalid slot"); }
+    case "POST users-rights": {
+      if (b.slot === undefined || b.rights === undefined) return err(400, "slot and rights required");
+      const u = a.people.find(x => x.slot === b.slot);
+      if (!u) return err(400, "invalid slot");
+      if (b.rights !== 0 && b.rights !== 1) return err(400, "rights range");
+      u.rights = b.rights; return good();
+    }
+    case "POST location":
+      if (b.action === "refresh") return err(409, "own command");
+      if (b.action === "sethome") { if (s.nofix) return err(409, "no fix"); a.home = s.pos.slice(); return good(); }
+      if (b.action !== "sethomexy") return err(400, "unknown action");
+      if (typeof b.lat !== "number" || typeof b.lon !== "number") return err(400, "lat/lon required");
+      if (Math.abs(b.lat) > 90 || Math.abs(b.lon) > 180) return err(400, "lat/lon range");
+      a.home = [b.lat, b.lon]; return good();
+    case "POST set-time":
+      if (b.epoch === undefined) return err(400, "epoch required");
+      if (!(b.epoch >= 1700000000)) return err(400, "epoch implausible");
+      a.setTime = b.epoch; return good();
     case "POST reset": if (b.confirm !== "RESET") return err(400, "confirm required"); f.after = "factory"; return good();
     case "GET sms-inbox": return [200, { seq: a.sms.length + a.smsOut.seq, reg: true, pending: 0, day: 1, cap: s.cfg["sms.day_cap"], topup: "696", out: a.smsOut, items: a.sms }];
-    case "POST sms-send": if (!/^(\+?\d{8,15}|\d{3,6})$/.test(String(b.to || ""))) return err(400, "to"); a.smsOut = { seq: a.smsOut.seq + 1, state: "sent", to: b.to }; return good({ seq: a.smsOut.seq, to: b.to });
+    case "POST sms-send":                                       /* 200 with the reason, as the firmware does it */
+      if (!/^(\+?\d{8,15}|\d{3,6})$/.test(String(b.to || ""))) return [200, { ok: false, err: "to" }];
+      if (!String(b.text || "").trim()) return [200, { ok: false, err: "text" }];
+      a.smsOut = { seq: a.smsOut.seq + 1, state: "sent", to: b.to, text: b.text }; return good({ seq: a.smsOut.seq, to: b.to });
     case "GET errors": return [200, { errors: a.errors }];
-    case "GET nvs-dump": return [200, { ram: { heapFree: 121000, heapSize: 327680, heapMinFree: 84000 }, flash: { sketchUsed: 1470429, sketchFree: 495651 }, partitions: [{ label: "nvs", addr: "0x009000", end: "0x00EFFF", size: 24576 }], nvs: a.nvs }];
-    case "POST nvs-set": { if (b.ns === "cloud") return err(409, "the link's own keys only at the feeder"); const e = a.nvs.find(x => x.ns === b.ns && x.key === b.key); if (!e) return err(404, "no such key"); e.val = String(b.val); return good(); }
-    case "POST dev-password": if (!b.pw || String(b.pw).length > 31) return err(400, "pw"); a.dev = String(b.pw); return good();
-    case "GET faults": return [200, { save: true, files: Array.from({ length: a.faults }, (x, i) => ({ n: i + 1, size: 900 })) }];
-    case "POST faults-clear": a.faults = 0; return good();
+    case "GET nvs-dump": return [200, { ram: { heapFree: 121000, heapSize: 327680, heapMinFree: 84000 }, flash: { chipSize: 4194304, sketchUsed: 1470429, sketchFree: 495651 }, partitions: [{ label: "nvs", addr: "0x009000", end: "0x00EFFF", size: 24576 }], nvs: a.nvs }];
+    case "POST nvs-set": {
+      if (b.ns === undefined || b.key === undefined || b.type === undefined || b.value === undefined) return err(400, "ns/key/type/value required");
+      if (b.ns === "cloud") return err(409, "the link's own keys only at the feeder");
+      const e = a.nvs.find(x => x.ns === b.ns && x.key === b.key);
+      if (e) e.val = String(b.value); else a.nvs.push({ ns: b.ns, key: b.key, type: b.type, val: String(b.value) });
+      return good();
+    }
+    case "POST dev-password":
+      if (b.newPassword === undefined) return err(400, "newPassword required");
+      if (String(b.newPassword).length < 4) return err(400, "too short");
+      a.dev = String(b.newPassword).slice(0, 23); return good();
+    case "GET faults": return [200, { ready: true, used: 49152, total: 131072, max: 5, cur: 4, files: a.faults }];
+    case "POST faults-clear": a.faults = []; return good();
     case "POST logs-clear": s.log = []; s.logBase = 0; s.logSent = 0; return good();
     case "GET logs-snapshot": return [200, (s.log || []).slice(-40).join("\n") + "\n"];
     default: return err(404, "not from the website");
@@ -188,6 +240,6 @@ export function atCall(f, l, dev) {
     if (AT_NEVER.test(c)) return { c, ok: false, ms: 0, o: "", e: "only at the feeder" };
     const u = c.toUpperCase(), o = AT_SAYS[u] || (/=/.test(u) && !/\?$/.test(u) ? "OK" : "ERROR");
     if (/^AT\+(CNMP|CMNB|CBANDCFG|COPS|CFUN)=[^?]/.test(u)) { f.s.guard = "wait"; f.s.guardAt = f.now(); }
-    return { c, ok: !/ERROR/.test(o), ms: u === "AT+COPS=?" ? 41200 : 40, o };
+    return { c, ok: !/ERROR/.test(o), ms: u === "AT+COPS=?" ? 41200 : 240, o };
   }) }];
 }

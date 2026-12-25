@@ -45,7 +45,7 @@ th{color:#A3AC9F;font-weight:600;border-top:0}
 <main data-l="sl">
 <h1>Zasebnost</h1>
 <p>Kaj hranimo, zakaj in koliko časa. Podatkov ne prodajamo in na strani ni oglasnega ali analitičnega sledenja.</p>
-<p class="d">Upravljavec: Miha Peterle, HuntersFeeder, <a href="mailto:mihapeterlea@gmail.com">mihapeterlea@gmail.com</a>. Velja od 21. 12. 2026.</p>
+<p class="d">Upravljavec: Miha Peterle, HuntersFeeder, <a href="mailto:mihapeterlea@gmail.com">mihapeterlea@gmail.com</a>. Velja od 25. 12. 2026.</p>
 
 <h2>Kaj hranimo</h2>
 <div class="t"><table>
@@ -59,14 +59,21 @@ th{color:#A3AC9F;font-weight:600;border-top:0}
 <tr><td><b>Povpraševanje z obrazca:</b> ime, e-pošta, telefon, kraj, sporočilo</td><td>da ti odgovorimo</td><td>dokler ne izbrišeš računa ali zahtevaš izbrisa; prejeta e-pošta, dokler ne zahtevaš izbrisa</td></tr>
 <tr><td><b>Števec vprašanj Bambiju:</b> zgoščena vrednost (hash) IP-naslova in imena brskalnika, ne naslov sam</td><td>da nihče ne porabi vprašanj vsem drugim</td><td>do 3 dni</td></tr>
 </table></div>
-<p>Telefonske številke lastnika in drugih oseb, PIN kartice SIM in geslo WiFi ostanejo v napravi in jih na splet ne pošiljamo. Na splet gre samo številka kartice SIM v krmilniku, če si jo vpisal v aplikaciji krmilnika: vidiš jo ob imenu naprave. V dnevniku so številke zakrite, še preden zapustijo napravo.</p>
+<p><b>Telefonske številke, PIN in gesla.</b> Telefonske številke lastnika in drugih oseb so shranjene samo v napravi. Na spletu jih vidiš samo ti, in samo takrat, ko odpreš stran, ki jih pokaže:</p>
+<ul>
+<li>Naprava jih pošlje takrat, po šifrirani povezavi. Strežnik jih šifrira, preda tvoji aplikaciji in izbriše takoj, ko jih prebere, najpozneje po 10 minutah. V varnostnih kopijah baze ostane nekaj dni samo šifriran zapis; ključ hranimo ločeno.</li>
+<li>PIN kartice SIM, geslo WiFi in razvijalsko geslo lahko s spleta spremeniš. Trenutnega naprava na splet ne pošlje. Novo potuje do nje enako in se enako izbriše.</li>
+<li>Enako velja za sporočila SMS in shranjene vrednosti, ki jih prebereš v razvijalskem načinu.</li>
+<li>To deluje od različice programa 3.5.1. Izklopiš ga v aplikaciji naprave (Meni → Spletni račun): potem naprava številk na splet ne pošlje.</li>
+</ul>
+<p>Na spletu je shranjena samo številka kartice SIM v krmilniku, če si jo vpisal v aplikaciji krmilnika: vidiš jo ob imenu naprave. V dnevniku so številke zakrite, še preden zapustijo napravo.</p>
 
 <h2>Dostop podpore do tvojega računa</h2>
 <p>V tvoj račun vstopimo samo, če nam to sam dovoliš.</p>
 <ul>
 <li>V aplikaciji odpreš <b>Račun → Dostop za podporo</b>, se strinjaš in dobiš kodo. Velja 15 minut in deluje enkrat. Pošlješ nam jo skupaj s številko računa.</li>
-<li>Potem vidimo vse, kar vidiš v računu ti: ime, telefon, če je shranjen, kraj, e-pošto, naprave, zgodovino, dnevnik in lokacijo, če jo deliš.</li>
-<li>Spreminjamo lahko nastavitve in pošiljamo ukaze, tudi za krmljenje. Računa ne moremo izbrisati in ne vidimo tvoje prijave.</li>
+<li>Potem vidimo vse, kar vidiš v računu ti: ime, telefon, če je shranjen, kraj, e-pošto, naprave, zgodovino, dnevnik in lokacijo, če jo deliš. Telefonskih številk oseb, PIN-a in gesel iz naprave ne vidimo.</li>
+<li>Spreminjamo lahko nastavitve in pošiljamo ukaze, tudi za krmljenje ter za preizkus in umerjanje motorja. Naprave ne moremo povrniti na tovarniške nastavitve, računa ne moremo izbrisati in ne vidimo tvoje prijave.</li>
 <li>Dostop velja, <b>dokler ga ne prekličeš</b> na isti strani. Preklic velja takoj. O posameznih vstopih te ne obveščamo.</li>
 <li>Vodimo zapis, kdaj smo v račun vstopili in kaj smo spremenili. Hranimo ga 12 mesecev; na zahtevo ti ga pošljemo.</li>
 </ul>
@@ -95,7 +102,7 @@ th{color:#A3AC9F;font-weight:600;border-top:0}
 <main data-l="en" lang="en" hidden>
 <h1>Privacy</h1>
 <p>What we keep, why, and for how long. We do not sell data, and the site has no advertising or analytics tracking.</p>
-<p class="d">Controller: Miha Peterle, HuntersFeeder, <a href="mailto:mihapeterlea@gmail.com">mihapeterlea@gmail.com</a>. In force from 21 December 2026. The Slovenian text is the original.</p>
+<p class="d">Controller: Miha Peterle, HuntersFeeder, <a href="mailto:mihapeterlea@gmail.com">mihapeterlea@gmail.com</a>. In force from 25 December 2026. The Slovenian text is the original.</p>
 
 <h2>What we keep</h2>
 <div class="t"><table>
@@ -109,14 +116,21 @@ th{color:#A3AC9F;font-weight:600;border-top:0}
 <tr><td><b>Contact form:</b> name, e-mail, phone, place, message</td><td>to answer you</td><td>until you delete the account or ask us to delete it; the e-mail we received, until you ask</td></tr>
 <tr><td><b>Counter of questions to Bambi:</b> a hash of the IP address and the browser's name, not the address itself</td><td>so nobody uses up everybody else's questions</td><td>up to 3 days</td></tr>
 </table></div>
-<p>The phone numbers of the owner and other people, the SIM's PIN and the WiFi password stay in the feeder and are not sent to the web. Only the number of the feeder's own SIM goes to the web, if you entered it in the feeder's app: you see it next to the feeder's name. Numbers in the log are masked before they leave the feeder.</p>
+<p><b>Phone numbers, the PIN and passwords.</b> The phone numbers of the owner and other people are stored only in the feeder. On the web only you see them, and only when you open a page that shows them:</p>
+<ul>
+<li>The feeder sends them at that moment, over an encrypted connection. The server encrypts them, hands them to your app and deletes them as soon as they are read, after 10 minutes at the latest. The database's backups keep only an encrypted record for some days; we keep the key separately.</li>
+<li>You can change the SIM's PIN, the WiFi password and the developer password from the web. The feeder never sends the current one. The new one travels to it the same way and is deleted the same way.</li>
+<li>The same holds for text messages and stored values that you read in developer mode.</li>
+<li>This works from firmware 3.5.1. You switch it off in the feeder's app (Menu → Web account): then the feeder sends no numbers to the web.</li>
+</ul>
+<p>Only the number of the feeder's own SIM is stored on the web, if you entered it in the feeder's app: you see it next to the feeder's name. Numbers in the log are masked before they leave the feeder.</p>
 
 <h2>Support access to your account</h2>
 <p>We enter your account only if you let us in.</p>
 <ul>
 <li>In the app you open <b>Account → Support access</b>, agree, and get a code. It is valid for 15 minutes and works once. You send it to us with your account number.</li>
-<li>We then see everything you see in the account: name, phone if one is stored, place, e-mail, feeders, history, the log, and the location if you share it.</li>
-<li>We can change settings and send commands, feeding included. We cannot delete the account and we do not see your sign-in.</li>
+<li>We then see everything you see in the account: name, phone if one is stored, place, e-mail, feeders, history, the log, and the location if you share it. We do not see people's phone numbers, the PIN or the passwords in the feeder.</li>
+<li>We can change settings and send commands, including feeding and testing or calibrating the motor. We cannot reset the feeder to factory settings or delete the account, and we do not see your sign-in.</li>
 <li>The access stands <b>until you end it</b> on the same page. Ending it works at once. We do not notify you of each visit.</li>
 <li>We keep a record of when we came in and what we changed, for 12 months. We send it to you on request.</li>
 </ul>

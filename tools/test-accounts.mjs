@@ -2443,12 +2443,12 @@ console.log("the feeder run from its owner's account (firmware 3.5.1, /api/devic
   ok(st(await post("api", { m: "GET", p: "/api/nvs-dump" })) === "403 devpw" && st(await post("at", { l: ["AT+CSQ", "AT+CGSN"] })) === "403 devpw", "the developer's own without a proof: refused here");
   r = await run("api", devCall("GET", "nvs-dump"));
   ok(r.code === 200 && JSON.parse(r.text).nvs.length === 2 && !/40111222/.test(dump()), "with the proof: the memory", r.code);
-  const old = devCall("POST", "nvs-set", { ns: "cfg", key: "feed_dur", type: "u8", val: "5" });
+  const old = devCall("POST", "nvs-set", { ns: "cfg", key: "feed_dur", type: "u8", value: "5" });
   r = await run("api", old);
   ok(r.code === 200 && sim.s.app.nvs[0].val === "5", "and a write", r);
   r = await run("api", old);
   ok(r.code === 408, "the same proof again: too old", r);
-  r = await run("api", Object.assign({}, devCall("POST", "nvs-set", { ns: "cfg", key: "feed_dur", type: "u8", val: "5" }), { b: '{"ns":"cfg","key":"feed_dur","type":"u8","val":"9"}' }));
+  r = await run("api", Object.assign({}, devCall("POST", "nvs-set", { ns: "cfg", key: "feed_dur", type: "u8", value: "5" }), { b: '{"ns":"cfg","key":"feed_dur","type":"u8","value":"9"}' }));
   ok(r.code === 401 && sim.s.app.nvs[0].val === "5", "a proof is good only for what it was made for", r);
   for (let i = 0; i < 4; i++) r = await run("api", devCall("GET", "errors", undefined, "narobe" + i));
   ok(r.code === 401, "a wrong password: 401", r);

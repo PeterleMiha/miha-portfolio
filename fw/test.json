@@ -1,14 +1,14 @@
 {
   "product": "HuntersFeeder",
-  "ver": "3.5.1-test4",
-  "file": "HuntersFeeder-3.5.1-test4.hfu",
-  "size": 1462585,
-  "sha256": "5587db9a87a1c9163242f236d528db8697237faaf134e8a4c58266e2e5700f56",
-  "date": "2026-12-24",
+  "ver": "3.5.1-test5",
+  "file": "HuntersFeeder-3.5.1-test5.hfu",
+  "size": 1480617,
+  "sha256": "99db81d2c8e49ca46321c0228ac53adfa64939481c2b47837d9092a6b972360e",
+  "date": "2026-12-25",
   "key": 1,
   "notes": {
-    "sl": "TEST. Padec napetosti izklopi 2G. Aplikacija pove vzrok, 5 min nato krmilnik sam ne pošilja. Preizkusi: INFO na Cat-M, prebujanje s SMS.",
-    "en": "TEST. A supply dip switches 2G off. The app names the cause; for 5 min the feeder sends nothing by itself. Try: INFO on Cat-M, waking by SMS."
+    "sl": "TEST. Vse, kar gre ob krmilniku, tudi iz spletnega računa, z opozorilom pred spremembo. Popravljen BUDI. Preizkusi: BUDI trikrat, Osebe s spleta, »?« ob signalu.",
+    "en": "TEST. All you can do at the feeder, now also from your web account, with a warning before a change. BUDI fixed. Try: BUDI three times, Persons from the web, the ? by the signal."
   },
   "test": true
 }

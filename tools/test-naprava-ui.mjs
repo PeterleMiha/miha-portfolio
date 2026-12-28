@@ -98,7 +98,7 @@ PARTS.phone = async () => {
   print("asleep: the overview");
   await p.waitForTimeout(700);
   let x = await bar();
-  ok(x.m === "sleep" && x.btn && /pogleda ob \d\d:\d\d/.test(x.t), "the bar: it sleeps, when it looks in next, a Wake button", x);
+  ok(x.m === "sleep" && x.btn && /pogleda (jutri )?ob \d\d:\d\d/.test(x.t), "the bar: it sleeps, when it looks in next, a Wake button", x);
   ok(await tx("#title") === "Srnjak 1", "the feeder's name on top", await tx("#title"));
   /* (step 235, owner: "dodaš logo, da ne vtipkavam huntersfeeder.com, ampak samo kliknem nanj") a phone: the overview's logo is the link */
   ok(await p.evaluate(() => { const h = document.querySelector(".topbar>a.cl-home"), r = h && h.getBoundingClientRect();
@@ -321,17 +321,21 @@ PARTS.service = async () => {
   a.s.jam = true;
   a.logRaw("🚨 [MOTOR] JAM: no voltage by DAC 96 (booster off, or cut at once) — rail 0.12V at DAC 96 (target 12.0V, best 3.5V this run) — motor cut + stuck flag");
   a.wake(); await sync(); await sync();
-  ok(await until(() => /Pretvornik za motor ne daje napetosti/.test(document.querySelector('[data-p="motor"]').textContent), "the motor's verdict", 14000) && (await partOf("motor")).lv === "trip", "a dead motor converter is told from a stuck auger", await partOf("motor"));
-  ok(/Do naprave bo treba/.test(await tx("#svsum")) && /spajkalnik/.test(await tx("#svsum")) && !/polža/.test(await tx("#svsum")), "the sum: go there, take the soldering iron", await tx("#svsum"));
+  ok(await until(() => /Pretvornik za motor ne daje napetosti/.test(document.querySelector('[data-p="motor"]').textContent), "the motor's verdict", 14000) && (await partOf("motor")).lv === "trip", "a dead motor converter is told from a stuck impeller", await partOf("motor"));
+  ok(/Do naprave bo treba/.test(await tx("#svsum")) && /spajkalnik/.test(await tx("#svsum")) && !/čiščenje veternice/.test(await tx("#svsum")), "the sum: go there, take the soldering iron", await tx("#svsum"));
   await shot("14a-service");
   a.logRaw("🚨 [MOTOR] JAM: the booster cut its output — rail 1.10V at DAC 140 (target 12.0V, best 11.6V this run) — motor cut + stuck flag"); await sync(); await sync();
-  ok(await until(() => /Polž se je zataknil/.test(document.querySelector('[data-p="motor"]').textContent), "the other verdict", 12000) && !/spajkalnik/.test(await tx("#svsum")), "voltage first, then the cut: the auger; no soldering iron", await tx("#svsum"));
+  ok(await until(() => /Veternica se je zataknila/.test(document.querySelector('[data-p="motor"]').textContent), "the other verdict", 12000) && !/spajkalnik/.test(await tx("#svsum")), "voltage first, then the cut: the impeller; no soldering iron", await tx("#svsum"));
   a.s.jam = false; await sync(); await sync();
   const dx = (st, o) => p.evaluate(([st, o]) => { const D = HF.cloud.dev, x = D.facts(); Object.assign(x, o || {}); x.s = Object.assign({}, x.s, st || {}); if (o && o.cmds) x.det = Object.assign({}, x.det, { cmds: o.cmds }); const v = D.diagnose(x), m = {}; v.parts.forEach(q => { m[q.id] = q; }); return { worst: v.worst, bring: v.bring, m }; }, [st, o]);
   let d = await dx({ "calib.motor_stuck": false }, { cmds: [{ id: 999, c: "fw.update", a: { v: "9.9.9" }, status: "fail", created: N0, done: await p.evaluate(() => HF.cloud.sec()), result: "rolled back: modem" }] });
   ok(d.m.fw.lv === "far" && /Samo neuspešna posodobitev/.test(d.m.fw.head) && !d.bring.length, "a failed update: from here, nothing to bring", d.m.fw);
   d = await dx({ "feed.sensor_covered": true, "feed.cap_fs": 100, "feed.used_fs": 170 });
   ok(d.m.sensor.lv === "watch" && d.m.sensor.bring.includes("iron"), "a sensor that always sees feed is suspected", d.m.sensor);
+  const nowS = await p.evaluate(() => HF.cloud.sec()), sk = [{ k: "skip", t: nowS - 90000, d: { why: "late" } }, { k: "skip", t: nowS - 3600, d: { why: "empty" } }];
+  d = await dx({ "feed.empty_lock": true, "feed.sensor_covered": false, "feed.sensor_ok": true, "feed.level_pct": 0 }, { ev: sk });
+  ok(d.m.sensor.lv === "watch" && /stoji/.test(d.m.sensor.head) && /do krme|krma spet v sodu/.test(d.m.sensor.why.join()) && d.m.motor.why.some(x => /Preskočena krmljenja po urniku v 14 dneh: 2, .*\(sod je prazen\)/.test(x)),
+     "(step 294) the schedule waits for food: said under the sensor, and the skipped feedings with the last reason", [d.m.sensor, d.m.motor.why]);
   d = await dx({ "batt.pct": 9 });
   ok(d.m.batt.lv === "trip" && d.bring.includes("batt") && d.worst === "trip", "an empty battery: bring one", d.m.batt);
   d = await dx({}, { errs: null, ls: [] });
@@ -374,7 +378,7 @@ PARTS.service = async () => {
   d = await dx({ "calib.motor_stuck": true }, { ls: [], rep: repOf({ motor: { jam: { t: N0, kind: 1, end: 3, pct: 0, target: 12000, best: 3400, best_dac: 96, pack_min: 3900, c: [] } } }) });
   ok(/Pretvornik/.test(d.m.motor.head) && d.bring.includes("booster") && d.bring.includes("iron"), "a jam known only from the report: the converter", d.m.motor);
   d = await dx({ "calib.motor_stuck": true }, { ls: [], rep: repOf({ motor: { jam: { t: N0, kind: 1, end: 3, pct: 0, target: 12000, best: 11600, best_dac: 140, pack_min: 3600, c: [] } } }) });
-  ok(/Polž/.test(d.m.motor.head) && !d.bring.includes("iron"), "or the auger", d.m.motor);
+  ok(/Veternica/.test(d.m.motor.head) && !d.bring.includes("iron"), "or the impeller", d.m.motor);
   d = await dx({}, { rep: repOf({ batt: { adc_mv: 0 }, net: { rsrp: -121, rsrq: -17, snr: -5 }, fw: { last: { from: "3.4.0", to: "3.4.1", ok: false, check: "modem", detail: "no answer" } } }) });
   ok(d.m.batt.lv === "trip" && d.m.modem.lv === "watch" && d.m.modem.bring.includes("antenna") && d.m.fw.lv === "far" && /3\.4\.1/.test(d.m.fw.why.join(" ")), "a dead battery gauge, a weak signal, an update that went back", [d.m.batt.head, d.m.modem, d.m.fw]);
   await go("/menu/dev"); await p.waitForTimeout(700);
@@ -590,13 +594,19 @@ PARTS.history = async () => {
   ok(gapsvg === 1, "five days without data: one dashed line across them", gapsvg);
   await go("/menu/logs"); await p.waitForTimeout(600);
   await p.locator("#sls").click(); await p.waitForTimeout(400); await sync(); await sync(); await p.waitForTimeout(3600);
-  ok(await until(() => document.querySelectorAll("#slist .cl-day").length === 1, "a day", 15000) && /Danes/.test(await tx("#slist .cl-day")) && /Bujenje z uro/.test(await tx("#slist .row .name")) &&
+  ok(await until(() => document.querySelectorAll("#slist .cl-day").length === 1, "a day", 15000) && /Danes|Včeraj/.test(await tx("#slist .cl-day")) && /Bujenje z uro/.test(await tx("#slist .row .name")) &&
      /1 napaka: E_MOTOR_JAM/.test(await tx("#slist .row .hint")), "Dnevniki: by day, named by its wake, its errors", await tx("#slist"));
   ok(/r = /.test(await tx("#sstat .banner")) && await p.locator("#sstat .cl-dr").count() === 4, "wakes against saved logs: the correlation, one line a day", await tx("#sstat"));
   await shot("14g-logs");
   await go("/stats"); await p.waitForTimeout(1200);
   const st0 = await p.locator("#ss-rows .row").nth(0).innerHTML(), st1 = await p.locator("#ss-rows .row").nth(1).innerHTML();
   ok(/class="bad"/.test(st0) && /class="bad"/.test(st1), "Statistika: both are jams, not throws", [st0.slice(0, 160), st1.slice(0, 160)]);
+  const tot0 = await tx("#ss-tot");
+  time.add(60); a.event("skip", { why: "empty", lv: 0, b: 80 }); await sync(); await p.waitForTimeout(3600);
+  ok(await until(() => /Krmljenje po urniku preskočeno: sod je prazen/.test(document.querySelector("#ss-rows .row").textContent), "the skipped one", 12000) &&
+     /class="bad"/.test(await p.locator("#ss-rows .row").nth(0).innerHTML()) && await tx("#ss-tot") === tot0, "(step 294) Statistika: a scheduled feeding that was skipped, with the reason, not counted as a throw", [await tx("#ss-rows .row"), tot0, await tx("#ss-tot")]);
+  await go("/menu/history"); await p.waitForTimeout(1200);
+  ok(/Krmljenje po urniku preskočeno/.test(await tx("#hev .row")) && /sod je prazen/.test(await tx("#hev .row .hint")) && /zagozdenj: 2/.test(await tx("#hmot .cl-chsub")), "(step 294) Zgodovina: the same, and it is no run of the motor", await tx("#hev .row"));
 
   print("the other feeder, with older firmware");
   await go("/overview");

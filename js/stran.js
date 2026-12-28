@@ -19,8 +19,8 @@
   var D = document, $ = function (i) { return D.getElementById(i); }, all = function (s, r) { return [].slice.call((r || D).querySelectorAll(s)); };
   var me = D.currentScript, base = (me && me.getAttribute("data-base")) || "", P = window.HF_STRAN || {};
   var still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  // data saver or a very slow network: the film waits for the play button
-  var net = navigator.connection || {}, varcno = !!net.saveData || /2g/.test(net.effectiveType || "");
+  // data saver: the clips wait for the play button (a guess of the browser that the signal is slow is no reason, they wait until enough is loaded)
+  var varcno = !!(navigator.connection || {}).saveData;
 
   /* ---------- 1 language ---------- */
   var LANGS = ["sl", "en", "hr", "it", "de"];
@@ -82,46 +82,81 @@
 
   /* ---------- 2 clips: play in view, can be stopped, still for those who asked for less motion ---------- */
   var KL = all("video[data-klip]"), UST = all(".ust"), off = still || varcno;
-  function klipi() {   // data-mir: the still picture for those whose clip does not play (less motion, data saver, an iPhone saving its battery)
-    KL.forEach(function (v) { if (off && v.dataset.mir && !v.currentTime) v.poster = v.dataset.mir; if (off || v.dataset.caka || v.dataset.proc !== "1" || D.hidden) v.pause(); else { var p = v.play(); if (p) p.catch(function (e) { if (e && e.name === "NotAllowedError") { off = true; klipi(); } }); } });
+  // a phone or a tablet, also one that says it has a mouse (some Samsung phones do)
+  var prst = !matchMedia("(hover:hover)").matches || (navigator.maxTouchPoints > 0 && innerWidth <= 1024), jabolko = !!window.WebKitPlaybackTargetAvailabilityEvent || !!(window.CSS && CSS.supports && CSS.supports("-webkit-touch-callout", "none"));
+  /* A phone that saves its battery refuses to play even a muted clip. Then js/film.js draws the same clip on a canvas over it (v.hfP);
+     if that does not work either, zal(): the still picture stays and the first tap anywhere starts the clip. */
+  var platno = null;
+  function predvajaj(v, znova, zal) {
+    v.hfHoce = true; if (v.hfP) { v.hfP.go(znova); return; } if (v.hfN) return; if (znova) v.currentTime = 0;
+    var p = v.play(); if (p) p.catch(function (e) {
+      if (!e || e.name !== "NotAllowedError" || !v.hfHoce) return; if (!v.muted) { v.muted = true; predvajaj(v, false, zal); return; } if (v.hfN || v.hfP) return; v.hfN = true;
+      platno = platno || new Promise(function (ok, ne) { var s = D.createElement("script"); s.src = base + "js/film.js?v=20261228c"; s.onload = ok; s.onerror = ne; D.head.appendChild(s); });
+      platno.then(function () { return window.hfPlatno(v); }).then(function (P) { v.hfN = false; v.hfP = P; if (v.hfHoce) P.go(); }).catch(function () { v.hfN = false; if (zal) zal(); });
+    });
+  }
+  function stoj(v) { v.hfHoce = false; v.pause(); if (v.hfP) v.hfP.stop(); }
+  var zavrnjen = false;
+  function brez() { off = true; klipi(); if (zavrnjen) return; zavrnjen = true; D.addEventListener("click", function prvi(e) { D.removeEventListener("click", prvi, true); zavrnjen = false; if (e.target.closest && e.target.closest(".ust,.zvok")) return; off = false; klipi(); }, true); }
+  function klipi() {   // data-mir: the still picture for those whose clip does not play (less motion, data saver, a phone that refuses)
+    KL.forEach(function (v) { if (off && v.dataset.mir && !v.currentTime) v.poster = v.dataset.mir; if (off || v.dataset.caka || v.dataset.proc !== "1" || D.hidden) stoj(v); else predvajaj(v, false, brez); });
     UST.forEach(function (b) { b.innerHTML = off ? II : IP; naslov(b, T(off ? "igraj" : "ustavi")); });
   }
   KL.forEach(function (v) { gledaj(v, function (a) { v.dataset.proc = a ? "1" : "0"; klipi(); }, .25); });
   UST.forEach(function (b) { b.addEventListener("click", function () { off = !off; KL.forEach(function (v) { v.dataset.caka = ""; }); klipi(); }); });
   // The clip starts when nothing can stop it any more; until then its first picture stands (the same picture, so nobody sees the wait):
-  // the page has been drawing evenly for 0.3 s (3 s at most) and the browser says that the clip can run through on this signal (12 s at most, or when nothing is being loaded).
+  // the page has been drawing evenly for 0.3 s (3 s at most) and the browser says that the clip can run through on this signal (7 s at most, or when nothing is being loaded).
   // Safari waits by itself and loads nothing before play(), so there it is called at once.
   KL.forEach(function (v) {
-    if (off || window.WebKitPlaybackTargetAvailabilityEvent) return;
-    var t = 0, mir = 0, p = 0, u = setInterval(function () { t += 100; if (v.dataset.caka && (t < 3000 && mir < 300 || t < 12000 && v.readyState < 4 && (v.networkState === 2 || t < 700))) return; clearInterval(u); v.dataset.caka = ""; klipi(); }, 100);
+    if (off || jabolko) return;
+    var t = 0, mir = 0, p = 0, u = setInterval(function () { t += 100; if (v.dataset.caka && (t < 3000 && mir < 300 || t < 7000 && v.readyState < 4 && (v.networkState === 2 || t < 700))) return; clearInterval(u); v.dataset.caka = ""; klipi(); }, 100);
     function risanje(n) { var d = n - p; p = n; mir = d < 45 ? mir + d : 0; if (v.dataset.caka) requestAnimationFrame(risanje); }
     v.dataset.caka = "1"; v.preload = "auto"; requestAnimationFrame(risanje);
   });
   D.addEventListener("visibilitychange", klipi); obJeziku(klipi);
 
-  // the steps: the clip plays under the mouse or the keyboard; without a mouse the one in the middle of the screen plays
+  /* the steps. With a mouse: the clip plays under it, a click opens the film at that step. With a finger: the step that stands a little above
+     the middle of the screen plays by itself, a tap stops it or starts it, nothing opens (owner, 2026-12-28). */
+  var dotikKoraka = null;
   all("[data-lebdi]").forEach(function (d) {
-    var K = all(".ks", d); if (still) return;
-    function igraj(b) { K.forEach(function (k) { var v = k.querySelector("video"), a = k === b; if (a === k.classList.contains("igra")) return; k.classList.toggle("igra", a); if (a) { v.currentTime = 0; v.play().catch(function () { }); } else v.pause(); }); }
-    if (matchMedia("(hover:hover)").matches) K.forEach(function (k) { k.addEventListener("mouseenter", function () { igraj(k); }); k.addEventListener("mouseleave", function () { igraj(null); }); k.addEventListener("focus", function () { var t = true; try { t = k.matches(":focus-visible"); } catch (e) { } if (t) igraj(k); }); k.addEventListener("blur", function () { igraj(null); }); });
-    else if (!varcno) { var cak = 0, naj = function () { cak = 0; var h = innerHeight / 2, b = null, m = innerHeight * .3; K.forEach(function (k) { var r = k.getBoundingClientRect(), x = Math.abs(r.top + r.height / 2 - h); if (x < m) { m = x; b = k; } }); igraj(D.hidden ? null : b); }; addEventListener("scroll", function () { if (!cak) cak = setTimeout(naj, 140); }, { passive: true }); D.addEventListener("visibilitychange", naj); naj(); }
-    gledaj(d, function (v) { if (v) { if (!varcno) K.forEach(function (k) { k.querySelector("video").preload = "auto"; }); } else igraj(null); }, .05);
+    var K = all(".ks", d), rocno = null, zadnji = null, cak = 0;
+    function igraj(b) { K.forEach(function (k) { var v = k.querySelector("video"), a = k === b; if (a === k.classList.contains("igra")) return; k.classList.toggle("igra", a); if (a) predvajaj(v, true, function () { k.classList.remove("igra"); }); else stoj(v); }); }
+    if (prst) {
+      d.classList.add("prst");
+      var naj = function () { // the nearest to the line at 42 % of the free screen; one tapped by hand keeps its state until another is nearest
+        cak = 0; var h = innerHeight, r0 = 70 + (h - 70) * .42, b = null, m = 1e9; if (D.hidden) { igraj(null); return; }
+        K.forEach(function (k) { var r = k.getBoundingClientRect(), y = r.top + r.height / 2, x = Math.abs(y - r0); if (y > 90 && y < h * .9 && x < m) { m = x; b = k; } });
+        if (b !== zadnji) { zadnji = b; rocno = null; } if (!rocno) igraj(still || varcno ? null : b);
+      };
+      dotikKoraka = function (b) { rocno = b; igraj(b.classList.contains("igra") ? null : b); };
+      addEventListener("scroll", function () { if (!cak) cak = setTimeout(naj, 120); }, { passive: true }); D.addEventListener("visibilitychange", naj); naj();
+    } else if (!still) K.forEach(function (k) { k.addEventListener("mouseenter", function () { igraj(k); }); k.addEventListener("mouseleave", function () { igraj(null); }); k.addEventListener("focus", function () { var t = true; try { t = k.matches(":focus-visible"); } catch (e) { } if (t) igraj(k); }); k.addEventListener("blur", function () { igraj(null); }); });
+    gledaj(d, function (v) { if (v) { if (!varcno && !still) K.forEach(function (k) { k.querySelector("video").preload = "auto"; }); } else igraj(null); }, .05);
   });
 
-  // on a phone Bambi's button steps aside while the page is read and comes back on the way up and at the end (css: body.dol)
-  var py = 0, dol = function () { var y = scrollY, k = y + innerHeight > D.documentElement.scrollHeight - 120; if (Math.abs(y - py) > 6 || k) { D.body.classList.toggle("dol", k || (y > 260 && y < py)); py = y; } };
+  // on a phone the deer comes out under Bambi's button only at the end of the page (css: body.dol)
+  function dol() { D.body.classList.toggle("dol", scrollY + innerHeight > D.documentElement.scrollHeight - 160); }
   addEventListener("scroll", dol, { passive: true }); dol();
 
-  /* ---------- 3 slideshow ---------- */
+  /* ---------- 3 slideshow. On a computer the slides change in one place; on a phone (820 px and less) they are cards on a strip that is
+     pushed left and right with the finger and moves on by itself (css: section 7 of stran.css). ---------- */
   all("[data-dia]").forEach(function (d) {
-    var S = all(".sl", d), n = S.length, B = all("[data-na]", d), w = +d.dataset.dia, run = !still, vid = false, t = 0, i = 0, p = d.querySelector(".pav"), k = d.querySelector(".kup"), x = null, y = 0;
-    function arm() { clearTimeout(t); if (run && vid && !D.hidden) t = setTimeout(function () { go(i + 1); }, w); p.innerHTML = run ? IP : II; naslov(p, T(run ? "dia0" : "dia1")); d.classList.toggle("tece", run && vid); }
-    function go(q) { i = (q + n) % n; S.forEach(function (s, j) { var a = j === i; s.classList.toggle("on", a); s.setAttribute("aria-hidden", String(!a)); if (a) { w = +s.dataset.ms || w; s.dispatchEvent(new CustomEvent("dia")); } }); d.style.setProperty("--ms", w + "ms"); B.forEach(function (b) { b.setAttribute("aria-current", String(+b.dataset.na === i)); }); arm(); }
-    function rok(q) { run = false; go(q); }
-    B.forEach(function (b) { b.addEventListener("click", function () { rok(+b.dataset.na); }); }); p.addEventListener("click", function () { run = !run; arm(); });
-    k.addEventListener("touchstart", function (e) { x = e.touches[0].clientX; y = e.touches[0].clientY; }, { passive: true });
-    k.addEventListener("touchend", function (e) { if (x === null) return; var dx = e.changedTouches[0].clientX - x, dy = e.changedTouches[0].clientY - y; if (Math.abs(dx) > 45 && Math.abs(dx) > 1.5 * Math.abs(dy)) rok(i + (dx < 0 ? 1 : -1)); x = null; });
-    gledaj(d, function (v) { vid = v; arm(); }, .35); D.addEventListener("visibilitychange", arm); obJeziku(arm); go(0);
+    var S = all(".sl", d), n = S.length, B = all("[data-na]", d), run = !still, vid = false, nad = false, mir = 0, t = 0, i = -1, us = 0, p = d.querySelector(".pav"), k = d.querySelector(".kup"), ozko = matchMedia("(max-width:820px)");
+    var Z = S[0].cloneNode(true); Z.classList.add("dv"); Z.classList.remove("on"); Z.setAttribute("aria-hidden", "true"); k.appendChild(Z); d.classList.add("zivo");   // the first card once more at the end: the strip has no end
+    function arm() {
+      clearTimeout(t); var tece = run && vid && !nad && !D.hidden, w = Math.max(+S[i].dataset.ms || +d.dataset.dia, mir - Date.now()); d.style.setProperty("--ms", w + "ms");
+      if (tece) t = setTimeout(function () { go(i + 1); }, w); p.innerHTML = run ? IP : II; naslov(p, T(run ? "dia0" : "dia1")); d.classList.toggle("tece", tece);
+    }
+    function kaz(q) { if (q === i) return; i = q; S.forEach(function (s, j) { var a = j === i; s.classList.toggle("on", a); if (a) s.classList.add("bil"); s.setAttribute("aria-hidden", String(!a)); }); Z.classList.toggle("on", !i); Z.classList.toggle("bil", !i); B.forEach(function (b) { b.setAttribute("aria-current", String(+b.dataset.na === i)); }); S[i].dispatchEvent(new CustomEvent("dia")); arm(); }
+    function lega(e) { return e.offsetLeft - S[0].offsetLeft; }
+    function go(q, takoj) { if (!ozko.matches) { kaz((q + n) % n); return; } k.scrollTo({ left: lega(q >= n ? Z : S[Math.max(0, q)]), behavior: still || takoj ? "instant" : "smooth" }); if (takoj) kaz(q % n); }
+    function umiri() { if (!ozko.matches || nad) return; if (Math.abs(k.scrollLeft - lega(Z)) < 4) k.scrollTo({ left: 0, behavior: "instant" }); S.forEach(function (s, j) { if (j !== i) s.classList.remove("bil"); }); }
+    k.addEventListener("scroll", function () { if (!ozko.matches) return; var m = 1e9, b = 0; S.concat(Z).forEach(function (s, j) { var x = Math.abs(lega(s) - k.scrollLeft); if (x < m) { m = x; b = j; } }); kaz(b % n); clearTimeout(us); us = setTimeout(umiri, 140); }, { passive: true });
+    // the finger has it: no moving on by itself while it is held, and 7 s after
+    k.addEventListener("touchstart", function () { nad = true; arm(); }, { passive: true }); ["touchend", "touchcancel"].forEach(function (e) { k.addEventListener(e, function () { nad = false; mir = Date.now() + 7000; arm(); clearTimeout(us); us = setTimeout(umiri, 140); }, { passive: true }); });
+    B.forEach(function (b) { b.addEventListener("click", function () { if (ozko.matches) mir = Date.now() + 7000; else run = false; go(+b.dataset.na); arm(); }); }); p.addEventListener("click", function () { run = !run; mir = 0; arm(); });
+    kaz(0); var sir = innerWidth; addEventListener("resize", function () { if (innerWidth === sir) return; sir = innerWidth; if (ozko.matches) go(i, true); arm(); });
+    gledaj(d, function (v) { vid = v; arm(); }, .35); D.addEventListener("visibilitychange", arm); obJeziku(function () { if (ozko.matches) go(i, true); arm(); });
   });
 
   /* ---------- 4 pictures that move on by themselves: one card every data-tece ms; a touch or the arrows give them a rest, the button stops them ---------- */
@@ -147,7 +182,7 @@
   D.addEventListener("click", function (e) {
     var b = e.target.closest(".gs"); if (b) { odpri(b); return; }
     // the whole film starts where the owner's own footage starts, a step at its own second
-    b = e.target.closest("[data-film]"); if (!b) return;
+    b = e.target.closest("[data-film]"); if (!b) return; if (dotikKoraka && b.classList.contains("ks")) { dotikKoraka(b); return; }
     var li = b.closest("li"), h = li && li.querySelector("h3");
     o.classList.add("sam"); vs.hidden = true; vv.hidden = false; vv.poster = base + "vid/HuntersFeeder.jpg"; vv.src = base + "vid/HuntersFeeder-720.mp4#t=" + (b.dataset.film || 12.2);
     vn.textContent = h ? b.querySelector(".st1").textContent + ". " + h.textContent : T("film"); vk.hidden = !h; if (h) vk.querySelector("a").href = base + "manual.html#" + b.dataset.nav;
@@ -401,9 +436,9 @@
     var v = W.querySelector("video"), F = W.querySelector(".tel1"), Z = W.querySelector(".zvok"), zad = "", ura = 0, prej = Date.now();
     var S = [[0, "s0 krmi"], [2.1, "s0"], [2.9, "s1 sms tres"], [4.1, "s1 sms"], [7.2, "s2"], [9.2, "s2 d2"], [10.3, "s2 d2 d3"], [12.4, "s2 d2 d4"], [14.8, "s3"], [20.2, "s4"]];   // the clip is 25.13 s long and throws at 0.5-1.8 s
     function kaz(t) { var c = S[0][1]; for (var i = 0; i < S.length && S[i][0] <= t; i++) c = S[i][1]; if (c !== zad) { zad = c; F.className = "tel1 " + c; } }
-    if (still) kaz(6); else { kaz(0); setInterval(function () { var n = Date.now(), d = Math.min(300, n - prej); prej = n; if (D.hidden) return; if (!v.paused && v.readyState > 2) ura = v.currentTime; else if (varcno || v.error || v.readyState < 3 || v.dataset.caka) ura = (ura + d / 1000) % 25.1; kaz(ura); }, 100); }
+    if (still) kaz(6); else { kaz(0); setInterval(function () { var n = Date.now(), d = Math.min(300, n - prej); prej = n; if (D.hidden) return; if (v.hfP && v.hfP.tece()) ura = v.hfP.cas(); else if (!v.paused && v.readyState > 2) ura = v.currentTime; else if (varcno || zavrnjen || v.hfN || v.error || v.readyState < 3 || v.dataset.caka) ura = (ura + d / 1000) % 25.1; kaz(ura); }, 100); }
     function znak() { var on = !v.muted, t = T(on ? "zvok0" : "zvok1"); Z.setAttribute("aria-pressed", String(on)); Z.querySelector("span").textContent = t; naslov(Z, t); }
-    Z.addEventListener("click", function () { v.muted = !v.muted; v.volume = .8; if (!v.muted && (off || v.dataset.caka)) { off = false; v.dataset.caka = ""; klipi(); } znak(); });
+    Z.addEventListener("click", function () { v.muted = !v.muted; v.volume = .8; if (!v.muted && v.hfP) { v.currentTime = v.hfP.cas(); v.hfP.konec(); v.hfP = null; off = false; klipi(); } if (!v.muted && (off || v.dataset.caka)) { off = false; v.dataset.caka = ""; klipi(); } znak(); }); v.addEventListener("volumechange", znak);
     all("[data-film]").forEach(function (b) { b.addEventListener("click", function () { v.muted = true; znak(); }); }); obJeziku(znak);
     gledaj(F, function (a) { D.body.classList.toggle("tel", a); }, .05);   // the deer waits until the phone has left the screen
   })();

@@ -2,7 +2,9 @@
    One conversation (#hfChatTalk) in two places: the window over the round button (#hfChatWindow) and, on a computer, the
    panel beside the contact form (#bamSlot; its frame .bam/.okno is in css/stran.css). js/chat.js moves it between them.
    Body classes: tel = the phone of the first screen is visible, pri = the panel beside the form is visible,
-   dol = a phone, scrolling up or at the end of the page (js/stran.js). */
+   dol = the end of the page (js/stran.js; on a phone the deer comes out only there), hfMoved = the visitor has dragged the button
+   somewhere else (js/chat.js, Bambi remembers the place until the tab is closed), hfKey = the window is open and the phone's
+   keyboard is out: the window then fills exactly what the keyboard has left (--vt, --vh from visualViewport). */
 
 body { --tg: 90px; }                    /* the button's height above the edge: the deer walks under it */
 body.tel { --tg: 24px; }                /* beside the phone of the first screen there is no deer */
@@ -13,8 +15,11 @@ body.tel { --tg: 24px; }                /* beside the phone of the first screen 
   border: none; cursor: pointer;
   display: flex; align-items: center; justify-content: center;
   color: #2b1405; background: #f7893b; box-shadow: 0 10px 26px -8px #000;
-  transition: background .2s, opacity .25s, visibility .25s;
+  transition: background .2s, opacity .25s, visibility .25s, scale .15s;
+  touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;     /* a finger drags it, the page under it stays */
 }
+#hfChatWidget.vleka { transition: none; }
+#hfChatWidget.vleka #hfChatToggle { scale: 1.12; }
 #hfChatToggle:hover { background: #ffa25f; }
 #hfChatToggle.hfActive { background: #22452b; color: #fff; }
 
@@ -172,18 +177,28 @@ body.tel #hfDeerStage, body.tel #hfDeerSay { opacity: 0; visibility: hidden; }
   #hfChatToggle { width: 52px; height: 52px; }
   #hfDeerSay { right: 72px; }
 }
-/* a phone: only on the way up and at the end of the page, so that nothing covers the text while it is read */
-@media (max-width: 640px) {
-  body { --tg: 84px; }
-  body.tel { --tg: 16px; }
-  #hfChatWidget, #hfChatWindow { right: 14px; }
-  #hfChatToggle { width: 52px; height: 52px; }
-  #hfChatWindow { bottom: calc(var(--tg) + 62px); max-height: calc(100vh - var(--tg) - 142px); max-height: calc(100dvh - var(--tg) - 142px); }
-  #hfDeerSay { right: 76px; }
-  body:not(.dol) #hfChatToggle:not(.hfActive), body:not(.dol) #hfDeerStage, body:not(.dol) #hfDeerSay { opacity: 0; visibility: hidden; }
-  body.hf-chat-open { --tg: 16px; }
-  body.hf-chat-open #hfDeerStage { opacity: 0; visibility: hidden; }
+/* a phone: the button is always there (owner, 2026-12-28) and goes wherever the finger puts it */
+@media (max-width: 820px) {
+  body, body.tel { --tg: 18px; }
+  body.dol:not(.hfMoved) { --tg: 84px; }
+  #hfChatWidget { right: 12px; margin-bottom: env(safe-area-inset-bottom, 0px); }
+  #hfChatToggle { width: 54px; height: 54px; }
+  #hfDeerSay { right: 78px; }
+  body:not(.dol) #hfDeerStage, body:not(.dol) #hfDeerSay, body.hfMoved #hfDeerStage, body.hfMoved #hfDeerSay, body.hf-chat-open #hfDeerStage { opacity: 0; visibility: hidden; }
+  /* the open window lies over the button, it has its own x */
+  body.hf-chat-open #hfChatToggle { opacity: 0; visibility: hidden; }
+  #hfChatWindow { left: auto; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); width: min(calc(100vw - 16px), 480px); max-width: none; height: min(560px, calc(100vh - 92px)); height: min(560px, calc(100dvh - 92px)); max-height: none; }
 }
+/* the keyboard is out: edge to edge, from the top of what can be seen to the keyboard; a lower head, no small print, so that the conversation has the room */
+body.hfKey #hfChatWidget { z-index: 90; }
+body.hfKey #hfChatWindow { left: 0; right: 0; width: auto; max-width: none; bottom: auto; top: var(--vt, 0px); height: var(--vh, 50vh); max-height: none; border-radius: 0; box-shadow: none; }
+body.hfKey #hfChatHeader { padding: 2px 6px 2px 16px; }
+body.hfKey #hfChatSub, body.hfKey #hfChatNote { display: none; }
+body.hfKey #hfChatClose { height: 44px; }
+body.hfKey #hfChatMessages { padding: 10px 12px 8px; }
+body.hfKey #hfChatWindow #hfChatQuick { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 4px 12px 8px; }
+body.hfKey #hfChatQuick button { flex: none; }
+body.hfKey #hfChatForm { padding: 6px 10px; }
 @media (max-width: 520px) {
   #hfDeerStage { width: 112px; height: 64px; bottom: 12px; }
   #hfDeer { width: 60px; height: 50px; }

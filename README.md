@@ -160,6 +160,16 @@ sh tools/update-app-demo.sh ~/HuntersFeeder-V3
   30 pictures/s, with `plan/splet-predogled/orodja/zivo/rezi-video.mjs` in HuntersFeeder-V3. Never record a clip in the browser: whatever the
   computer is late with stands still in the file. `poster` is exactly the first picture of the clip, `data-mir` the still picture for those whose
   clip does not play. New shots mean new times for the phone beside it (`S` and `% 25.1` in `js/stran.js`, section 9) and a higher `?v=`.
+- **On a phone** (up to 820 px wide; `css/stran.css` section 7):
+  - A phone that saves its battery refuses to play even a muted clip. Then `js/film.js` (loaded only in that case) draws the same file on a
+    canvas over the video. It reads our own mp4 only: H.264 with the index in front, as `rezi-video.mjs` writes it. If that does not work either,
+    a still picture stands and the first tap starts the clip. Data saver and "less motion" always wait for a tap.
+  - "Prednosti" is as high as the screen under the bar. The cards are a strip that is pushed with the finger and moves on by itself; the picture
+    takes the room the text leaves. After a change look at it in five languages, German and Italian are the longest.
+  - The step nearest to the middle of the screen plays by itself, a tap stops it. The whole film opens with the link under the steps.
+  - The drawn phone's STOP lies exactly over "Krmi zdaj" on the picture of the app (`.tel1 .gmb`, measured on `rt.webp` and `rt-en.webp`):
+    a new picture of the app means measuring it again.
+  - Bambi's button is always there and stays where it is dragged to. With the keyboard open the window fills the width above it (`visualViewport`).
 - **Buttons with a ready message:** `data-msg="reserve|offer|camera"`; from other pages `index.html?m=reserve#kontakt`.
 - **After a change** of a css or js file raise the number behind `?v=` in both pages.
 - Bambi: on a computer the chat also stands beside the contact form (`#bambi`), the same conversation as in the window.

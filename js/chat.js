@@ -504,6 +504,71 @@ const CONFIG = {
     document.addEventListener('hf-chat-toggle', (e) => { if (e.detail) say.classList.remove('on'); });
   }
 
+  /* ---------- The button goes where the finger puts it ----------
+     A press that moves more than 8 px is a drag, anything less a tap. It stays inside the screen (under the top bar) and is
+     kept as a share of the screen, so it survives turning the phone; the place is forgotten when the tab is closed. */
+  function initDrag(wrap, toggle) {
+    const KEY = 'hf_bambi_xy';
+    let from = null, dragged = false, place = null;
+    const room = () => {
+      const bar = document.querySelector('.tb'), top = (bar ? bar.offsetHeight : 0) + 8;
+      return { x0: 6, y0: top, x1: document.documentElement.clientWidth - toggle.offsetWidth - 6, y1: window.innerHeight - toggle.offsetHeight - 10 };
+    };
+    const keep = (v, a, b) => Math.max(a, Math.min(Math.max(a, b), v));
+    function put(x, y) {
+      const r = room(); x = keep(x, r.x0, r.x1); y = keep(y, r.y0, r.y1);
+      Object.assign(wrap.style, { left: x + 'px', top: y + 'px', right: 'auto', bottom: 'auto', marginBottom: '0' });
+      document.body.classList.add('hfMoved');
+      place = [(x - r.x0) / Math.max(1, r.x1 - r.x0), (y - r.y0) / Math.max(1, r.y1 - r.y0)];
+    }
+    const restore = () => { if (place) { const r = room(); put(r.x0 + place[0] * (r.x1 - r.x0), r.y0 + place[1] * (r.y1 - r.y0)); } };
+    toggle.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse' && window.innerWidth > 820) return;
+      const r = toggle.getBoundingClientRect(); from = { x: e.clientX, y: e.clientY, dx: e.clientX - r.left, dy: e.clientY - r.top }; dragged = false;
+      try { toggle.setPointerCapture(e.pointerId); } catch (_) {}
+    });
+    toggle.addEventListener('pointermove', (e) => {
+      if (!from) return;
+      if (!dragged && Math.hypot(e.clientX - from.x, e.clientY - from.y) < 8) return;
+      if (!dragged) { dragged = true; wrap.classList.add('vleka'); }
+      put(e.clientX - from.dx, e.clientY - from.dy);
+    });
+    const end = () => {
+      if (!from) return;
+      from = null; wrap.classList.remove('vleka');
+      if (dragged) { try { sessionStorage.setItem(KEY, JSON.stringify(place)); } catch (_) {} setTimeout(() => { dragged = false; }, 60); }
+    };
+    toggle.addEventListener('pointerup', end);
+    toggle.addEventListener('pointercancel', end);
+    toggle.addEventListener('click', (e) => { if (dragged) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+    window.addEventListener('resize', restore);
+    try { const p = JSON.parse(sessionStorage.getItem(KEY)); if (Array.isArray(p) && p.every(Number.isFinite) && window.innerWidth <= 820) { place = p; restore(); } } catch (_) {}
+  }
+
+  /* ---------- The phone's keyboard ----------
+     It covers the lower half of the page without telling the page's layout, so a window that stands at the bottom is pushed up and its
+     top is cut off. visualViewport knows what is really seen: while the window is open and more than 150 px are missing, the window
+     fills exactly that (css: body.hfKey). */
+  function initKeyboard(win, box) {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    let full = 0, wide = 0;
+    function fit() {
+      const w = Math.round(vv.width * vv.scale), h = vv.height * vv.scale;
+      if (w !== wide) { wide = w; full = 0; }                    // the phone was turned
+      full = Math.max(full, h, window.innerHeight);
+      const on = !win.classList.contains('hidden') && full - h > 150, was = document.body.classList.contains('hfKey');
+      if (on) { win.style.setProperty('--vt', Math.max(0, vv.offsetTop) + 'px'); win.style.setProperty('--vh', vv.height + 'px'); }
+      if (on === was) return;
+      document.body.classList.toggle('hfKey', on);
+      box.scrollTop = box.scrollHeight;
+    }
+    vv.addEventListener('resize', fit);
+    vv.addEventListener('scroll', fit);
+    document.addEventListener('hf-chat-toggle', fit);
+    fit();
+  }
+
   /* ---------- Wire everything up ---------- */
   function initWidget() {
     buildWidget();
@@ -601,6 +666,8 @@ const CONFIG = {
     paintQuick();
 
     toggle.addEventListener('click', () => setOpen(win.classList.contains('hidden')));
+    initDrag(document.getElementById('hfChatWidget'), toggle);
+    initKeyboard(win, box);
     closeBtn.addEventListener('click', () => setOpen(false));
     document.addEventListener('hf-chat-close', () => setOpen(false));
 

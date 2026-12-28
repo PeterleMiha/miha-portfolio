@@ -502,7 +502,9 @@ h1 span{color:#E9C37B}
 .tel1 .ap img{position:absolute;left:0;top:5cqw;width:100%;height:auto}
 .tel1.s0 .a0,.tel1.s1 .a0,.tel1.s3 .a1,.tel1.s4 .a2,.tel1.s2 .nit{opacity:1}
 .tel1 .ure{position:absolute;left:9.5%;top:69.4%;width:19%;height:6%;background:#E3EADC;display:grid;place-items:center;font:700 4.7cqw/1 -apple-system,"Segoe UI",system-ui,sans-serif}
-.tel1 .gmb{position:absolute;left:4.1%;top:83.4%;width:91.8%;height:7.6%;border-radius:4cqw;background:#fff;display:grid;place-items:center;font:700 5cqw/1 -apple-system,"Segoe UI",system-ui,sans-serif;opacity:0;transition:opacity .25s}
+/* STOP lies exactly over the button "Krmi zdaj" of the picture and hides its orange glow. The measures are those of the picture (rt.webp: button at
+   y 1163-1268 of 660 x 1428, rt-en.webp 1132-1238; the picture is 93.8cqw wide and starts at 5cqw): a new picture needs new ones */
+.tel1 .gmb{position:absolute;left:3.8%;top:169.8cqw;width:92.4%;height:16.2cqw;border-radius:4.4cqw;box-shadow:0 1.6cqw 2.6cqw 1.8cqw #E8E9E1;background:#fff;display:grid;place-items:center;font:700 5cqw/1 -apple-system,"Segoe UI",system-ui,sans-serif;opacity:0;transition:opacity .25s}
 .tel1.krmi .gmb{opacity:1}
 .tel1.krmi .gmb span{animation:utrip 1s infinite}
 @keyframes utrip{50%{opacity:.45}}
@@ -589,10 +591,12 @@ h1 span{color:#E9C37B}
   .v12 .nap .lead{max-width:none}
 }
 @media(max-width:820px){
-  .v12{--pw:clamp(112px,36vw,230px)}
+  /* never higher than the clip behind it (46svh), or it lies on the headline on a short screen */
+  .v12{--pw:clamp(104px,min(36vw,21.6svh),230px)}
   .v12>.pl::before{display:none}
   .v12 .pl video{object-position:0 50%}
   .tel1{right:14px;top:14px}
+  .tel1 .oh{box-shadow:0 0 0 1.5px #59635b,0 8px 22px #0009}
   .prsms{left:auto;right:-4px;top:26cqw;width:min(236px,calc(100vw - 40px));border-radius:17px;padding:9px 11px;font-size:14.5px;gap:9px}
   .prsms .ik{width:32px;height:32px;border-radius:8px}
   .prsms .ik img{width:15px;height:20px}
@@ -616,6 +620,13 @@ h1 span{color:#E9C37B}
 @media(prefers-reduced-motion:reduce){
   .tel1 *,.prsms,.bam,.srnjak{transition:none!important;animation:none!important}
 }
+
+.pov.cel{display:none;background:none;border:0;padding:0;cursor:pointer;color:#E9C37B}
+.sl.dv{display:none}
+/* a clip drawn by js/film.js lies over its <video> */
+.platno{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.ks .platno{opacity:0;transition:opacity .25s}
+.ks.igra .platno{opacity:1}
 
 /* ---------- 5  Gallery page ---------- */
 .gu{padding:clamp(44px,5vw,72px) 24px 0}
@@ -672,7 +683,7 @@ html.prevod body{visibility:hidden}
 .rob{padding:0 24px}
 #faq{scroll-margin-top:28px}
 /* the app and its SMS in English: the big button and the ring stand a little higher in those pictures */
-html:not([lang=sl]) .tel1 .gmb{top:81.3%}
+html:not([lang=sl]) .tel1 .gmb{top:165.4cqw}
 html:not([lang=sl]) .tel1 .ure{top:69.2%}
 /* form */
 .obr [hidden]{display:none!important}
@@ -730,3 +741,103 @@ html:not([lang=sl]) .tel1 .ure{top:69.2%}
 }
 /* less motion: the conversation stands there in full, there is nothing to stop */
 @media(prefers-reduced-motion:reduce){.kpav{display:none}}
+
+/* ---------- 7  The home page on a phone (owner, 2026-12-28): every section is a page of its own with its own shade, "Prednosti" fits on one
+   screen and its cards are pushed left and right, the steps play by themselves ---------- */
+@media(max-width:820px){
+  .dom .sec{padding-block:40px}
+  .dom .alt,.dom .st{background:#1B2B20}
+  .dom .alt .obr{background:#0C110D}
+  .dom .gl2{margin-bottom:22px}
+  .dom .kick{margin-bottom:8px;font-size:13px}
+  .dom .lead{margin-top:12px}
+  .dom .nav{margin-top:22px}
+  .dom .srna.ozka+.sec{padding-top:26px}
+  .dom .nast .gh{margin-bottom:20px}
+  .dom .nast .gh .gl2{margin:0}
+  .dom .nast .nav{margin-top:14px}
+  .dom .dej{margin-top:24px}
+  .dom footer{padding-top:28px}
+
+  /* the whole of "Prednosti" is as high as the screen under the bar (67 px); the card takes what the title, the marks and the note leave */
+  .dom #prednosti{padding:20px 0 14px;height:clamp(470px,calc(100svh - 67px),820px)}
+  #prednosti>.in{height:100%;display:flex;flex-direction:column}
+  #prednosti .oder{flex:1;min-height:0}
+  #prednosti .gl2{margin-bottom:14px;padding:0 16px}
+  #prednosti .kick{margin-bottom:2px}
+  #prednosti h2{font-size:min(6.7vw,36px)}
+  #prednosti .gps{margin:2px 0 0;padding:0 78px 0 26px;font-size:15px;line-height:1.4}
+  #prednosti .kup{--kr:min(calc(100vw - 52px),620px);grid-auto-flow:column;grid-auto-columns:var(--kr);grid-template-rows:minmax(0,1fr);gap:0 12px;height:100%;
+    padding-inline:calc((100vw - var(--kr))/2);overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}
+  #prednosti .kup::-webkit-scrollbar{display:none}
+  #prednosti .sl{opacity:1;visibility:visible;transition:none;grid-area:auto;display:flex;flex-direction:column;scroll-snap-align:center;scroll-snap-stop:always;background:#22362A;border-radius:22px;overflow:hidden}
+  #prednosti .viz{flex:1;aspect-ratio:auto;border-radius:0;min-height:0;background:#16241a}
+  #prednosti figcaption{padding:12px 18px 15px;min-height:0}
+  #prednosti figcaption h3{font-size:min(5.35vw,24px);margin-bottom:4px}
+  #prednosti figcaption p{font-size:16px;line-height:1.4;color:#D5DACF;text-shadow:none}
+  #prednosti figcaption .veli{font-size:min(5.9vw,26px);gap:10px;margin-bottom:4px}
+  #prednosti .mes{margin-bottom:4px}
+  #prednosti .mes b{font-size:34px}
+  #prednosti .mes span{display:inline-block;margin:4px 0 0;font-size:20px}
+  .oder .viz .bg,.oder [data-k="0"] .bg,.oder [data-k="1"] .bg,.oder [data-k="5"] .bg{height:100%;width:100%;left:0;-webkit-mask-image:none;mask-image:none}
+  /* 0 the two SMS */
+  .oder .viz>.msg,.oder .viz>.msg.m2{left:4cqw;right:4cqw;width:auto;top:auto;bottom:4cqh;font-size:15.5px;line-height:1.35;padding:9px 14px 10px}
+  .oder .viz>.msg{bottom:calc(4cqh + 72px)}
+  .oder .viz>.msg.m2{bottom:4cqh}
+  /* 2 the graph and the app, 4 the barrels and the app: the computer has no room here */
+  .oder [data-k="2"] .lapt,.oder [data-k="4"] .lapt{display:none}
+  .oder [data-k="2"] .tfn,.oder [data-k="4"] .tfn{height:min(90cqh,68cqw);top:50%;bottom:auto;translate:0 -50%;right:4cqw;border-width:4px;border-radius:16px}
+  .graf{left:4.5cqw;top:6cqh;width:54cqw;height:88cqh;gap:3cqh}
+  .graf .gl{flex-wrap:wrap;gap:0 9px;font-size:15px}
+  .graf .gl b{font-size:28px}
+  .kor-i{height:34px}
+  .stol{gap:3px}
+  .stol i{font-size:12.5px}
+  .sodi{left:4cqw;top:50%;bottom:auto;translate:0 -50%;width:56cqw;gap:2cqw}
+  .sodi svg{height:min(62cqh,40cqw)}
+  .sodi b{font-size:13.5px}
+  /* 3 the sky */
+  .nebo{left:50%;top:50%;translate:-50% -50%;width:min(88cqw,132cqh);padding:8px}
+  .nebo .sgm{margin-top:7px;font-size:14.5px}
+  .nebo .sgm span{padding:4px}
+  .pl2{height:44px;margin-top:2px}
+  .pl2 .a{font-size:30px!important}
+  .pl2 .b{font-size:14.5px;gap:6px 8px}
+  /* 5 the persons */
+  .oder [data-k="5"] .bg{height:56%;object-position:66% 24%}
+  .oder .tfn.os{right:4cqw;left:4cqw;width:auto;top:auto;bottom:4cqh;height:50cqh;border-width:4px;border-radius:16px}
+  .oder .tfn.os img{margin-top:-30.5cqw}
+  /* the six marks: short bars with a finger's height, the names are read to those who listen */
+  /* the pause stands on the left: Bambi's button lies on the right */
+  #prednosti .zav{grid-template-columns:44px repeat(6,minmax(0,1fr));gap:0 7px;margin:2px 78px 0 12px;align-items:center}
+  #prednosti .zav [data-na]{min-height:44px;padding:0;font-size:0;border:0}
+  #prednosti .zav [data-na]::after{content:"";position:absolute;left:0;right:0;top:20px;height:4px;border-radius:2px;background:#4a5b4e}
+  #prednosti .zav [data-na][aria-current=true]::after{background:#E9C37B}
+  #prednosti .tece .zav [aria-current=true]::after,#prednosti .tece.in .zav [aria-current=true]::after{background:#4a5b4e}
+  #prednosti .tece .zav [aria-current=true]::before,#prednosti .tece.in .zav [aria-current=true]::before{top:20px;border-radius:2px;z-index:1}
+  #prednosti .zav .pav{order:-1;grid-column:auto;grid-row:auto;width:44px;height:44px;border-color:#0000}
+
+  /* the steps */
+  .prst .ks{transition:box-shadow .25s}
+  .prst .ks.igra{box-shadow:0 0 0 3px #E9C37B}
+  .prst .ks .ig{left:50%;bottom:50%;translate:-50% 50%;width:52px;min-height:52px;padding:0 0 0 3px;justify-content:center;transition:opacity .2s}
+  .prst .ks .ig svg{width:20px;height:20px}
+  .prst .ks .ig span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .prst .ks.igra .ig{opacity:0}
+  .pov.cel{display:flex;margin:4px auto 0}
+}
+/* what flies in, grows or fills up is not there yet while its card is only looking in from the side ("bil": it stays until the card has left) */
+@media(max-width:820px) and (prefers-reduced-motion:no-preference){
+  .zivo .sl:not(.on):not(.bil) .msg,.zivo .sl:not(.on):not(.bil) .bat-i g rect{opacity:0}
+  .zivo .sl:not(.on):not(.bil) .stol u{transform:scaleY(0)}
+  .zivo .sl:not(.on):not(.bil) .sodi .kr{transform:translateY(60px)}
+}
+/* a short screen (iPhone SE): the small word over the title goes, the letters are a size smaller */
+@media(max-width:820px) and (max-height:600px){
+  #prednosti .kick{display:none}
+  .dom #prednosti{padding:12px 0 8px}
+  #prednosti .gl2{margin-bottom:8px}
+  #prednosti figcaption{padding:9px 14px 10px}
+  #prednosti figcaption h3{font-size:19px}
+  #prednosti figcaption p{font-size:15.5px;line-height:1.35}
+}

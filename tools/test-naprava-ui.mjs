@@ -460,10 +460,11 @@ PARTS.export = async () => {
   const iso = d => { const x = new Date(noon(d) * 1000); return x.getFullYear() + "-" + String(x.getMonth() + 1).padStart(2, "0") + "-" + String(x.getDate()).padStart(2, "0"); };
   const put = (t, kind, txt) => k.env.DB.prepare("INSERT INTO device_term (device_id, t, k, f, a, b, txt) VALUES (?,?,?,?,?,?,?)").bind("HF-0A0001", t, kind, null, t, t + 1, txt).run();
   const BOOT = "🚀 [BOOT] wake reason: RTC_TIMER — RTC timer: scheduled wake (esp cause=4)\n", LONG = 2350;
-  await put(noon(5), "ram", BOOT + "✅ [TEST] five days ago\n");
-  await put(noon(3), "ram", BOOT + "✅ [TEST] three days ago\n");
-  await put(noon(3) + 5, "file", "a saved session\n");
-  await put(noon(2), "ram", BOOT + "✅ [TEST] two days ago\n");
+  const NO = n => "📦 [STORE] boot #" + n + " (schemaVer 1)\n";
+  await put(noon(5), "ram", BOOT + NO(100) + "✅ [TEST] five days ago\n");
+  await put(noon(3), "ram", BOOT + NO(101) + "✅ [TEST] three days ago\n");
+  await k.env.DB.prepare("INSERT INTO device_term (device_id, t, k, f, a, b, txt) VALUES (?,?,?,?,?,?,?)").bind("HF-0A0001", noon(3) + 5, "file", 77, 0, 16, "a saved session\n").run();
+  await put(noon(2), "ram", BOOT + NO(105) + "✅ [TEST] two days ago\n");
   for (let i = 0; i < LONG; i++) await put(noon(2) + 60 + i, "ram", "[TEST] piece " + i + "\n");
   await put(noon(1), "ram", BOOT + "⚠️ [TEST] a warning\n❌ [ERROR] E_MOTOR_JAM param=3\n❌ [ERROR] E_MOTOR_JAM param=3\n");
   p = await open(); await go("/menu/dev"); await p.waitForTimeout(1500);
@@ -482,11 +483,22 @@ PARTS.export = async () => {
   ok((f.txt.match(/piece \d+/g) || []).length === LONG && new RegExp("piece " + (LONG - 1) + "\n").test(f.txt), "a day of " + LONG + " pieces is whole", (f.txt.match(/piece \d+/g) || []).length);
   const idx = f.txt.split("\n").filter(l => /^# \d{4}-\d\d-\d\d \| line \d+/.test(l)), all = f.txt.split("\n");
   ok(idx.length === 3 && idx.every(l => { const m = /^# (\S+) \| line (\d+)/.exec(l); return all[+m[2] - 1] === "# ===== day " + m[1] + " ====="; }), "the list of days on top points at the right lines", idx);
+  ok(/^# ===== wakes whose log never reached the website: none =====$/m.test(f.txt), "no hole in the boot numbers of these days: said so", (f.txt.match(/^# =+ wakes whose.*$/m) || [])[0]);
   ok(idx.some(l => l.includes(iso(1)) && /1 wakes \| 1 warnings \| 2 errors \| 0 crashes \| E_MOTOR_JAM x2/.test(l)), "and says what each day had", idx);
+  /* (step 285) the settings, the state, the commands, the events, the measurements and the service report */
+  const sec = (s, h) => { const i = s.indexOf("\n## " + h); return i < 0 ? "" : s.slice(i + 1, (s + "\n## ").indexOf("\n## ", i + 5)); };
+  const st = sec(f.txt, "state at the last contact");
+  ok(/^sys\.name = "Srnjak 1"$/m.test(st) && /^sched\.time_local = /m.test(st) && /^motor\.speed_pct = \d/m.test(st) && /^cloud\.sync_min = 60$/m.test(st) && st.split("\n").length > 40,
+     "every setting and value the feeder reports is in it", st.slice(0, 500));
+  ok(/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d feed \{/m.test(sec(f.txt, "events")) && sec(f.txt, "measurements").split("\n").length > 3 && /last contact = \d{4}/.test(sec(f.txt, "contact")),
+     "the feeds, the measurements, the last contact", [sec(f.txt, "events").slice(0, 300), sec(f.txt, "measurements").slice(0, 200)]);
+  ok(!/\+386\d{6}/.test(f.txt) && !/lovec@example/.test(f.txt) && !/(lat|lon)"?( =|:) ?-?\d+\.\d\d/.test(f.txt), "no phone number, no e-mail, no exact position", (f.txt.match(/.{0,40}(\+386\d{6}|lovec@|(lat|lon)"?( =|:) ?-?\d+\.\d\d).{0,20}/) || [])[0]);
   ok(await until(() => /_za-claude_3d_/.test(document.getElementById("tdayp").textContent) && !document.querySelector("#tdays [data-n]:disabled"), "done", 5000), "the page says what was saved, the buttons work again", await tx("#tdayp"));
   f = await save('#tdays [data-n="7"]');
-  ok(/_za-claude_7d_/.test(f.name) && JSON.stringify(days(f.txt)) === JSON.stringify([iso(5), iso(3), iso(2), iso(1), iso(0)]) && !/a saved session/.test(f.txt) && /1 pieces? of saved sessions/.test(f.txt),
-     "7 days: a day without a log is left out; the saved sessions are not in it, and it says so", [f.name, days(f.txt), f.txt.slice(0, 900)]);
+  ok(/_za-claude_7d_/.test(f.name) && JSON.stringify(days(f.txt)) === JSON.stringify([iso(5), iso(3), iso(2), iso(1), iso(0)]) && /after the days: 1 saved sessions/.test(f.txt) &&
+     /# ===== saved session f77, read from the feeder [\d :-]+ =====\na saved session\n$/.test(f.txt), "7 days: a day without a log is left out; a saved session that was opened is at the end", [f.name, days(f.txt), f.txt.slice(0, 900)]);
+  ok(f.txt.includes("# ===== wakes whose log never reached the website: 3 =====\n#   boot 102-104 (3): between " + iso(3) + " 12:00:00 and " + iso(2) + " 12:00:00\n"), "the wakes that never came are listed: which, how many, between when", (f.txt.match(/^# =+ wakes whose.*\n.*$/m) || [])[0]);
+  { const l7 = f.txt.split("\n"); ok(l7.filter(l => /^# \d{4}-\d\d-\d\d \| line \d+/.test(l)).every(l => { const m = /^# (\S+) \| line (\d+)/.exec(l); return l7[+m[2] - 1] === "# ===== day " + m[1] + " ====="; }), "and the list of days still points at the right lines"); }
   await k.env.DB.prepare("UPDATE device_term_keep SET days = 31 WHERE device_id = ?").bind("HF-0A0001").run();
   await put(noon(20), "ram", BOOT + "✅ [TEST] twenty days ago\n");
   f = await save('#tdays [data-n="0"]');
@@ -511,6 +523,7 @@ PARTS.export = async () => {
   await p.locator('#tcal [data-day="' + Math.floor((noon(2) - new Date().getTimezoneOffset() * 60) / 86400) + '"]').click();
   await until(() => /piece 0/.test(document.getElementById("tpre").textContent), "that day", 20000);
   f = await save("#tai");
+  ok(/## state at the last contact/.test(f.txt) && /^sys\.name = "Srnjak 1"$/m.test(f.txt), "one day: the settings and the data are in it as well");
   ok((f.txt.match(/piece \d+/g) || []).length === LONG, "Za Claude for one day: all " + LONG + " pieces (it used to stop at 2000 rows)", (f.txt.match(/piece \d+/g) || []).length);
   await p.locator("#taid").click(); await p.waitForTimeout(200);
   ok(await p.locator("#tdays").isHidden(), "a second tap closes it");

@@ -7,7 +7,7 @@
 
 # HuntersFeeder: baza znanja za pomočnika na spletni strani
 
-*Stanje: 26. 11. 2026 (programska oprema V3, v razvoju). Dokument je namenjen kot kontekst za AI
+*Stanje: 28. 12. 2026 (programska oprema V3, v razvoju). Dokument je namenjen kot kontekst za AI
 pomočnika, ki odgovarja kupcem in lovcem. Vsak razdelek je napisan tako, da ga lahko pomočnik bere
 samostojno.*
 
@@ -21,13 +21,14 @@ Sprašujejo, zakaj nekaj ne deluje, kaj naj naredijo in kaj lahko pričakujejo.
 **Kako odgovarjaš:**
 1. V jeziku vprašanja; privzeto v **slovenščini**. Kratko, s preprostimi besedami, korak za korakom.
    Najprej povej, kaj naj človek naredi, šele nato zakaj.
-2. **Pošteno.** HuntersFeeder je v razvoju in prva izdaja je preizkusna (beta, samo Slovenija).
+2. **Pošteno.** HuntersFeeder je v razvoju. Prva izdaja je bila preizkusna (beta, samo Slovenija) in je
+   razprodana; redna prodaja se še ni začela in datuma še ni.
    Če je funkcija v tem dokumentu označena kot »še ni preizkušeno« ali »v razvoju«, to povej.
    Ne obljubljaj datumov, ki jih ta dokument ne navaja.
 3. **Ne izmišljuj.** Če odgovora v tem dokumentu ni, reci, da ne veš, in napoti na podporo:
    **kontaktni obrazec na strani (gumb »Rezerviraj« / meni → Kontakt), e-pošta mihapeterlea@gmail.com ali telefon +386 41 435 803**.
-4. **Varnost pred vsem:** preden kdo seže v polž ali posodo, mora biti motor ustavljen, roke stran
-   od polža. Pri baterijah: ne odpirati, ne prebadati, ne polniti poškodovanih celic.
+4. **Varnost pred vsem:** preden kdo seže v veternico, izmet ali posodo, mora **odklopiti baterijo**, ker se
+   motor lahko zažene sam (urnik, SMS, splet). Oviro odstrani z orodjem, ne s prsti. Pri baterijah: ne odpirati, ne prebadati, ne polniti poškodovanih celic.
 5. **Zasebnost:** nikoli ne sprašuj za PIN ali PUK kartice SIM, gesla, številke kartic ali
    telefonske številke. Če jih kdo napiše, ga opozori, naj jih ne deli.
 6. Ne razkrivaj notranjih podrobnosti razvoja (razvijalska gesla, interni diagnostični ukazi,
@@ -45,19 +46,23 @@ Sprašujejo, zakaj nekaj ne deluje, kaj naj naredijo in kaj lahko pričakujejo.
 ## 1. Kaj je HuntersFeeder
 
 HuntersFeeder je **samodejni krmilnik za divjad** za uporabo v gozdu, kjer ni elektrike in ne WiFi.
-- Ob nastavljenem času sam strese krmo. Polž poganja električni motor.
+- Ob nastavljenem času sam izvrže krmo. Izmetava jo **veternica**, ki jo vrti električni motor (polža naprava nima).
 - Upravljaš ga **s SMS sporočili** od koderkoli, kjer imaš signal.
 - Ko stojiš ob njem, ga upravljaš z **aplikacijo v telefonu**: krmilnik ima svoje WiFi omrežje,
   aplikacija se odpre v brskalniku, internet ni potreben in nič se ne namešča.
 - Napaja se iz **baterije** (litij-ionske celice). Večino časa globoko spi, da porabi čim manj.
-- Javi se sam, ko je kaj narobe: prazna posoda, prazna baterija, zataknjen polž, morebitna kraja.
+- Javi se sam, ko je kaj narobe: prazna posoda, prazna baterija, zataknjena veternica, morebitna kraja.
+- Posoda je **tvoj sod**: krmilnik ima standardno priklopitev in gre na vsak sod z ravnim dnom, ne pa na že obstoječe
+  krmilne sisteme. Ostane na pokrovu; sod napolniš, zapreš z obročem in obrneš, da je krmilnik na dnu. Sod, trak in
+  kartico SIM priskrbiš sam.
+- Na eni polnitvi baterije dela **1 mesec in več** (izmerjeno pri razvijalcu; odvisno od krmljenj, SMS, signala in mraza).
 
 **Dve izvedbi:**
 - **S SIM modulom** (mobilni modul SIM7070G): SMS ukazi, opozorila, prikaz omrežja, lokacija (GPS).
 - **Brez SIM modula** (»samo časovnik«): krmi po urniku, upravlja se samo z aplikacijo ob krmilniku.
   Aplikacija na taki napravi sama skrije vse, kar potrebuje mobilni modul.
 
-**Prva izdaja:** samo za Slovenijo, da je podpora lahko osebna. Širitev v druge države EU je
+**Prva izdaja** je bila samo za Slovenijo, da je podpora lahko osebna. Je razprodana. Širitev v druge države EU je
 mogoča kasneje (glej razdelek 21).
 
 ---
@@ -77,7 +82,7 @@ Vsaka sprememba se najprej preizkusi na mizi, nato na terenu.
 | Lokacija (GPS) | **ne deluje zanesljivo**, zato je privzeto izklopljena; vzrok se išče (razdelek 15) |
 | Ocena trajanja baterije v aplikaciji | **ocena**, ne meritev |
 | Posodobitev programa iz telefona | deluje |
-| Kamera | samo ideja, ni v razvoju |
+| Kamera (posebna izvedba krmilnika) | v pripravi; datuma in cene še ni |
 
 Če na krmilniku ni najnovejše različice programa, nekatere funkcije iz tega dokumenta morda še
 niso na voljo. Rešitev je posodobitev programa (razdelek 17).
@@ -92,7 +97,7 @@ niso na voljo. Rešitev je posodobitev programa (razdelek 17).
   uporabljajo telefoni, **ne pozna**, 3G in 5G tudi ne. Zato ima lahko telefon na istem mestu
   odličen signal, krmilnik pa ne.
 - **Kartica SIM:** ponudnika izbere uporabnik (razdelek 11).
-- **Motor in polž:** motor vrti polž, ki iztresa krmo. Pretvornik dvigne napetost baterije na
+- **Motor in veternica:** motor vrti veternico, ki izmetava krmo. Pretvornik dvigne napetost baterije na
   napetost motorja (6–14 V, odvisno od nastavljene hitrosti).
 - **Senzor hrane (infrardeči žarek)** na dnu posode: zazna, ali je pred njim hrana. **Ne meri
   količine** (razdelek 7).
@@ -233,12 +238,12 @@ in ponovi »Napolnil sod« s polno posodo.
 
 ---
 
-## 8. Motor, polž in kalibracija
+## 8. Motor, veternica in kalibracija
 
 **Kalibracija motorja** (Meni → Kalibracija): motor se vrti **približno 10 sekund** in **iztrese
 nekaj krme**. Posoda naj bo **polna**, ker se mora motor izmeriti pod pravo obremenitvijo. Krmilnik
 si zapomni, kaj je zanj »normalno«, in kasneje po tem prepozna težave. Ponovi jo po zamenjavi
-motorja, polža ali vrste krme.
+motorja, veternice ali vrste krme.
 
 Ko krmilnik ponovno priklopiš na baterijo (nova ali izpraznjena), aplikacija sama vpraša
 **»Kalibriram motor?«** (Kalibriraj zdaj / Kasneje): vsak baterijski paket poganja booster motorja
@@ -250,16 +255,18 @@ bateriji«**, je kriv baterijski paket – obrni se na podporo HuntersFeeder.
 
 **Stanja motorja:**
 - **Deluje normalno.**
-- **Šibkeje kot ob nastavitvi:** polž je morda zamašen ali je krma vlažna. Krmljenje še deluje.
-- **Ni kalibriran:** brez kalibracije krmilnik ne zazna, če se polž zatakne. Kalibriraj.
+- **Šibkeje kot ob nastavitvi:** veternica je morda zamašena ali je krma vlažna. Krmljenje še deluje.
+- **Ni kalibriran:** brez kalibracije krmilnik ne zazna, če se veternica zatakne. Kalibriraj.
 - **Motor je blokiran (ZAGOZDENO):** krmljenje je **ustavljeno**. Lastnik dobi SMS:
   »KRITICNO: motor blokiran … Odstrani oviro iz polza in poslji KALIBRIRAJ …«.
 
 **Kako odblokiraš:**
-1. **Najprej odstrani oviro iz polža.** Pred tem se prepričaj, da motor stoji; roke stran.
-2. Pošlji SMS **KALIBRIRAJ** (ali **ODBLOKIRAJ**, isto) ali v aplikaciji pritisni
-   **»Počisti in kalibriraj«**.
-3. Motor se zavrti nekaj sekund. Zastavica se počisti **samo, če se motor vrti kot prej**.
+1. **Najprej odklopi baterijo.** Motor se lahko sicer zažene sam. Krmilnik si zastoj zapomni in po
+   priklopu ne krmi, dokler ga ne preveriš.
+2. **Odstrani oviro ob veternici** z orodjem, ne s prsti. Vrni vse dele na mesto.
+3. Priklopi baterijo in se odmakni. Pošlji SMS **KALIBRIRAJ** (ali **ODBLOKIRAJ**, isto) ali v
+   aplikaciji pritisni **»Počisti in kalibriraj«**.
+4. Motor se zavrti nekaj sekund. Zastavica se počisti **samo, če se motor vrti kot prej**.
    Dobiš en SMS z izidom: uspelo / še vedno blokiran / se ni zavrtel.
 
 **Prenapetost motorja:** če napetost motorja doseže 14,5 V, krmilnik motor **takoj izklopi**, da
@@ -655,8 +662,8 @@ Napake se shranjujejo v krmilniku; podpora jih vidi v aplikaciji. Kar mora vedet
 | `E_SMS_SEND_FAIL` | SMS ni bil poslan | signal, dobroimetje, številka prejemnika |
 | `E_SMS_PARSE` | prejetega SMS ni bilo mogoče prebrati | redko; če se ponavlja, podpora |
 | `E_SIM_PIN_FAIL` | kartica po vnosu PIN-a ni pripravljena | popravi PIN v aplikaciji (krmilnik ga ne poskuša znova, da se kartica ne zaklene) |
-| `E_MOTOR_JAM` | polž je zagozden, krmljenje ustavljeno | odstrani oviro, nato KALIBRIRAJ ali »Počisti in kalibriraj« |
-| `E_MOTOR_WEAK` | motor slabi ali kalibracija ni uspela | preveri baterijo in polž, ponovi kalibracijo |
+| `E_MOTOR_JAM` | veternica je zagozdena, krmljenje ustavljeno | odklopi baterijo, odstrani oviro, priklopi, nato KALIBRIRAJ ali »Počisti in kalibriraj« |
+| `E_MOTOR_WEAK` | motor slabi ali kalibracija ni uspela | preveri baterijo in veternico, ponovi kalibracijo |
 | `E_BAT_LOW` | baterija pod 20 % | napolni ali zamenjaj baterijo |
 | `E_BAT_CRITICAL` | baterija prazna, krmilnik se je izklopil | napolni in izklopi/vklopi napajanje |
 | `E_NVS_FAIL` | shranjene nastavitve so bile poškodovane | preveri nastavitve v aplikaciji |
@@ -739,12 +746,12 @@ Zaklep ob prazni posodi (6). Napolni posodo; ob naslednjem času se odklene sam,
 
 ### Motor
 
-**Prišel je SMS »motor blokiran«.** Glej 8: odstrani oviro, nato KALIBRIRAJ.
+**Prišel je SMS »motor blokiran«.** Glej 8: odklopi baterijo, odstrani oviro, priklopi, nato KALIBRIRAJ.
 
-**Po KALIBRIRAJ je motor še vedno blokiran.** Ovira je še tam ali je motor/polž poškodovan.
-Preveri polž (motor naj stoji), nato poskusi znova. Če se ponavlja, podpora.
+**Po KALIBRIRAJ je motor še vedno blokiran.** Ovira je še tam ali je poškodovan motor ali veternica.
+Odklopi baterijo, preveri veternico, priklopi in poskusi znova. Če se ponavlja, podpora.
 
-**Motor je »šibek«.** Zamašen polž, vlažna krma ali nizka baterija. Očisti, napolni, ponovi kalibracijo.
+**Motor je »šibek«.** Zamašena veternica, vlažna krma ali nizka baterija. Očisti, napolni, ponovi kalibracijo.
 
 ### Baterija
 
@@ -825,7 +832,7 @@ Brez obljubljenih datumov. Vrstni red se lahko spremeni.
 - **Gostovanje (R):** kartica je prijavljena v omrežje drugega operaterja.
 - **NITZ:** čas, ki ga pošlje mobilno omrežje.
 - **PIN / PUK:** koda kartice SIM / koda za odklep po treh napačnih PIN-ih.
-- **Polž:** vijačnica, ki potiska krmo iz posode.
+- **Veternica:** del, ki ga vrti motor in izmetava krmo iz soda. (V starejših besedilih in SMS lahko piše »polž«.)
 - **Kalibracija:** krmilnik si zapomni normalno stanje motorja ali senzorja.
 - **Geoograda:** navidezni krog okoli krmilnika; izhod iz njega sproži opozorilo o kraji.
 - **Samodejni portal:** stran z aplikacijo se po povezavi na WiFi odpre sama.

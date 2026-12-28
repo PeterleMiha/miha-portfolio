@@ -17,6 +17,7 @@
    data-select  the page's own language <select>. It stays the source of truth
                 (hidden); picking a flag sets it and fires its "change", so the
                 page's existing language code keeps doing all the work.
+   data-share   "1": "Deli stran" in the menu (the page needs js/stran.js and its #deli dialog)
    data-extra   selector of a link to copy into the top of the menu (the app
                 page's "Celozaslonsko"), read fresh each time the menu opens
 
@@ -37,11 +38,11 @@
   var SESSION_KEY = 'hf_session';
 
   var L = {
-    sl: { f:'Prednosti', h:'Delovanje', p:'Cena', q:'Vprašanja', c:'Kontakt', g:'Galerija', a:'Aplikacija', m:'Navodila', u:'Posodobitev programa', r:'Moj račun', in:'Prijava', cta:'Rezerviraj', menu:'Meni', back:'Nazaj na HuntersFeeder', lang:'Jezik' },
-    en: { f:'Features', h:'How it works', p:'Price', q:'FAQ', c:'Contact', g:'Gallery', a:'App', m:'Manual', u:'Software update', r:'My account', in:'Sign in', cta:'Reserve', menu:'Menu', back:'Back to HuntersFeeder', lang:'Language' },
-    hr: { f:'Prednosti', h:'Kako radi', p:'Cijena', q:'Pitanja', c:'Kontakt', g:'Galerija', a:'Aplikacija', m:'Upute', u:'Ažuriranje programa', r:'Moj račun', in:'Prijava', cta:'Rezerviraj', menu:'Izbornik', back:'Natrag na HuntersFeeder', lang:'Jezik' },
-    it: { f:'Vantaggi', h:'Come funziona', p:'Prezzo', q:'Domande', c:'Contatto', g:'Galleria', a:'App', m:'Istruzioni', u:'Aggiornamento software', r:'Il mio account', in:'Accedi', cta:'Prenota', menu:'Menu', back:'Torna a HuntersFeeder', lang:'Lingua' },
-    de: { f:'Vorteile', h:'Funktionsweise', p:'Preis', q:'Fragen', c:'Kontakt', g:'Galerie', a:'App', m:'Anleitung', u:'Software-Update', r:'Mein Konto', in:'Anmelden', cta:'Reservieren', menu:'Menü', back:'Zurück zu HuntersFeeder', lang:'Sprache' }
+    sl: { f:'Prednosti', h:'Delovanje', p:'Cena', o:'O nas', s:'Deli stran', c:'Kontakt', g:'Galerija', a:'Aplikacija', m:'Navodila', u:'Posodobitev programa', r:'Moj račun', in:'Prijava', cta:'Rezerviraj', menu:'Meni', back:'Nazaj na HuntersFeeder', lang:'Jezik' },
+    en: { f:'Features', h:'How it works', p:'Price', o:'About', s:'Share this page', c:'Contact', g:'Gallery', a:'App', m:'Manual', u:'Software update', r:'My account', in:'Sign in', cta:'Reserve', menu:'Menu', back:'Back to HuntersFeeder', lang:'Language' },
+    hr: { f:'Prednosti', h:'Kako radi', p:'Cijena', o:'O nama', s:'Podijeli stranicu', c:'Kontakt', g:'Galerija', a:'Aplikacija', m:'Upute', u:'Ažuriranje programa', r:'Moj račun', in:'Prijava', cta:'Rezerviraj', menu:'Izbornik', back:'Natrag na HuntersFeeder', lang:'Jezik' },
+    it: { f:'Vantaggi', h:'Come funziona', p:'Prezzo', o:'Chi siamo', s:'Condividi la pagina', c:'Contatto', g:'Galleria', a:'App', m:'Istruzioni', u:'Aggiornamento software', r:'Il mio account', in:'Accedi', cta:'Prenota', menu:'Menu', back:'Torna a HuntersFeeder', lang:'Lingua' },
+    de: { f:'Vorteile', h:'Funktionsweise', p:'Preis', o:'Über uns', s:'Seite teilen', c:'Kontakt', g:'Galerie', a:'App', m:'Anleitung', u:'Software-Update', r:'Mein Konto', in:'Anmelden', cta:'Reservieren', menu:'Menü', back:'Zurück zu HuntersFeeder', lang:'Sprache' }
   };
 
   /* Inline SVG flags, not emoji: Windows has no flag emoji and shows "SI". */
@@ -61,7 +62,8 @@
     f: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
     h: '<path d="M21 12a8.5 8.5 0 0 1-12.6 7.4L3 21l1.6-5.2A8.5 8.5 0 1 1 21 12z"/><path d="M8.5 12h.01M12 12h.01M15.5 12h.01"/>',
     p: '<path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z"/><circle cx="8" cy="8" r="1.5"/>',
-    q: '<circle cx="12" cy="12" r="9"/><path d="M9.4 9.3a2.7 2.7 0 0 1 5.2 1c0 1.8-2.6 2.3-2.6 3.9M12 17.2h.01"/>',
+    o: '<circle cx="9" cy="8.5" r="3.5"/><path d="M2.8 20a6.2 6.2 0 0 1 12.4 0M15.5 5.3a3.5 3.5 0 0 1 0 6.4M17.7 14.6a6.2 6.2 0 0 1 3.5 5.4"/>',
+    s: '<circle cx="18" cy="5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="19" r="2.6"/><path d="M8.3 10.7l7.4-4.3M8.3 13.3l7.4 4.3"/>',
     c: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3.5 6.5l8.5 6.5 8.5-6.5"/>',
     g: '<rect x="3" y="4" width="18" height="16" rx="2.4"/><circle cx="8.6" cy="9.4" r="1.7"/><path d="M3.6 17.6l5.2-5.2 3.4 3.4 2.6-2.6 5.6 5.6"/>',
     a: '<rect x="6" y="2.5" width="12" height="19" rx="2.6"/><path d="M10.4 5.4h3.2M10.9 18.5h2.2"/>',
@@ -73,10 +75,12 @@
   var home_ = home ? '' : base + 'index.html';
   var ITEMS = [
     ['f', home_ + '#prednosti'], ['h', home_ + '#delovanje'], ['p', home_ + '#cena'],
-    ['q', home_ + '#faq'], ['c', home_ + '#kontakt'], null,
+    ['o', home_ + '#onas'], ['c', home_ + '#kontakt'], null,
     ['g', base + 'galerija/index.html', 'gallery'], ['a', base + 'app/index.html', 'app'],
     ['m', base + 'manual.html', 'manual'], ['u', base + 'posodobitev.html', 'update']
   ];
+  /* pages with js/stran.js (home, gallery) also have the QR code to share: #deli opens on the event "hf-share" */
+  if (me.getAttribute('data-share') === '1') ITEMS.push(['s', '#deli']);
   ITEMS.push(null, ['r', base + 'racun.html', 'account']);
 
   /* ---------- markup ---------- */
@@ -211,7 +215,11 @@
   }
   function closeMenu() { if (menu.classList.contains('tb-open')) openMenu(false); }
   burger.addEventListener('click', function (e) { e.stopPropagation(); openMenu(!menu.classList.contains('tb-open')); });
-  menu.addEventListener('click', function (e) { if (e.target.closest('a')) openMenu(false); });
+  menu.addEventListener('click', function (e) {
+    var a = e.target.closest('a'); if (!a) return;
+    openMenu(false);
+    if (a.getAttribute('data-k') === 's') { e.preventDefault(); document.dispatchEvent(new CustomEvent('hf-share')); }
+  });
 
   document.addEventListener('click', function (e) {
     if (list.classList.contains('tb-open') && !list.contains(e.target)) openList(false);

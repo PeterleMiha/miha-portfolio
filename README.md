@@ -8,25 +8,15 @@ This is your website plus a Gemini-powered chatbot and a manual page.
 
 ```
 huntersfeeder/                 <- this whole folder = your website (the GitHub repo)
-├── index.html                 <- your landing page (you edit it — see "Step 2")
-├── manual.html                <- the manual page (ready; add step images later)
-├── README.md                  <- this file
-│
-├── css/
-│   └── chat.css               <- chatbot styles (used by both pages)
-├── js/
-│   └── chat.js                <- chatbot logic (you paste your Worker URL here)
-├── data/
-│   └── knowledge.md           <- the chatbot's brain (edit this to change what it knows)
-│
-├── Slike/                     <- your images (you already have most of these)
-│   ├── Ozadje.jpeg
-│   ├── Slika1.jpeg ... Slika4.jpeg
-│   ├── QR.png
-│   └── manual/                <- NEW: put step-01.webp, step-02.webp ... here later
-│
-└── worker/
-    └── worker.js              <- NOT part of the website. Deployed to Cloudflare (Step 3).
+├── index.html                 <- home page (since 2026-12-28 the page described below)
+├── galerija/index.html        <- development gallery
+├── manual.html, posodobitev.html, zasebnost.html, odjava.html, racun.html, naprava/, app/
+├── css/  stran.css (home + gallery) · topbar.css (every page) · chat.css (Bambi) · portal.css (account)
+├── js/   stran.js (home + gallery)  · topbar.js (every page)  · chat.js (Bambi)  · portal.js (account)
+├── data/ knowledge.md + baza-znanja.md  <- what Bambi knows (edit these)
+├── Slike/                     <- images; Slike/stran/ = the home page and the gallery
+├── vid/                       <- films: uvod* = first screen, korak1-4 = the four steps, HuntersFeeder-720.mp4 = the whole film
+└── worker/worker.js           <- NOT part of the website. Deployed to Cloudflare.
 ```
 
 Note: `worker/worker.js` sits in the repo just for safekeeping. It is deployed to
@@ -150,21 +140,35 @@ sh tools/update-app-demo.sh ~/HuntersFeeder-V3
 
 ---
 
-## Development gallery (`galerija/`)
+## Home page and gallery (new on 2026-12-28)
 
-Reached from the "Galerija" nav link, the footer, and the picture (gallery) button above the
-phone icon. All content is in **`galerija/data.js`** — one entry per revision with
-photos (`galerija/img/<folder>/...`) and YouTube video IDs. The format is
-described at the top of that file; the page itself never needs editing.
+`index.html` and `galerija/index.html` are plain pages, edited by hand. No build step.
+
+- **Texts.** The Slovenian text stands in the markup. Every element with `data-i18n="key"` has its English,
+  Croatian, Italian and German text under the same key in `window.HF_STRAN.tr` at the end of the page
+  (`data-i18n-alt` = text of a picture, `data-i18n-aria` = label for screen readers). Change all five.
+  Keys `x_...` are the words of the feeder's app and SMS (Slovenian and English only) and stand in `js/stran.js`,
+  together with the few texts both pages share (`UI`).
+- **Pictures.** `Slike/stran/*.webp`, up to 1200 px wide. A picture of the app has an English copy: `data-en="...-en.webp"`.
+  Photos of a modem only with its label blurred: it carries the IMEI. Photos of a phone only without numbers.
+- **A new picture in the gallery:** copy one `<button class="gs ...">` in the right chapter of `galerija/index.html`,
+  change the picture, its size and the text, and add the text in four languages below.
+- **Links in newsletters:** `galerija/#zadnja-vezja` opens the picture with that `data-id`. Do not remove a `data-id`.
+- **The steps** ("Kako jo postaviš"): `data-film` = the second of `vid/HuntersFeeder-720.mp4` where the step starts,
+  `data-nav` = the step in the manual (`manual.html#korak-1` ... `#korak-9`).
+- **Buttons with a ready message:** `data-msg="reserve|offer|camera"`; from other pages `index.html?m=reserve#kontakt`.
+- **After a change** of a css or js file raise the number behind `?v=` in both pages.
+- Bambi: on a computer the chat also stands beside the contact form (`#bambi`), the same conversation as in the window.
+  His four ready answers are in `js/chat.js` (`quick`) and in `data/knowledge.md`: change both.
 
 ---
 
-## Bambi (chatbot) and the "Popravi z AI" button — Worker update
+## Bambi (chatbot) and the "Popravi besedilo" button — Worker update
 
 `worker/worker.js` now has two modes:
 
 - chat (as before) — the assistant now introduces itself as **Bambi**;
-- `mode: "fix"` — used by the contact form's **Popravi z AI** button: fixes the
+- `mode: "fix"` — used by the contact form's **Popravi besedilo** button: fixes the
   capitalisation of the name and polishes the message, returns JSON.
 
 ### Worker: automatic deploy

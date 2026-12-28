@@ -91,7 +91,7 @@ kbd{background:#0E1510;border:1px solid rgba(233,195,123,.35);border-bottom-widt
   background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:26px;margin-top:16px;scroll-margin-top:calc(var(--tb) + 70px)}
 .step.noimg{grid-template-columns:1fr}
 .step.wide{grid-template-columns:minmax(0,1fr) 380px}
-@media (max-width:820px){.step,.step.wide{grid-template-columns:1fr;gap:20px;padding:20px}}
+@media (max-width:820px){.step,.step.wide,.step.noimg{grid-template-columns:minmax(0,1fr);gap:20px;padding:20px} .ui{white-space:normal}}
 .step h3{display:flex;gap:12px;align-items:center;font-size:21px;margin-bottom:10px}
 .n{flex:0 0 auto;width:36px;height:36px;border-radius:50%;background:var(--gold);color:#171204;font:800 17px 'Bricolage Grotesque',sans-serif;display:flex;align-items:center;justify-content:center}
 .step p{margin:0 0 10px;color:var(--ink2)}
@@ -129,6 +129,7 @@ table{width:100%;border-collapse:collapse;font-size:15px;margin:10px 0}
 th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
 th{color:var(--gold);font-weight:600;font-size:13px;letter-spacing:.06em;text-transform:uppercase}
 td{color:var(--ink2)} td b{color:var(--ink)}
+@media (max-width:360px){th,td{padding:9px 5px} table{font-size:14px} th{letter-spacing:0} td{overflow-wrap:anywhere}}
 .tblwrap{overflow-x:auto;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:6px 14px;margin-top:14px}
 
 /* recommended settings */
@@ -243,7 +244,7 @@ footer{text-align:center;padding:34px 20px 90px;color:var(--ink3);font-size:14px
     </div>
   </div>
 
-  <div class="step">
+  <div class="step" id="korak-1">
     <div>
       <h3><span class="n">1</span>Namesti krmilnik na sod</h3>
       <p>Krmilnik pritrdi na pokrov soda, sod zapri z obročem in ga obesi ali postavi na krmišče.</p>
@@ -252,7 +253,7 @@ footer{text-align:center;padding:34px 20px 90px;color:var(--ink3);font-size:14px
     <figure class="shot photo"><img src="galerija/img/thumbs/KrmilnicaNaSodu.jpg" data-full="galerija/img/KrmilnicaNaSodu.jpg" alt="Krmilnik HuntersFeeder na pokrovu modrega soda" loading="lazy"><figcaption>Krmilnik na pokrovu soda</figcaption></figure>
   </div>
 
-  <div class="step noimg">
+  <div class="step noimg" id="korak-2">
     <div>
       <h3><span class="n">2</span>Vstavi kartico SIM in priključi baterijo</h3>
       <p>Vstavi kartico SIM in priključi napajanje. Krmilnik se ob tem zbudi in za približno <b>3 minute</b> prižge svoje WiFi omrežje – takoj nadaljuj z naslednjim korakom.</p>
@@ -260,7 +261,7 @@ footer{text-align:center;padding:34px 20px 90px;color:var(--ink3);font-size:14px
     </div>
   </div>
 
-  <div class="step">
+  <div class="step" id="korak-3">
     <div>
       <h3><span class="n">3</span>Poveži telefon na krmilnik</h3>
       <ol>
@@ -279,7 +280,7 @@ footer{text-align:center;padding:34px 20px 90px;color:var(--ink3);font-size:14px
     </div>
   </div>
 
-  <div class="step">
+  <div class="step" id="korak-4">
     <div>
       <h3><span class="n">4</span>Odpre se aplikacija – čarovnik za nastavitev</h3>
       <p>Stran z aplikacijo se večinoma odpre sama. Če se ne, odpri brskalnik in vpiši <kbd>nastavitve.huntersfeeder.com</kbd> (ali <kbd>192.168.4.1</kbd>). Nič se ne namešča, internet ni potreben.</p>
@@ -295,7 +296,7 @@ footer{text-align:center;padding:34px 20px 90px;color:var(--ink3);font-size:14px
     <figure class="shot"><img src="Slike/manual/01-setup.webp" alt="Čarovnik za nastavitev: PIN kartice SIM in telefonska številka" loading="lazy"><figcaption>Čarovnik: PIN in tvoja številka</figcaption></figure>
   </div>
 
-  <div class="step">
+  <div class="step" id="korak-5">
     <div>
       <h3><span class="n">5</span>Napolni sod in pritisni »Napolnil sod«</h3>
       <ol>
@@ -311,18 +312,18 @@ footer{text-align:center;padding:34px 20px 90px;color:var(--ink3);font-size:14px
     </div>
   </div>
 
-  <div class="step">
+  <div class="step" id="korak-6">
     <div>
       <h3><span class="n">6</span>Kalibriraj motor</h3>
       <div class="path">Meni <i>›</i> Naprava <i>›</i> Kalibracija</div>
-      <p>Zaženi kalibracijo motorja <b>s polnim sodom</b>. Motor se vrti približno <b>10 sekund</b> in iztrese nekaj krme. Krmilnik si zapomni, kaj je za motor normalno, in kasneje sam prepozna zamašen ali zagozden polž.</p>
-      <div class="box stop"><b>Varnost:</b> med kalibracijo in krmljenjem imej roke stran od polža.</div>
-      <div class="box info">Brez kalibracije krmilnik ne zazna, če se polž zatakne. Ponovi jo po menjavi motorja, polža ali vrste krme. Ko baterijo ponovno priklopiš (nova ali izpraznjena), te aplikacija sama vpraša <span class="ui">Kalibriram motor?</span> – vsak baterijski paket poganja motor malo drugače, zato pritisni <span class="ui">Kalibriraj zdaj</span>.</div>
+      <p>Zaženi kalibracijo motorja <b>s polnim sodom</b>. Motor se vrti približno <b>10 sekund</b> in iztrese nekaj krme. Krmilnik si zapomni, kaj je za motor normalno, in kasneje sam prepozna zamašeno ali zagozdeno veternico.</p>
+      <div class="box stop"><b>Varnost:</b> med kalibracijo in krmljenjem imej roke stran od veternice.</div>
+      <div class="box info">Brez kalibracije krmilnik ne zazna, če se veternica zatakne. Ponovi jo po menjavi motorja, veternice ali vrste krme. Ko baterijo ponovno priklopiš (nova ali izpraznjena), te aplikacija sama vpraša <span class="ui">Kalibriram motor?</span> – vsak baterijski paket poganja motor malo drugače, zato pritisni <span class="ui">Kalibriraj zdaj</span>.</div>
     </div>
     <figure class="shot"><img src="Slike/manual/10-kalibracija.webp" alt="Stran Kalibracija z gumbom za kalibracijo motorja" loading="lazy"><figcaption>Gumb za kalibracijo motorja</figcaption></figure>
   </div>
 
-  <div class="step">
+  <div class="step" id="korak-7">
     <div>
       <h3><span class="n">7</span>Nastavi urnik in vklopi samodejno krmljenje</h3>
       <div class="path">spodaj <i>›</i> Krmljenje</div>
@@ -336,7 +337,7 @@ footer{text-align:center;padding:34px 20px 90px;color:var(--ink3);font-size:14px
     <figure class="shot"><img src="Slike/manual/04-krmljenje.webp" alt="Zavihek Krmljenje: samodejno krmljenje, kdaj, zamik od mraka" loading="lazy"><figcaption>① vklop · ② kdaj · ③ zamik od mraka</figcaption></figure>
   </div>
 
-  <div class="step">
+  <div class="step" id="korak-8">
     <div>
       <h3><span class="n">8</span>Preveri, da vse deluje</h3>
       <p>Na prvi strani (<span class="ui">Pregled</span>) preveri:</p>
@@ -353,7 +354,7 @@ footer{text-align:center;padding:34px 20px 90px;color:var(--ink3);font-size:14px
     <figure class="shot"><img src="Slike/manual/02-pregled.webp" alt="Prva stran: baterija, signal, količina krme, naslednje krmljenje, Krmi zdaj" loading="lazy"><figcaption>① baterija · ② signal · ③ krma · ④ naslednje krmljenje · ⑤ Krmi zdaj</figcaption></figure>
   </div>
 
-  <div class="step noimg">
+  <div class="step noimg" id="korak-9">
     <div>
       <h3><span class="n">9</span>Zaključi in pojdi</h3>
       <p>Aplikacije ni treba zapirati: po <b>5 minutah brez uporabe</b> se WiFi sam izklopi in krmilnik zaspi (gumb <span class="ui">Izklopi</span> na zaslonu »Naprava je nedejavna« ga ugasne takoj). Krmljenje po urniku in SMS delujejo naprej.</p>
@@ -373,7 +374,7 @@ footer{text-align:center;padding:34px 20px 90px;color:var(--ink3);font-size:14px
       <tr><td><b>Opozorila zame</b></td><td class="ok">Osnovno</td><td>Dobiš vse pomembno (prazna baterija, prazen sod, zastoj motorja), brez poročila ob vsakem krmljenju.</td></tr>
       <tr><td><b>Dnevna omejitev SMS</b></td><td class="ok">30 (privzeto)</td><td>Napaka ali tuja številka ne more porabiti dobroimetja.</td></tr>
       <tr><td><b>Lokacija (GPS)</b></td><td class="ok">izklopljena</td><td>Še ne deluje zanesljivo; vklopljena le troši baterijo.</td></tr>
-      <tr><td><b>Kalibracija</b></td><td class="ok">sod in motor</td><td>Brez nje krmilnik ne zazna praznega soda ali zagozdenega polža.</td></tr>
+      <tr><td><b>Kalibracija</b></td><td class="ok">sod in motor</td><td>Brez nje krmilnik ne zazna praznega soda ali zagozdene veternice.</td></tr>
     </table></div>
   </div>
 
@@ -756,16 +757,17 @@ footer{text-align:center;padding:34px 20px 90px;color:var(--ink3);font-size:14px
   <div class="box info">Trajanje baterije, ki ga kaže aplikacija, je ocena. Največ porabijo mobilni modul (na 2G več), krmljenja, odprta aplikacija/WiFi in iskanje GPS. Dve meritvi napetosti (»Modem« in »Senzor«) merita isto – če se ne ujemata in kartica utripa rdeče, gre za težavo meritve, ne za prazno baterijo.</div>
   <div class="box stop"><b>Varnost:</b> baterije ne odpiraj in ne prebadaj; poškodovane ali napihnjene ne polni – pokliči podporo.</div>
 
-  <h3 class="sub" id="vz-motor">C · Zagozden motor (polž)</h3>
+  <h3 class="sub" id="vz-motor">C · Zagozden motor (veternica)</h3>
   <div class="step">
     <div>
-      <p>Če se polž zatakne, krmilnik <b>ustavi krmljenje</b> in lastniku pošlje SMS »KRITICNO: motor blokiran …«. V aplikaciji zgoraj sveti rdeči <b>!</b> – tap nanj pove, kaj narediti.</p>
+      <p>Če se veternica zatakne, krmilnik <b>ustavi krmljenje</b> in lastniku pošlje SMS »KRITICNO: motor blokiran …«. V aplikaciji zgoraj sveti rdeči <b>!</b> – tap nanj pove, kaj narediti.</p>
       <ol>
-        <li><b>Prepričaj se, da motor stoji</b>, nato odstrani oviro iz polža. Roke stran od polža.</li>
-        <li>Pošlji SMS <kbd>KALIBRIRAJ</kbd> ali v aplikaciji (<span class="ui">Meni → Kalibracija</span>) pritisni <span class="ui">Počisti in kalibriraj</span>.</li>
+        <li><b>Odklopi baterijo</b>, da se motor ne more zagnati, ko imaš roke zraven. Krmilnik si zastoj zapomni in po priklopu ne krmi, dokler ga ne preveriš.</li>
+        <li><b>Odstrani oviro ob veternici</b> z orodjem, ne s prsti, in vrni vse dele na mesto.</li>
+        <li>Priklopi baterijo in se odmakni. Pošlji SMS <kbd>KALIBRIRAJ</kbd> ali v aplikaciji (<span class="ui">Meni → Kalibracija</span>) pritisni <span class="ui">Počisti in kalibriraj</span>.</li>
         <li>Motor se zavrti nekaj sekund. Zastoj se počisti <b>samo, če se motor vrti kot prej</b>. Dobiš en SMS z izidom.</li>
       </ol>
-      <div class="box warn"><b>»Šibkeje kot ob nastavitvi«</b> pomeni zamašen polž, vlažno krmo ali nizko baterijo. Očisti, napolni in ponovi kalibracijo.</div>
+      <div class="box warn"><b>»Šibkeje kot ob nastavitvi«</b> pomeni zamašeno veternico, vlažno krmo ali nizko baterijo. Očisti, napolni in ponovi kalibracijo.</div>
       <div class="box stop"><b>Prenapetost motorja:</b> krmilnik motor izklopi sam. Ponovi kalibracijo; če se ponovi, <b>ne krmi več in pokliči podporo</b>.</div>
       <div class="box warn"><b>»Motor ni dobil napetosti«</b> (pri kalibraciji): baterijski booster ne deluje. Izklopi baterijo, počakaj 10 sekund, jo ponovno vklopi in ponovi kalibracijo. Če aplikacija nato pokaže <b>»Težava je v bateriji«</b>, je kriv baterijski paket – obrni se na podporo.</div>
     </div>
@@ -856,7 +858,7 @@ footer{text-align:center;padding:34px 20px 90px;color:var(--ink3);font-size:14px
   <details class="q"><summary>Krmilnik ni krmil ob nastavljeni uri</summary><div class="a">Preveri po vrsti: je <b>samodejno krmljenje vklopljeno</b>? Je baterija nad 5 %? Motor ni zagozden? Sod ni »zaklenjen« zaradi praznega senzorja? Ima krmilnik pravo uro (Pregled)? Odpri aplikacijo – telefon nastavi uro.</div></details>
   <details class="q"><summary>Pošilja »PRESKOCENO, PRAZNO - dopolni!«</summary><div class="a">Senzor je trikrat zapored zaznal prazen sod, zato je krmljenje po urniku ustavljeno. Napolni sod; ob naslednjem času se odklene sam, ali pritisni <span class="ui">Napolnil sod</span>.</div></details>
   <details class="q"><summary>Pade premalo ali preveč krme</summary><div class="a">Spremeni čas izmeta ali širino raztrosa v <span class="ui">Krmljenje → Koliko</span> in preizkusi s <span class="ui">Testiraj 2,5 s</span>. Vlažna ali sprijeta krma pada slabše.</div></details>
-  <details class="q"><summary>Prišel je SMS »motor blokiran«</summary><div class="a">Motor stoji? Odstrani oviro iz polža, nato pošlji <kbd>KALIBRIRAJ</kbd>. Podrobno: <a href="#vz-motor" data-go="vzdrzevanje">Zagozden motor</a>. Če ostane blokiran, je motor ali polž morda poškodovan – pokliči podporo.</div></details>
+  <details class="q"><summary>Prišel je SMS »motor blokiran«</summary><div class="a">Odklopi baterijo, z orodjem odstrani oviro ob veternici, priklopi baterijo in pošlji <kbd>KALIBRIRAJ</kbd>. Podrobno: <a href="#vz-motor" data-go="vzdrzevanje">Zagozden motor</a>. Če ostane blokiran, je morda poškodovan motor ali veternica – pokliči podporo.</div></details>
 
   <h3 class="sub">Baterija, WiFi in aplikacija</h3>
   <details class="q"><summary>Gumb »Krmi zdaj« je siv</summary><div class="a">Baterija je pod 5 %. Motor se ne bo vrtel, dokler je ne napolniš.</div></details>

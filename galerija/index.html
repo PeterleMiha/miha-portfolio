@@ -1,675 +1,345 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="sl">
 <head>
-<link rel="canonical" href="https://huntersfeeder.com/galerija/">
-<meta property="og:site_name" content="HuntersFeeder">
 <meta charset="utf-8">
 <script>if (location.protocol === "http:") location.replace("https:" + location.href.slice(5));</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>HuntersFeeder — galerija</title>
+<title>HuntersFeeder – Galerija razvoja</title>
+<meta name="description" content="Galerija razvoja krmilnice HuntersFeeder: prave slike, posnetki in načrti od prve tiskanine do krmilnice v gozdu.">
+<link rel="canonical" href="https://huntersfeeder.com/galerija/">
+<meta property="og:site_name" content="HuntersFeeder">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://huntersfeeder.com/galerija/">
+<meta property="og:title" content="HuntersFeeder – Galerija razvoja">
+<meta property="og:description" content="Galerija razvoja krmilnice HuntersFeeder: prave slike, posnetki in načrti od prve tiskanine do krmilnice v gozdu.">
+<meta property="og:image" content="https://huntersfeeder.com/Slike/stran/og.jpg">
 <link rel="icon" href="../Slike/logo/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="../Slike/logo/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="../Slike/logo/apple-touch-icon.png">
-<meta name="description" content="Razvoj krmilnice HuntersFeeder od prve tiskanine do končnega izdelka — fotografije vseh revizij in videi testov.">
-<meta name="theme-color" content="#0C110D">
+<meta name="theme-color" content="#0D2414">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-<style>
-/* ============================================================================
-   Development gallery. Content comes from data.js (window.HF_GALLERY) - this
-   file is only the page. Revisions are shown newest first as a timeline; each
-   has a photo grid (lightbox on tap) and YouTube videos that load nothing from
-   YouTube until play is pressed.
-   ========================================================================= */
-:root{
-  --bg:#0C110D; --panel:#131A15; --panel-2:#1B2419; --line:rgba(255,255,255,.10);
-  --ink:#EFEDE4; --ink-2:#B9BCAE; --ink-3:#78826F;
-  --gold:#E9C37B; --gold-hi:#F5D89E;
-}
-*{box-sizing:border-box}
-html,body{margin:0;overflow-x:hidden}
-body{background:var(--bg);color:var(--ink);font-family:'Instrument Sans',system-ui,sans-serif;
-  -webkit-font-smoothing:antialiased;
-  background-image:radial-gradient(110% 60% at 10% 0%,#18211A 0%,var(--bg) 55%)}
-a{color:var(--gold);text-decoration:none}
-a:hover{color:var(--gold-hi)}
-h1,h2,h3{font-family:'Bricolage Grotesque',sans-serif}
-button{font:inherit}
-
-/* ---- top bar ------------------------------------------------------------- */
-.bar{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:12px;
-  padding:12px 20px;padding-top:calc(12px + env(safe-area-inset-top,0px));
-  background:rgba(12,17,13,.86);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
-  border-bottom:1px solid var(--line)}
-.back{display:inline-flex;align-items:center;gap:8px;font-weight:650;font-size:15px;
-  padding:7px 12px 7px 8px;border-radius:999px;border:1px solid rgba(233,195,123,.45)}
-.back:hover{border-color:var(--gold);background:var(--panel-2)}
-.back svg{width:18px;height:18px}
-.back .mk{display:block;height:24px;width:auto;margin:-2px -2px -2px -4px}
-.bar .sp{flex:1}
-.lang{appearance:none;-webkit-appearance:none;cursor:pointer;font:inherit;font-size:13.5px;font-weight:700;
-  letter-spacing:.04em;color:var(--gold);background:var(--panel);border:1px solid rgba(233,195,123,.45);
-  border-radius:999px;padding:7px 30px 7px 14px;
-  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23E9C37B' stroke-width='1.6'/%3E%3C/svg%3E");
-  background-repeat:no-repeat;background-position:right 12px center}
-.lang option{background:var(--panel);color:var(--ink)}
-.lang:focus-visible,.back:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
-
-/* ---- hero ---------------------------------------------------------------- */
-.wrap{max-width:1100px;margin:0 auto;padding:0 20px}
-.hero{padding:56px 0 28px}
-.kick{color:var(--gold);font-weight:700;font-size:13px;letter-spacing:.2em;text-transform:uppercase}
-.hero h1{font-size:clamp(32px,5.4vw,54px);line-height:1.04;letter-spacing:-.03em;margin:12px 0 16px;max-width:15ch}
-.hero p{color:var(--ink-2);font-size:17px;line-height:1.6;margin:0;max-width:62ch}
-
-.tabs{display:flex;gap:0;margin:30px 0 0;border-bottom:1px solid var(--line)}
-.tab{cursor:pointer;border:0;background:none;color:var(--ink-2);padding:12px 18px 13px;font-size:16px;font-weight:700;
-  border-bottom:3px solid transparent;margin-bottom:-1px}
-.tab[aria-selected="true"]{color:var(--gold);border-bottom-color:var(--gold)}
-.tab:hover{color:var(--ink)}
-.tab:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
-.tab .n{opacity:.55;margin-left:6px;font-weight:500;font-size:14px}
-.ph.hit{box-shadow:0 0 0 3px var(--gold)}
-@media (max-width:640px){.tab{padding:11px 12px 12px;font-size:15px}}
-.filters{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0 8px}
-.filters[hidden]{display:none}
-.chip{cursor:pointer;border:1px solid var(--line);background:var(--panel);color:var(--ink-2);
-  border-radius:999px;padding:8px 16px;font-size:14px;font-weight:600}
-.chip[aria-pressed="true"]{background:var(--gold);border-color:var(--gold);color:#171204}
-.chip:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
-.chip .n{opacity:.6;margin-left:6px;font-weight:500}
-
-/* ---- timeline ------------------------------------------------------------ */
-.tl{position:relative;padding:20px 0 80px}
-.tl::before{content:"";position:absolute;left:7px;top:28px;bottom:80px;width:2px;
-  background:linear-gradient(var(--gold),rgba(233,195,123,.08))}
-.tl.none::before{display:none}
-.rev{position:relative;padding-left:40px;margin-bottom:56px}
-.rev::before{content:"";position:absolute;left:0;top:8px;width:16px;height:16px;
-  background:var(--gold);transform:rotate(45deg);box-shadow:0 0 0 6px var(--bg)}
-.meta{display:flex;gap:10px;align-items:center;flex-wrap:wrap;color:var(--ink-3);font-size:14px;font-weight:600}
-.tag{color:var(--gold);border:1px solid rgba(233,195,123,.4);border-radius:999px;padding:2px 10px;font-size:12px;
-  letter-spacing:.08em;text-transform:uppercase}
-.rev h2{font-size:clamp(24px,3vw,32px);letter-spacing:-.02em;margin:8px 0 10px}
-.rev p.tx{color:var(--ink-2);font-size:16px;line-height:1.6;margin:0 0 20px;max-width:70ch;white-space:pre-line}
-
-.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(330px,1fr))}
-.ph{position:relative;display:block;padding:0;border:0;cursor:zoom-in;border-radius:14px;overflow:hidden;
-  aspect-ratio:4/3;background:var(--panel);outline-offset:3px}
-.ph img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .5s ease}
-.ph:hover img{transform:scale(1.04)}
-.ph.contain{background:#E9EAE2}
-.ph.contain img{object-fit:contain}
-.ph.tall{aspect-ratio:9/16;background:#131A15}
-.ph:focus-visible{outline:2px solid var(--gold)}
-.ph .cap{position:absolute;left:0;right:0;bottom:0;padding:26px 14px 11px;text-align:left;font-size:14.5px;font-weight:600;color:#fff;
-  background:linear-gradient(transparent,rgba(0,0,0,.72));opacity:0;transition:opacity .25s}
-.ph:hover .cap,.ph:focus-visible .cap{opacity:1}
-/* touch screens have no hover: captions always visible */
-@media (hover:none){.ph .cap{opacity:1}}
-
-.vgrid{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));margin-top:14px}
-.vid{border-radius:14px;overflow:hidden;background:var(--panel);border:1px solid var(--line)}
-.vid .fr{position:relative;aspect-ratio:16/9;background:#000}
-.vid .fr button{all:unset;cursor:pointer;position:absolute;inset:0;display:grid;place-items:center}
-.vid .fr img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.85;transition:opacity .25s}
-.vid .fr button:hover img{opacity:1}
-.vid .fr .play{position:relative;width:68px;height:48px;border-radius:14px;background:rgba(12,17,13,.82);
-  display:grid;place-items:center;border:1px solid rgba(233,195,123,.6)}
-.vid .fr button:hover .play{background:var(--gold)}
-.vid .fr button:hover .play svg{fill:#171204}
-.vid .fr .play svg{width:22px;height:22px;fill:var(--gold)}
-.vid .fr button:focus-visible .play{outline:2px solid var(--gold);outline-offset:3px}
-.vid iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
-.vid video{position:absolute;inset:0;width:100%;height:100%;background:#000;object-fit:contain}
-.vid .vc{padding:12px 14px;font-size:14.5px;color:var(--ink-2)}
-
-.empty{padding:70px 24px;text-align:center;border:1px dashed rgba(233,195,123,.35);border-radius:20px;
-  color:var(--ink-2);background:rgba(19,26,21,.6);margin-top:24px}
-.empty h2{font-size:26px;margin:0 0 8px;color:var(--ink)}
-.empty p{margin:0 auto;max-width:48ch;line-height:1.6}
-
-/* ---- lightbox ------------------------------------------------------------ */
-.lb{position:fixed;inset:0;z-index:100;background:#060907;display:none;
-  align-items:center;justify-content:center;flex-direction:column;padding:12px 8px 14px;touch-action:none;
-  overscroll-behavior:contain}
-.lb.on{display:flex}
-/* The picture lives in its own viewport: pinch / wheel / double-tap zoom and
-   pan move only the picture (touch-action:none keeps the browser from zooming
-   the page behind it). */
-.lbv{position:relative;flex:1;width:100%;min-height:0;overflow:hidden;display:flex;align-items:center;
-  justify-content:center;touch-action:none;cursor:zoom-in}
-.lbv.z{cursor:grab}.lbv.z.drag{cursor:grabbing}
-.lb img{max-width:100%;max-height:100%;object-fit:contain;border-radius:6px;user-select:none;-webkit-user-select:none;
-  -webkit-user-drag:none;transform-origin:50% 50%;will-change:transform;transition:transform .22s ease}
-.lb img.live{transition:none}
-.lb .lc{color:var(--ink-2);font-size:15px;margin-top:14px;text-align:center;min-height:1.4em;max-width:70ch}
-.lb .ln{color:var(--ink-3);font-size:13px;margin-top:4px}
-.lb .lc{margin-top:10px}
-.lb button{position:absolute;cursor:pointer;width:48px;height:48px;border-radius:50%;border:1px solid var(--line);
-  background:rgba(19,26,21,.9);color:var(--ink);display:grid;place-items:center}
-.lb button:hover{border-color:var(--gold);color:var(--gold)}
-.lb button svg{width:22px;height:22px}
-.lb .x{top:calc(12px + env(safe-area-inset-top,0px));right:12px;z-index:2}
-.lb .pv,.lb .nx{z-index:2}
-.lb .pv{left:14px;top:50%;transform:translateY(-50%)}
-.lb .nx{right:14px;top:50%;transform:translateY(-50%)}
-@media (max-width:640px){
-  .bar{padding:8px 12px;padding-top:calc(8px + env(safe-area-inset-top,0px))}
-  .back span{display:none}.back{padding:7px}
-  .hero{padding:34px 0 14px}
-  .grid{grid-template-columns:1fr;gap:10px}
-  .ph.tall{aspect-ratio:4/5}
-  .ph{border-radius:10px}
-  .vgrid{grid-template-columns:1fr}
-  .rev{padding-left:30px}
-  .lb .pv,.lb .nx{top:auto;bottom:16px;transform:none}
-  .lb{padding-bottom:76px}
-}
-/* ---- side scrubber: drag to move through the page fast; while scrolling a
-   bubble next to it names the section you are in ------------------------- */
-.scrub{position:fixed;right:2px;top:calc(76px + 14px + env(safe-area-inset-top,0px));bottom:16px;width:34px;z-index:30;
-  touch-action:none;opacity:0;transition:opacity .35s;pointer-events:none}
-.scrub.ready{pointer-events:auto}
-@media (hover:hover){.scrub.ready{opacity:.5}.scrub.ready:hover{opacity:1}}
-.scrub.on{opacity:1 !important}
-.scrub .trk{position:absolute;right:10px;top:0;bottom:0;width:4px;border-radius:2px;background:rgba(255,255,255,.13)}
-.scrub .tick{position:absolute;right:-4px;width:12px;height:2px;border-radius:1px;background:rgba(233,195,123,.55)}
-.scrub .hdl{position:absolute;right:-8px;width:20px;height:48px;border-radius:10px;background:var(--gold);
-  box-shadow:0 0 0 3px rgba(12,17,13,.7),0 4px 14px rgba(0,0,0,.5)}
-.scrub .hdl::before,.scrub .hdl::after{content:"";position:absolute;left:6px;right:6px;height:2px;border-radius:1px;background:rgba(23,18,4,.5)}
-.scrub .hdl::before{top:19px}.scrub .hdl::after{top:26px}
-.scrub .bub{position:absolute;right:36px;transform:translateY(-50%);max-width:min(70vw,420px);white-space:nowrap;overflow:hidden;
-  text-overflow:ellipsis;background:rgba(19,26,21,.96);border:1px solid rgba(233,195,123,.55);color:var(--ink);
-  padding:8px 13px;border-radius:12px;font-weight:650;font-size:14.5px;box-shadow:0 8px 24px rgba(0,0,0,.45);
-  opacity:0;transition:opacity .2s;pointer-events:none}
-.scrub .bub small{color:var(--gold);font-weight:600;margin-right:8px}
-.scrub.on .bub{opacity:1}
-@media (max-width:640px){.scrub{top:calc(66px + 12px + env(safe-area-inset-top,0px))}}
-@media (prefers-reduced-motion:reduce){*{transition:none !important}}
-</style>
-<link rel="stylesheet" href="../css/topbar.css">
-<style>/* the shared top bar (js/topbar.js) replaces this page's own header; its
-   language <select> stays in the DOM, hidden, and is driven by the flags */
-header.bar{display:none}</style>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=Instrument+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/stran.css?v=20261228a">
+<link rel="stylesheet" href="../css/topbar.css?v=20261228a">
+<script>/* The texts in the markup are Slovenian. For the other languages the page waits (2.5 s at most) until js/stran.js has put the visitor's in. */
+(function (d) { var ok = /^(sl|en|hr|it|de)$/, l = new URLSearchParams(location.search).get("lang");
+  if (!ok.test(l || "")) { try { l = localStorage.getItem("hf_lang"); } catch (e) { l = ""; } }
+  if (!ok.test(l || "")) l = /bot|crawl|spider|slurp|inspection|lighthouse|preview|facebookexternalhit/i.test(navigator.userAgent) ? "sl" : (navigator.language || "").slice(0, 2).toLowerCase();
+  if (l !== "sl" && ok.test(l)) { d.classList.add("prevod"); setTimeout(function () { d.classList.remove("prevod"); }, 2500); }
+})(document.documentElement);</script>
 </head>
 <body>
-<script src="../js/topbar.js" data-base="../" data-page="gallery" data-select="#lang"></script>
+<script src="../js/topbar.js?v=20261228a" data-base="../" data-page="gallery" data-share="1"></script>
+<main><section id="vrh" class="gu"><div class="in"><h1 data-i18n="gh_1">Od prve tiskanine do <span>krmilnice v gozdu.</span></h1><p class="lead" data-i18n="gh_l">Prave fotografije, posnetki in načrti. Krmilnico razvijam in sestavljam sam. Najnovejše je na vrhu, pritisni na sliko, da jo povečaš.</p></div></section>
+<nav class="kaz" data-i18n-aria="gk_a" aria-label="Poglavja galerije"><ul><li><a href="#gozd" data-i18n="c_gozd">V gozdu</a></li><li><a href="#vezja" data-i18n="c_vezja">Vezja</a></li><li><a href="#aplikacija" data-i18n="c_apl">Aplikacija in račun</a></li><li><a href="#ohisje" data-i18n="c_ohis">Ohišje</a></li><li><a href="#baterija" data-i18n="c_bat">Baterija</a></li><li><a href="#senzor" data-i18n="c_senz">Senzor za prazen sod</a></li><li><a href="#zacetek" data-i18n="c_zac">Začetek</a></li></ul></nav>
+<!-- One chapter = text on the left (.tx) and pictures on the right (.mr). A new picture: put name.webp into Slike/stran/, copy one line
+     below, write the caption in all five languages (data-i18n key at the end of this file). m1, m3, m4, m5 = how many pictures. -->
 
-<header class="bar">
-  <a class="back" href="../index.html" data-i18n-aria="back">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
-    <img class="mk" src="../Slike/logo/hf-mark-glow.svg" alt="" aria-hidden="true" width="19" height="24">
-    <span>HuntersFeeder</span>
-  </a>
-  <span class="sp"></span>
-  <select id="lang" class="lang" data-i18n-aria="lang">
-    <option value="sl">SL</option><option value="en">EN</option><option value="hr">HR</option>
-    <option value="it">IT</option><option value="de">DE</option>
-  </select>
-</header>
+<section class="pogl" id="gozd"><div class="in"><div class="tx"><h2 data-i18n="c_gozd">V gozdu</h2><p data-i18n="t_gozd">Krmilnica visi na sodu na drevesu. Ob uri, ki jo nastaviš, sama izvrže koruzo. Pritrjena je na pokrov soda, sod pa zapre obroč.</p></div><div class="mr m5">
+<button type="button" class="gs" aria-label="Povečaj: Krmilnica na drevesu"><img src="../Slike/stran/miha.webp" alt="Krmilnica na drevesu" width="900" height="1200" loading="lazy"><span data-i18n="g_drevo">Krmilnica na drevesu</span></button>
+<button type="button" class="gs" aria-label="Povečaj: Krmljenje: koruza leti iz izmeta"><img src="../Slike/stran/zrnje.webp" alt="Krmljenje: koruza leti iz izmeta" width="1600" height="900" loading="lazy"><span data-i18n="g_izmet">Krmljenje: koruza leti iz izmeta</span></button>
+<button type="button" class="gs" data-video="vid/Izmet.mp4" aria-label="Povečaj: Posnetek: izmet koruze od blizu"><img src="vid/Izmet.jpg" alt="Posnetek: izmet koruze od blizu" width="1280" height="720" loading="lazy"><span><svg viewBox="0 0 16 16" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M3 1.5v13l11-6.5z"/></svg> <i data-i18n="g_pos1">Posnetek: izmet koruze od blizu</i></span></button>
+<button type="button" class="gs" aria-label="Povečaj: Krmilnica na pokrovu soda"><img src="../Slike/stran/kns.webp" alt="Krmilnica na pokrovu soda" width="1200" height="720" loading="lazy"><span data-i18n="g_sod">Krmilnica na pokrovu soda</span></button>
+<button type="button" class="gs" data-video="vid/ZapiranjeSoda.mp4" aria-label="Povečaj: Posnetek: sod zapreš z obročem"><img src="vid/ZapiranjeSoda.jpg" alt="Posnetek: sod zapreš z obročem" width="1280" height="720" loading="lazy"><span><svg viewBox="0 0 16 16" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M3 1.5v13l11-6.5z"/></svg> <i data-i18n="g_pos2">Posnetek: sod zapreš z obročem</i></span></button>
+</div></div></section>
 
-<main class="wrap">
-  <section class="hero">
-    <div class="kick" data-i18n="kick">Galerija</div>
-    <h1 data-i18n="h">Od prve tiskanine do krmilnice v gozdu.</h1>
-    <p data-i18n="lead">Vsaka revizija, vsak test in vsaka napaka, ki je naredila HuntersFeeder boljši. Tako je nastajal izdelek, ki ga dobite.</p>
-    <div class="tabs" id="tabs" role="tablist">
-      <button class="tab" role="tab" data-t="vse" aria-selected="true"><span data-i18n="t_all">Vse</span><span class="n" id="tAll"></span></button>
-      <button class="tab" role="tab" data-t="posodobitve" aria-selected="false"><span data-i18n="t_new">Posodobitve</span><span class="n" id="tNew"></span></button>
-      <button class="tab" role="tab" data-t="zgodovina" aria-selected="false"><span data-i18n="t_old">Zgodovina</span><span class="n" id="tOld"></span></button>
-    </div>
-    <div class="filters" id="filters" role="group">
-      <button class="chip" data-f="all" aria-pressed="true"><span data-i18n="f_all">Vse</span><span class="n" id="nAll"></span></button>
-      <button class="chip" data-f="photo" aria-pressed="false"><span data-i18n="f_ph">Fotografije</span><span class="n" id="nPh"></span></button>
-      <button class="chip" data-f="video" aria-pressed="false"><span data-i18n="f_vid">Videi</span><span class="n" id="nVid"></span></button>
-    </div>
-  </section>
+<section class="pogl" id="vezja"><div class="in"><div class="tx"><h2 data-i18n="c_vezja">Vezja</h2><p data-i18n="t_vezja">Prva plošča, na kateri sta procesor in modem skupaj, ima ločeni anteni za mobilno omrežje in GPS ter režo za kartico SIM. Pred njo je bil modem na zamenljivi kartici. Zadnja vezja so za končno testno serijo.</p></div><div class="mr m4">
+<button type="button" class="gs" data-id="zadnja-vezja" aria-label="Povečaj: Zadnja vezja pod mikroskopom"><img src="../Slike/stran/mikroskop.webp" alt="Zadnja vezja pod mikroskopom" width="1200" height="1600" loading="lazy"><span data-i18n="g_zadnja">Zadnja vezja pod mikroskopom</span></button>
+<button type="button" class="gs" aria-label="Povečaj: Prva skupna plošča"><img src="../Slike/stran/vezje.webp" alt="Prva skupna plošča" width="1200" height="1127" loading="lazy"><span data-i18n="g_plosca">Prva skupna plošča</span></button>
+<button type="button" class="gs" aria-label="Povečaj: Prehod na nov modem"><img src="../Slike/stran/mpcie.webp" alt="Prehod na nov modem" width="1200" height="1005" loading="lazy"><span data-i18n="g_modem">Prehod na nov modem</span></button>
+<button type="button" class="gs ris" aria-label="Povečaj: Načrt: prva skupna plošča"><img src="../Slike/stran/cad.webp" alt="Načrt: prva skupna plošča" width="1237" height="489" loading="lazy"><span data-i18n="g_cad">Načrt: prva skupna plošča</span></button>
+</div></div></section>
 
-  <section class="tl" id="tl" aria-live="polite"></section>
-</main>
+<section class="pogl" id="aplikacija"><span class="sid" id="posodobitev-omrezje"></span><span class="sid" id="predplacniska-sim"></span><div class="in"><div class="tx"><h2 data-i18n="c_apl">Aplikacija in račun</h2><p data-i18n="t_apl">Danes vidiš sod, baterijo, signal in naslednje krmljenje na enem zaslonu, tudi od doma. Že prva aplikacija se je nastavljala prek WiFi krmilnice, brez nameščanja.</p></div><div class="mr m5 map">
+<button type="button" class="gs pok" aria-label="Povečaj: Aplikacija danes"><img src="../Slike/stran/app.webp" data-en="../Slike/stran/app-en.webp" alt="Aplikacija danes" width="600" height="1298" loading="lazy"><span data-i18n="g_app">Aplikacija danes</span></button>
+<button type="button" class="gs pok" data-id="spletne-nastavitve" aria-label="Povečaj: Ura in količina krmljenja"><img src="../Slike/stran/app-krmi.webp" data-en="../Slike/stran/app-krmi-en.webp" alt="Ura in količina krmljenja" width="600" height="1298" loading="lazy"><span data-i18n="g_ura">Ura in količina krmljenja</span></button>
+<button type="button" class="gs pok" data-id="zgodovina-naprave" aria-label="Povečaj: Pregled krme za 30 dni"><img src="../Slike/stran/app-30.webp" data-en="../Slike/stran/app-30-en.webp" alt="Pregled krme za 30 dni" width="600" height="1298" loading="lazy"><span data-i18n="g_30">Pregled krme za 30 dni</span></button>
+<button type="button" class="gs pok" aria-label="Povečaj: Prva aplikacija"><img src="../Slike/stran/staraapp.webp" alt="Prva aplikacija" width="600" height="1299" loading="lazy"><span data-i18n="g_prvaapp">Prva aplikacija</span></button>
+<button type="button" class="gs ris" aria-label="Povečaj: Spletni račun na računalniku"><img src="../Slike/stran/racun-leto.webp" data-en="../Slike/stran/racun-leto-en.webp" alt="Spletni račun na računalniku" width="1600" height="1000" loading="lazy"><span data-i18n="g_leto">Spletni račun na računalniku</span></button>
+<button type="button" class="gs pok" data-id="vec-naprav" hidden aria-label="Povečaj: Več krmilnic na enem računu"><img src="../Slike/stran/rt-naprave.webp" data-en="../Slike/stran/rt-naprave-en.webp" alt="Več krmilnic na enem računu" width="660" height="1428" loading="lazy"><span data-i18n="g_vec">Več krmilnic na enem računu</span></button>
+</div></div></section>
 
-<div class="lb" id="lb" role="dialog" aria-modal="true">
-  <button class="x" id="lbX" data-i18n-aria="close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-  <button class="pv" id="lbP" data-i18n-aria="prev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button>
-  <div class="lbv" id="lbV"><img id="lbI" alt="" draggable="false"></div>
-  <div class="lc" id="lbC"></div>
-  <div class="ln" id="lbN"></div>
-  <button class="nx" id="lbN2" data-i18n-aria="next"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button>
-</div>
+<section class="pogl" id="ohisje"><div class="in"><div class="tx"><h2 data-i18n="c_ohis">Ohišje</h2><p data-i18n="t_ohis">Natisnjeno je iz plastike ASA, ki prenese sonce in dež. Ni namenjeno potapljanju v vodo. Elektronika je v ločenem predelu, koruza teče skozi lijak po sredini. Do njega je vodila cela škatla neuspelih poskusov.</p></div><div class="mr m4">
+<button type="button" class="gs" aria-label="Povečaj: Natisnjeni deli ohišja"><img src="../Slike/stran/deli1.webp" alt="Natisnjeni deli ohišja" width="1400" height="989" loading="lazy"><span data-i18n="g_deli">Natisnjeni deli ohišja</span></button>
+<button type="button" class="gs ris" aria-label="Povečaj: Načrt: prerez ohišja"><img src="../Slike/stran/prerez.webp" alt="Načrt: prerez ohišja" width="1200" height="721" loading="lazy"><span data-i18n="g_prerez">Načrt: prerez ohišja</span></button>
+<button type="button" class="gs" aria-label="Povečaj: Isti deli z druge strani"><img src="../Slike/stran/deli2.webp" alt="Isti deli z druge strani" width="1400" height="919" loading="lazy"><span data-i18n="g_deli2">Isti deli z druge strani</span></button>
+<button type="button" class="gs" aria-label="Povečaj: Škatla neuspelih 3D-tiskov"><img src="../Slike/stran/skatla.webp" alt="Škatla neuspelih 3D-tiskov" width="1600" height="978" loading="lazy"><span data-i18n="g_skatla">Škatla neuspelih 3D-tiskov</span></button>
+</div></div></section>
 
-<div class="scrub" id="scrub" aria-hidden="true"><div class="trk" id="trk"><div class="hdl" id="hdl"></div></div><div class="bub" id="bub"></div></div>
+<section class="pogl" id="baterija"><div class="in"><div class="tx"><h2 data-i18n="c_bat">Baterija</h2><p data-i18n="t_bat">Nova baterijska enota je v enem kosu, polni se prek USB in ima varovalko na vsaki veji. Prej sta bila to dva ločena paketa.</p></div><div class="mr m3">
+<button type="button" class="gs" aria-label="Povečaj: Nova baterija"><img src="../Slike/stran/bat.webp" alt="Nova baterija" width="1000" height="841" loading="lazy"><span data-i18n="g_bat">Nova baterija</span></button>
+<button type="button" class="gs" aria-label="Povečaj: Načrt: plošča baterije"><img src="../Slike/stran/batcad.webp" alt="Načrt: plošča baterije" width="1200" height="1176" loading="lazy"><span data-i18n="g_batcad">Načrt: plošča baterije</span></button>
+<button type="button" class="gs" aria-label="Povečaj: Stara baterija v dveh paketih"><img src="../Slike/stran/starabat.webp" alt="Stara baterija v dveh paketih" width="1000" height="826" loading="lazy"><span data-i18n="g_starabat">Stara baterija v dveh paketih</span></button>
+</div></div></section>
 
-<script src="data.js"></script>
+<section class="pogl" id="senzor"><div class="in"><div class="tx"><h2 data-i18n="c_senz">Senzor za prazen sod</h2><p data-i18n="t_senz">Majhni ploščici si pošiljata žarek. Ko ga koruza prekriva, je hrane dovolj. Ko pride skozi, ti krmilnica piše, da je sod prazen. Prvi poskus je krmo zaznaval skozi steno, a se je žarek izkazal za bolj zanesljivega.</p></div><div class="mr m3">
+<button type="button" class="gs ris" aria-label="Povečaj: Načrt: ploščice senzorja"><img src="../Slike/stran/senzor.webp" alt="Načrt: ploščice senzorja" width="788" height="827" loading="lazy"><span data-i18n="g_senzor">Načrt: ploščice senzorja</span></button>
+<button type="button" class="gs" aria-label="Povečaj: Načrt: krilci s senzorjem"><img src="../Slike/stran/krilca.webp" alt="Načrt: krilci s senzorjem" width="1200" height="718" loading="lazy"><span data-i18n="g_krilca">Načrt: krilci s senzorjem</span></button>
+<button type="button" class="gs" aria-label="Povečaj: Načrt: prvi poskus zaznavanja krme"><img src="../Slike/stran/kapac.webp" alt="Načrt: prvi poskus zaznavanja krme" width="1200" height="842" loading="lazy"><span data-i18n="g_kapac">Načrt: prvi poskus zaznavanja krme</span></button>
+</div></div></section>
+
+<section class="pogl" id="zacetek"><div class="in"><div class="tx"><h2 data-i18n="c_zac">Začetek</h2><p data-i18n="t_zac">Takšna je bila ena prvih različic ohišja. Prve tiskanine so krmilile motor in pošiljale SMS prek modula SIM800L.</p></div><div class="mr m3">
+<button type="button" class="gs" aria-label="Povečaj: Ena prvih različic ohišja"><img src="../Slike/stran/stari1.webp" alt="Ena prvih različic ohišja" width="1300" height="975" loading="lazy"><span data-i18n="g_ohis">Ena prvih različic ohišja</span></button>
+<button type="button" class="gs" aria-label="Povečaj: Staro ohišje: lijak od znotraj"><img src="../Slike/stran/stari2.webp" alt="Staro ohišje: lijak od znotraj" width="1300" height="975" loading="lazy"><span data-i18n="g_ohis2">Staro ohišje: lijak od znotraj</span></button>
+<button type="button" class="gs" aria-label="Povečaj: Prve tiskanine"><img src="../Slike/stran/stara.webp" alt="Prve tiskanine" width="1000" height="792" loading="lazy"><span data-i18n="g_prve">Prve tiskanine</span></button>
+</div></div></section>
+
+<section class="kon2"><h2 data-i18n="gz_h">Bi jo imel na svojem krmišču?</h2><a class="g1" href="../index.html?m=reserve#kontakt" data-i18n="b_rez">Rezerviraj krmilnico</a></section></main>
+<footer><div class="in"><div><img src="../Slike/logo/hf-wordmark.svg" alt="HuntersFeeder" width="180" height="30" loading="lazy"><small>© 2026 HuntersFeeder. <span data-i18n="ftr_r">Vse pravice pridržane.</span></small></div><ul><li><a href="mailto:mihapeterlea@gmail.com">mihapeterlea@gmail.com</a></li><li><a href="tel:+38641435803">+386 41 435 803</a></li><li><a href="../index.html" data-i18n="ftr_h">Domača stran</a></li><li><a href="../manual.html" data-i18n="ftr_m">Priročnik za uporabo</a></li><li><a href="../posodobitev.html" data-i18n="ftr_u">Posodobitev programa</a></li><li><a href="../zasebnost.html" data-i18n="ftr_z">Zasebnost</a></li></ul></div></footer>
+<a class="okr apl" href="../app/index.html" data-i18n-aria="o_app" aria-label="Poglej aplikacijo"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="2.6"/><path d="M10.4 5.4h3.2M10.9 18.5h2.2"/></svg></a>
+<dialog id="vecja" data-i18n-aria="u_vec" aria-label="Povečana slika"><figure><img id="vs" alt=""><video id="vv" controls playsinline hidden></video><figcaption id="vn"></figcaption></figure><p id="vk" hidden><a class="pov" href="../manual.html" data-i18n="u_kor">Navodila za ta korak</a></p><div><button type="button" id="vl" data-i18n-aria="u_prej" aria-label="Prejšnja slika"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4 7 12l8 8" stroke-width="2.4"/></svg></button><button type="button" id="vz" data-i18n="u_zap">Zapri</button><button type="button" id="vd" data-i18n-aria="u_nasl" aria-label="Naslednja slika"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 4 8 8-8 8" stroke-width="2.4"/></svg></button></div></dialog>
+<dialog id="deli" data-i18n-aria="u_deli" aria-label="Deli stran"><p data-i18n="u_hv">Hvala, ker deliš moje trdo delo. To mi veliko pomeni.</p><img src="../Slike/qr/qr-huntersfeeder.svg" data-i18n-alt="u_qr" alt="Koda QR za huntersfeeder.com" width="250" height="250" loading="lazy"><small>huntersfeeder.com</small><div><button type="button" class="g1 pos" data-i18n="u_poslji">Deli povezavo</button><button type="button" class="g2 kop" data-i18n="u_kop">Kopiraj povezavo</button><a class="g2 shr" href="../Slike/qr/HuntersFeeder-QR.png" download data-i18n="u_shr">Shrani kodo QR</a><button type="button" class="g2 zap" data-i18n="u_zap">Zapri</button></div></dialog>
+
 <script>
-(function () {
-  var T = {
-    sl: { t_all:"Vse", t_new:"Posodobitve", t_old:"Zgodovina", zoom:"Povečava: dvoklik, kolešček ali dva prsta", back:"Nazaj na glavno stran", lang:"Jezik", kick:"Galerija", title:"galerija",
-      h:"Od prve tiskanine do krmilnice v gozdu.",
-      lead:"Vsaka revizija, vsak test in vsaka napaka, ki je naredila HuntersFeeder boljši. Tako je nastajal izdelek, ki ga dobite.",
-      f_all:"Vse", f_ph:"Fotografije", f_vid:"Videi", close:"Zapri", prev:"Prejšnja", next:"Naslednja", play:"Predvajaj video",
-      e_h:"Galerija se polni", e_p:"Fotografije revizij in videi testov prihajajo kmalu. Medtem si lahko ogledate aplikacijo.",
-      e_a:"Preizkusi aplikacijo →", months:["jan","feb","mar","apr","maj","jun","jul","avg","sep","okt","nov","dec"] },
-    en: { t_all:"All", t_new:"Updates", t_old:"History", zoom:"Zoom: double-click, mouse wheel or two fingers", back:"Back to the main page", lang:"Language", kick:"Gallery", title:"gallery",
-      h:"From the first circuit board to a feeder in the forest.",
-      lead:"Every revision, every test and every mistake that made HuntersFeeder better. This is how the product you get came to be.",
-      f_all:"All", f_ph:"Photos", f_vid:"Videos", close:"Close", prev:"Previous", next:"Next", play:"Play video",
-      e_h:"The gallery is filling up", e_p:"Photos of every revision and videos of the tests are coming soon. In the meantime, try the app.",
-      e_a:"Try the app →", months:["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"] },
-    hr: { t_all:"Sve", t_new:"Novosti", t_old:"Povijest", zoom:"Povećanje: dvoklik, kotačić ili dva prsta", back:"Natrag na glavnu stranicu", lang:"Jezik", kick:"Galerija", title:"galerija",
-      h:"Od prve tiskane pločice do hranilice u šumi.",
-      lead:"Svaka revizija, svaki test i svaka greška koja je HuntersFeeder učinila boljim. Tako je nastajao proizvod koji dobivate.",
-      f_all:"Sve", f_ph:"Fotografije", f_vid:"Videozapisi", close:"Zatvori", prev:"Prethodna", next:"Sljedeća", play:"Pokreni video",
-      e_h:"Galerija se puni", e_p:"Fotografije revizija i videozapisi testova stižu uskoro. U međuvremenu isprobajte aplikaciju.",
-      e_a:"Isprobaj aplikaciju →", months:["sij","velj","ožu","tra","svi","lip","srp","kol","ruj","lis","stu","pro"] },
-    it: { t_all:"Tutto", t_new:"Aggiornamenti", t_old:"Storia", zoom:"Zoom: doppio clic, rotellina o due dita", back:"Torna alla pagina principale", lang:"Lingua", kick:"Galleria", title:"galleria",
-      h:"Dal primo circuito stampato al distributore nel bosco.",
-      lead:"Ogni revisione, ogni test e ogni errore che ha reso HuntersFeeder migliore. Così è nato il prodotto che ricevi.",
-      f_all:"Tutto", f_ph:"Foto", f_vid:"Video", close:"Chiudi", prev:"Precedente", next:"Successiva", play:"Riproduci video",
-      e_h:"La galleria si sta riempiendo", e_p:"Le foto di ogni revisione e i video dei test arriveranno presto. Nel frattempo prova l'app.",
-      e_a:"Prova l'app →", months:["gen","feb","mar","apr","mag","giu","lug","ago","set","ott","nov","dic"] },
-    de: { t_all:"Alle", t_new:"Neuigkeiten", t_old:"Verlauf", zoom:"Zoomen: Doppelklick, Mausrad oder zwei Finger", back:"Zurück zur Hauptseite", lang:"Sprache", kick:"Galerie", title:"Galerie",
-      h:"Von der ersten Leiterplatte zum Futterautomaten im Wald.",
-      lead:"Jede Revision, jeder Test und jeder Fehler, der HuntersFeeder besser gemacht hat. So ist das Produkt entstanden, das Sie bekommen.",
-      f_all:"Alle", f_ph:"Fotos", f_vid:"Videos", close:"Schließen", prev:"Zurück", next:"Weiter", play:"Video abspielen",
-      e_h:"Die Galerie füllt sich", e_p:"Fotos jeder Revision und Videos der Tests folgen in Kürze. Probieren Sie inzwischen die App aus.",
-      e_a:"App ausprobieren →", months:["Jan.","Feb.","März","Apr.","Mai","Juni","Juli","Aug.","Sep.","Okt.","Nov.","Dez."] }
-  };
-
-  var DATA = (window.HF_GALLERY || []).slice().sort(function (a, b) {
-    return String(b.date || "").localeCompare(String(a.date || ""));
-  });
-
-  var lang = "sl", filter = "all";
-  /* Tab: ?zavihek=posodobitve|zgodovina (none = Vse). A #name in the address opens the photo
-     with that id (data.js), e.g. galerija/?zavihek=posodobitve#vec-naprav from the newsletter. */
-  var TABS = { vse: 1, posodobitve: 1, zgodovina: 1 };
-  var tab = (function () { try { var z = new URLSearchParams(location.search).get("zavihek"); return TABS[z] ? z : "vse"; } catch (e) { return "vse"; } })();
-  function inTab(r) { return tab === "vse" || (r.cat || "zgodovina") === tab; }
-  var tl = document.getElementById("tl");
-  var pick = document.getElementById("lang");
-
-  function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
-  function put(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
-  function esc(s) {
-    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
-      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
-    });
+/* Texts of this page. Slovenian stands in the markup (data-i18n, data-i18n-alt, data-i18n-aria); the other four languages here.
+   u_... (buttons, pictures) and x_... (the words of the feeder's app and SMS) are shared and live in js/stran.js.
+   A new text: write it in the markup with a new key, then add the key to all four lists. */
+window.HF_STRAN = { titles: {
+  sl: "HuntersFeeder – Galerija razvoja",
+  en: "HuntersFeeder – Development gallery",
+  hr: "HuntersFeeder – Galerija razvoja",
+  it: "HuntersFeeder – Galleria dello sviluppo",
+  de: "HuntersFeeder – Entwicklungsgalerie"
+}, tr: {
+  en: {
+    /* Head */
+    gh_1: "From the first circuit board to <span>a feeder in the woods.</span>",
+    gh_l: "Real photos, clips and drawings. I develop and assemble the feeder myself. The newest is at the top; tap a picture to enlarge it.",
+    gk_a: "Chapters of the gallery",
+    /* Chapters */
+    c_gozd: "In the woods",
+    t_gozd: "The feeder hangs on a barrel on a tree. At the time you set, it throws out the corn by itself. It is mounted on the barrel lid, and a clamp ring closes the barrel.",
+    c_vezja: "Circuit boards",
+    t_vezja: "The first board with the processor and the modem together has separate antennas for the mobile network and GPS, and a SIM card slot. Before it, the modem was on a swappable card. The latest boards are for the final test series.",
+    c_apl: "App and account",
+    t_apl: "Today you see the barrel, battery, signal and the next feeding on one screen, even from home. Even the first app was set up over the feeder's WiFi, with nothing to install.",
+    c_ohis: "Housing",
+    t_ohis: "It is printed in ASA plastic, which withstands sun and rain. It is not made to be submerged in water. The electronics sit in their own compartment, and the corn runs through the funnel in the middle. A whole box of failed attempts led to it.",
+    c_bat: "Battery",
+    t_bat: "The new battery unit is one piece, charges over USB and has a fuse on every branch. Before that it was two separate packs.",
+    c_senz: "Empty-barrel sensor",
+    t_senz: "Two small boards send each other a beam. While corn covers it, there is enough food. When the beam gets through, the feeder texts you that the barrel is empty. The first attempt sensed the feed through the wall, but the beam proved more reliable.",
+    c_zac: "The beginning",
+    t_zac: "This is what one of the first housings looked like. The first circuit boards drove the motor and sent SMS through the SIM800L module.",
+    /* Captions */
+    g_drevo: "The feeder on a tree",
+    g_izmet: "Feeding: corn flies from the outlet",
+    g_pos1: "Clip: throwing corn, close up",
+    g_sod: "The feeder on the barrel lid",
+    g_pos2: "Clip: closing the barrel with the ring",
+    g_zadnja: "Latest boards under the microscope",
+    g_plosca: "First all-in-one board",
+    g_modem: "Moving to a new modem",
+    g_cad: "Drawing: first all-in-one board",
+    g_app: "The app today",
+    g_ura: "Feeding time and amount",
+    g_30: "Feed overview for 30 days",
+    g_prvaapp: "The first app",
+    g_leto: "The online account on a computer",
+    g_vec: "Several feeders on one account",
+    g_deli: "Printed housing parts",
+    g_prerez: "Drawing: cross-section of the housing",
+    g_deli2: "The same parts from the other side",
+    g_skatla: "A box of failed 3D prints",
+    g_bat: "New battery",
+    g_batcad: "Drawing: battery board",
+    g_starabat: "The old battery in two packs",
+    g_senzor: "Drawing: sensor boards",
+    g_krilca: "Drawing: side tabs with the sensor",
+    g_kapac: "Drawing: first attempt at sensing the feed",
+    g_ohis: "One of the first housings",
+    g_ohis2: "An old housing: inside the funnel",
+    g_prve: "First circuit boards",
+    /* End */
+    gz_h: "Would you like one at your feeding site?",
+    b_rez: "Reserve a feeder",
+    ftr_r: "All rights reserved.",
+    ftr_m: "User manual",
+    ftr_h: "Home page",
+    ftr_u: "Software update",
+    ftr_z: "Privacy",
+    o_app: "Look at the app"
+  },
+  hr: {
+    /* Head */
+    gh_1: "Od prve tiskane pločice do <span>hranilice u šumi.</span>",
+    gh_l: "Prave fotografije, snimke i nacrti. Hranilicu razvijam i sastavljam sam. Najnovije je na vrhu, pritisni sliku da je povećaš.",
+    gk_a: "Poglavlja galerije",
+    /* Chapters */
+    c_gozd: "U šumi",
+    t_gozd: "Hranilica visi na bačvi na stablu. U vrijeme koje odrediš sama izbaci kukuruz. Pričvršćena je na poklopac bačve, a bačvu zatvara obruč.",
+    c_vezja: "Pločice",
+    t_vezja: "Prva pločica na kojoj su procesor i modem zajedno ima odvojene antene za mobilnu mrežu i GPS te utor za SIM karticu. Prije nje modem je bio na zamjenjivoj kartici. Zadnje pločice su za završnu testnu seriju.",
+    c_apl: "Aplikacija i račun",
+    t_apl: "Danas na jednom zaslonu vidiš bačvu, bateriju, signal i sljedeće hranjenje, i od kuće. Već se prva aplikacija postavljala preko WiFi-ja hranilice, bez instaliranja.",
+    c_ohis: "Kućište",
+    t_ohis: "Ispisano je od plastike ASA, koja podnosi sunce i kišu. Nije namijenjeno potapanju u vodu. Elektronika je u zasebnom odjeljku, a kukuruz prolazi kroz lijevak u sredini. Do njega je dovela cijela kutija neuspjelih pokušaja.",
+    c_bat: "Baterija",
+    t_bat: "Nova baterijska jedinica je u jednom komadu, puni se preko USB-a i ima osigurač na svakoj grani. Prije su to bila dva odvojena paketa.",
+    c_senz: "Senzor za praznu bačvu",
+    t_senz: "Dvije male pločice šalju jedna drugoj zraku. Dok je kukuruz prekriva, hrane je dovoljno. Kad zraka prođe, hranilica ti piše da je bačva prazna. Prvi pokušaj otkrivao je hranu kroz stijenku, ali se zraka pokazala pouzdanijom.",
+    c_zac: "Početak",
+    t_zac: "Ovako je izgledalo jedno od prvih kućišta. Prve tiskane pločice upravljale su motorom i slale SMS preko modula SIM800L.",
+    /* Captions */
+    g_drevo: "Hranilica na stablu",
+    g_izmet: "Hranjenje: kukuruz leti iz otvora",
+    g_pos1: "Snimka: izbacivanje kukuruza izbliza",
+    g_sod: "Hranilica na poklopcu bačve",
+    g_pos2: "Snimka: bačvu zatvoriš obručem",
+    g_zadnja: "Zadnje pločice pod mikroskopom",
+    g_plosca: "Prva zajednička pločica",
+    g_modem: "Prelazak na novi modem",
+    g_cad: "Nacrt: prva zajednička pločica",
+    g_app: "Aplikacija danas",
+    g_ura: "Vrijeme i količina hranjenja",
+    g_30: "Pregled hrane za 30 dana",
+    g_prvaapp: "Prva aplikacija",
+    g_leto: "Internetski račun na računalu",
+    g_vec: "Više hranilica na jednom računu",
+    g_deli: "Isprintani dijelovi kućišta",
+    g_prerez: "Nacrt: presjek kućišta",
+    g_deli2: "Isti dijelovi s druge strane",
+    g_skatla: "Kutija neuspjelih 3D ispisa",
+    g_bat: "Nova baterija",
+    g_batcad: "Nacrt: baterijska pločica",
+    g_starabat: "Stara baterija u dva paketa",
+    g_senzor: "Nacrt: pločice senzora",
+    g_krilca: "Nacrt: krilca sa senzorom",
+    g_kapac: "Nacrt: prvi pokušaj otkrivanja hrane",
+    g_ohis: "Jedno od prvih kućišta",
+    g_ohis2: "Staro kućište: lijevak iznutra",
+    g_prve: "Prve tiskane pločice",
+    /* End */
+    gz_h: "Bi li je htio na svom hraništu?",
+    b_rez: "Rezerviraj hranilicu",
+    ftr_r: "Sva prava pridržana.",
+    ftr_m: "Priručnik",
+    ftr_h: "Početna stranica",
+    ftr_u: "Ažuriranje programa",
+    ftr_z: "Privatnost",
+    o_app: "Pogledaj aplikaciju"
+  },
+  it: {
+    /* Head */
+    gh_1: "Dal primo circuito alla <span>mangiatoia nel bosco.</span>",
+    gh_l: "Foto vere, filmati e disegni. Sviluppo e assemblo la mangiatoia da solo. Le novità sono in alto, tocca un'immagine per ingrandirla.",
+    gk_a: "Capitoli della galleria",
+    /* Chapters */
+    c_gozd: "Nel bosco",
+    t_gozd: "La mangiatoia è appesa all'albero con il suo fusto. All'ora che imposti lancia il mais da sola. È fissata al coperchio del fusto, che si chiude con un anello di serraggio.",
+    c_vezja: "Schede",
+    t_vezja: "La prima scheda con processore e modem insieme ha antenne separate per la rete mobile e il GPS e uno slot per la SIM. Prima il modem stava su una scheda sostituibile. Le ultime schede sono per la serie di prova finale.",
+    c_apl: "App e account",
+    t_apl: "Oggi vedi fusto, batteria, segnale e prossima distribuzione in un'unica schermata, anche da casa. Già la prima app si configurava tramite il WiFi della mangiatoia, senza installare nulla.",
+    c_ohis: "Contenitore",
+    t_ohis: "È stampato in plastica ASA, che resiste a sole e pioggia. Non è fatto per essere immerso in acqua. L'elettronica sta in un vano separato e il mais scorre nell'imbuto centrale. Per arrivarci è servita un'intera scatola di tentativi falliti.",
+    c_bat: "Batteria",
+    t_bat: "La nuova batteria è in un unico pezzo, si ricarica via USB e ha un fusibile su ogni ramo. Prima erano due pacchi separati.",
+    c_senz: "Sensore di fusto vuoto",
+    t_senz: "Due piccole schede si inviano un raggio. Finché il mais lo copre, il cibo basta. Quando il raggio passa, la mangiatoia ti scrive che il fusto è vuoto. Il primo tentativo rilevava il mangime attraverso la parete, ma il raggio si è rivelato più affidabile.",
+    c_zac: "Gli inizi",
+    t_zac: "Così appariva uno dei primi contenitori. I primi circuiti comandavano il motore e inviavano gli SMS con il modulo SIM800L.",
+    /* Captions */
+    g_drevo: "La mangiatoia sull'albero",
+    g_izmet: "Il mais lanciato dalla mangiatoia",
+    g_pos1: "Filmato: il lancio del mais da vicino",
+    g_sod: "La mangiatoia sul coperchio del fusto",
+    g_pos2: "Filmato: il fusto si chiude con l'anello",
+    g_zadnja: "Le ultime schede al microscopio",
+    g_plosca: "Prima scheda unica",
+    g_modem: "Passaggio al nuovo modem",
+    g_cad: "Disegno: prima scheda unica",
+    g_app: "L'app oggi",
+    g_ura: "Orario e quantità",
+    g_30: "Consumo di mais in 30 giorni",
+    g_prvaapp: "La prima app",
+    g_leto: "L'account online sul computer",
+    g_vec: "Più mangiatoie su un account",
+    g_deli: "Parti stampate del contenitore",
+    g_prerez: "Disegno: sezione del contenitore",
+    g_deli2: "Le stesse parti dall'altro lato",
+    g_skatla: "Una scatola di stampe 3D fallite",
+    g_bat: "Nuova batteria",
+    g_batcad: "Disegno: scheda della batteria",
+    g_starabat: "La vecchia batteria in due pacchi",
+    g_senzor: "Disegno: schede del sensore",
+    g_krilca: "Disegno: alette con il sensore",
+    g_kapac: "Disegno: primo tentativo di rilevare il mangime",
+    g_ohis: "Uno dei primi contenitori",
+    g_ohis2: "Un vecchio contenitore: l'imbuto dall'interno",
+    g_prve: "I primi circuiti",
+    /* End */
+    gz_h: "La vorresti nel tuo punto di foraggiamento?",
+    b_rez: "Prenota la mangiatoia",
+    ftr_r: "Tutti i diritti riservati.",
+    ftr_m: "Manuale d'uso",
+    ftr_h: "Pagina iniziale",
+    ftr_u: "Aggiornamento software",
+    ftr_z: "Privacy",
+    o_app: "Guarda l'app"
+  },
+  de: {
+    /* Head */
+    gh_1: "Von der ersten Platine bis zum <span>Futter&shy;automaten im Wald.</span>",
+    gh_l: "Echte Fotos, Filme und Zeichnungen. Ich entwickle und baue den Futterautomaten selbst. Das Neueste steht oben, tippen Sie auf ein Bild, um es zu vergrößern.",
+    gk_a: "Kapitel der Galerie",
+    /* Chapters */
+    c_gozd: "Im Wald",
+    t_gozd: "Der Futterautomat hängt mit dem Fass am Baum. Zur eingestellten Uhrzeit wirft er den Mais von selbst aus. Er sitzt auf dem Fassdeckel, ein Spannring verschließt das Fass.",
+    c_vezja: "Platinen",
+    t_vezja: "Die erste Platine, auf der Prozessor und Modem zusammen sitzen, hat getrennte Antennen für Mobilfunk und GPS und einen Steckplatz für die SIM-Karte. Davor saß das Modem auf einer austauschbaren Karte. Die neuesten Platinen sind für die letzte Testserie.",
+    c_apl: "App und Konto",
+    t_apl: "Heute sehen Sie Fass, Akku, Empfang und die nächste Fütterung auf einem Bildschirm, auch von zu Hause. Schon die erste App wurde über das WLAN des Futterautomaten eingestellt, ohne Installation.",
+    c_ohis: "Gehäuse",
+    t_ohis: "Es ist aus ASA-Kunststoff gedruckt, der Sonne und Regen standhält. Untertauchen in Wasser verträgt es nicht. Die Elektronik sitzt in einem eigenen Fach, der Mais läuft durch den Trichter in der Mitte. Dahin führte eine ganze Kiste misslungener Versuche.",
+    c_bat: "Akku",
+    t_bat: "Die neue Akkueinheit ist aus einem Stück, wird über USB geladen und hat in jedem Zweig eine Sicherung. Vorher waren es zwei getrennte Packs.",
+    c_senz: "Sensor für das leere Fass",
+    t_senz: "Zwei kleine Platinen senden einander einen Strahl. Solange Mais ihn verdeckt, ist genug Futter da. Kommt er durch, schreibt Ihnen der Futterautomat, dass das Fass leer ist. Der erste Versuch erkannte das Futter durch die Wand, doch der Strahl erwies sich als zuverlässiger.",
+    c_zac: "Der Anfang",
+    t_zac: "So sah eines der ersten Gehäuse aus. Die ersten Platinen steuerten den Motor und schickten SMS über das Modul SIM800L.",
+    /* Captions */
+    g_drevo: "Der Futterautomat am Baum",
+    g_izmet: "Füttern: Mais fliegt aus dem Auswurf",
+    g_pos1: "Film: Maisauswurf aus der Nähe",
+    g_sod: "Der Futterautomat auf dem Fassdeckel",
+    g_pos2: "Film: Fass mit dem Spannring verschließen",
+    g_zadnja: "Die neuesten Platinen unter dem Mikroskop",
+    g_plosca: "Erste gemeinsame Platine",
+    g_modem: "Umstieg auf ein neues Modem",
+    g_cad: "Zeichnung: erste gemeinsame Platine",
+    g_app: "Die App heute",
+    g_ura: "Fütterungszeit und Menge",
+    g_30: "Futterverbrauch in 30 Tagen",
+    g_prvaapp: "Die erste App",
+    g_leto: "Das Online-Konto am Computer",
+    g_vec: "Mehrere Futterautomaten in einem Konto",
+    g_deli: "Gedruckte Gehäuseteile",
+    g_prerez: "Zeichnung: Schnitt durch das Gehäuse",
+    g_deli2: "Dieselben Teile von der anderen Seite",
+    g_skatla: "Eine Kiste misslungener 3D-Drucke",
+    g_bat: "Neuer Akku",
+    g_batcad: "Zeichnung: Akkuplatine",
+    g_starabat: "Der alte Akku in zwei Packs",
+    g_senzor: "Zeichnung: Sensorplatinen",
+    g_krilca: "Zeichnung: Laschen mit dem Sensor",
+    g_kapac: "Zeichnung: erster Versuch der Futter&shy;erkennung",
+    g_ohis: "Eines der ersten Gehäuse",
+    g_ohis2: "Ein altes Gehäuse: der Trichter von innen",
+    g_prve: "Die ersten Platinen",
+    /* End */
+    gz_h: "Hätten Sie ihn gern an Ihrer Futterstelle?",
+    b_rez: "Futterautomaten reservieren",
+    ftr_r: "Alle Rechte vorbehalten.",
+    ftr_m: "Handbuch",
+    ftr_h: "Startseite",
+    ftr_u: "Software-Update",
+    ftr_z: "Datenschutz",
+    o_app: "App ansehen"
   }
-  /* A text field is a string or {sl:..,en:..}. */
-  function tx(v) {
-    if (v == null) return "";
-    if (typeof v === "string") return v;
-    return v[lang] || v.en || v.sl || v[Object.keys(v)[0]] || "";
-  }
-  function fmtDate(d) {
-    var m = /^(\d{4})-(\d{2})(?:-(\d{2}))?/.exec(String(d || ""));
-    if (!m) return esc(d || "");
-    var mon = T[lang].months[+m[2] - 1] || m[2];
-    return (m[3] ? (+m[3]) + ". " : "") + mon + " " + m[1];
-  }
-
-  // ---- render ---------------------------------------------------------------
-  var flat = [];                     /* every photo currently shown, for the lightbox */
-
-  function render() {
-    var t = T[lang], html = [], nPh = 0, nVid = 0;
-    flat = [];
-    var nT = { vse: 0, posodobitve: 0, zgodovina: 0 };
-    DATA.forEach(function (r) {
-      var n = (r.photos || []).length + (r.videos || []).length;
-      nT.vse += n; nT[r.cat || "zgodovina"] += n;
-      if (!inTab(r)) return;
-      nPh += (r.photos || []).length; nVid += (r.videos || []).length;
-    });
-    document.getElementById("tAll").textContent = nT.vse || "";
-    document.getElementById("tNew").textContent = nT.posodobitve || "";
-    document.getElementById("tOld").textContent = nT.zgodovina || "";
-    document.querySelectorAll("[data-t]").forEach(function (b) { b.setAttribute("aria-selected", b.getAttribute("data-t") === tab ? "true" : "false"); });
-    document.getElementById("nAll").textContent = nPh + nVid ? (nPh + nVid) : "";
-    document.getElementById("nPh").textContent = nPh || "";
-    document.getElementById("nVid").textContent = nVid || "";
-
-    DATA.forEach(function (r, ri) {
-      if (!inTab(r)) return;
-      var ph = filter === "video" ? [] : (r.photos || []);
-      var vi = filter === "photo" ? [] : (r.videos || []);
-      if (!ph.length && !vi.length && filter !== "all") return;
-      /* Date and tag are both optional; with neither, no meta row at all. */
-      var meta = (r.date ? '<span>' + fmtDate(r.date) + '</span>' : '') +
-                 (r.tag ? '<span class="tag">' + esc(tx(r.tag)) + '</span>' : '');
-      var h = '<article class="rev">' +
-        (meta ? '<div class="meta">' + meta + '</div>' : '') +
-        (r.title ? '<h2>' + esc(tx(r.title)) + '</h2>' : '') +
-        (r.text ? '<p class="tx">' + esc(tx(r.text)) + '</p>' : '');
-      if (ph.length) {
-        h += '<div class="grid">';
-        ph.forEach(function (p) {
-          var cap = tx(p.cap), i = flat.length;
-          flat.push({ src: p.src, cap: cap, rev: tx(r.title), id: p.id || "" });
-          /* Grid shows the small copy from tools/gallery-images.ps1
-             (img/thumbs/<name>); the lightbox opens the full one. A missing
-             thumbnail falls back to the full image. */
-          var th = p.thumb || String(p.src).replace(/\/([^\/]+)$/, "/thumbs/$1");
-          h += '<button' + (p.id ? ' id="' + esc(p.id) + '"' : '') + ' class="ph' + (p.fit === "contain" ? ' contain' : p.fit === "tall" ? ' contain tall' : '') + '" data-i="' + i + '" aria-label="' + esc(cap || tx(r.title)) + '">' +
-               '<img src="' + esc(th) + '" data-full="' + esc(p.src) + '" alt="' + esc(cap || tx(r.title)) +
-               '" loading="lazy" decoding="async">' +
-               (cap ? '<span class="cap">' + esc(cap) + '</span>' : '') + '</button>';
-        });
-        h += '</div>';
-      }
-      if (vi.length) {
-        h += '<div class="vgrid">';
-        vi.forEach(function (v) {
-          var id = String(v.yt || "").replace(/[^\w-]/g, ""), cap = tx(v.cap);
-          if (v.src) {          /* a video file on the site: native player, nothing loads before play */
-            h += '<div class="vid"><div class="fr"><video controls playsinline preload="none" src="' + esc(v.src) + '"' +
-                 (v.poster ? ' poster="' + esc(v.poster) + '"' : '') + ' aria-label="' + esc(cap || t.play) + '"></video></div>' +
-                 (cap ? '<div class="vc">' + esc(cap) + '</div>' : '') + '</div>';
-            return;
-          }
-          h += '<div class="vid"><div class="fr" data-yt="' + id + '">' +
-               '<button aria-label="' + esc(t.play + (cap ? ": " + cap : "")) + '">' +
-               '<img src="https://i.ytimg.com/vi/' + id + '/hqdefault.jpg" alt="" loading="lazy">' +
-               '<span class="play"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z"/></svg></span>' +
-               '</button></div>' + (cap ? '<div class="vc">' + esc(cap) + '</div>' : '') + '</div>';
-        });
-        h += '</div>';
-      }
-      html.push(h + '</article>');
-    });
-
-    if (!html.length) {
-      tl.innerHTML = '<div class="empty"><h2>' + esc(t.e_h) + '</h2><p>' + esc(t.e_p) +
-        '</p><p style="margin-top:18px"><a href="../app/index.html">' + esc(t.e_a) + '</a></p></div>';
-      document.getElementById("filters").hidden = true;
-      tl.classList.add("none");
-      return;
-    }
-    document.getElementById("filters").hidden = false;
-    tl.classList.remove("none");
-    tl.innerHTML = html.join("");
-    if (window.__hfTicks) setTimeout(window.__hfTicks, 0);
-  }
-
-  /* A thumbnail that is not there yet: show the full image instead. Image
-     errors do not bubble, hence the capture phase. */
-  tl.addEventListener("error", function (e) {
-    var im = e.target;
-    if (im.tagName === "IMG" && im.dataset.full && im.getAttribute("src") !== im.dataset.full)
-      im.setAttribute("src", im.dataset.full);
-  }, true);
-
-  /* Videos: nothing from YouTube until play is pressed (no cookies, no
-     player JS for visitors who only look at photos). */
-  tl.addEventListener("click", function (e) {
-    var b = e.target.closest(".ph");
-    if (b) { open(+b.getAttribute("data-i")); return; }
-    var v = e.target.closest(".fr button");
-    if (v) {
-      var fr = v.parentNode, id = fr.getAttribute("data-yt");
-      fr.innerHTML = '<iframe src="https://www.youtube-nocookie.com/embed/' + id +
-        '?autoplay=1&rel=0&modestbranding=1" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen title="YouTube"></iframe>';
-    }
-  });
-
-  // ---- lightbox -------------------------------------------------------------
-  /* Zoom and pan act on the picture only. Touch: two fingers pinch, one
-     finger pans a zoomed picture, swipes to the next one at normal size,
-     double-tap toggles zoom. Mouse: wheel zooms at the pointer, double-click
-     toggles, drag pans. Keys: + / - / 0, arrows, Esc. */
-  var lb = document.getElementById("lb"), lbV = document.getElementById("lbV"), lbI = document.getElementById("lbI"),
-      lbC = document.getElementById("lbC"), lbN = document.getElementById("lbN"), cur = 0, last = null;
-  var MAXZ = 5, z = 1, ox = 0, oy = 0;
-  function apply(live) {
-    lbI.classList.toggle("live", !!live);
-    lbI.style.transform = "translate(" + ox + "px," + oy + "px) scale(" + z + ")";
-    lbV.classList.toggle("z", z > 1.01);
-  }
-  function clamp() {
-    var vw = lbV.clientWidth, vh = lbV.clientHeight, w = lbI.offsetWidth * z, h = lbI.offsetHeight * z;
-    var mx = Math.max(0, (w - vw) / 2), my = Math.max(0, (h - vh) / 2);
-    ox = Math.min(mx, Math.max(-mx, ox)); oy = Math.min(my, Math.max(-my, oy));
-  }
-  /* zoom to `nz`, keeping the picture point under (px,py) (client coords) in place */
-  function zoomAt(nz, px, py, live) {
-    nz = Math.min(MAXZ, Math.max(1, nz));
-    var r = lbV.getBoundingClientRect(), cx = px - (r.left + r.width / 2), cy = py - (r.top + r.height / 2);
-    var ix = (cx - ox) / z, iy = (cy - oy) / z;
-    z = nz; ox = cx - z * ix; oy = cy - z * iy;
-    if (z <= 1.001) { z = 1; ox = 0; oy = 0; }
-    clamp(); apply(live);
-  }
-  function reset() { z = 1; ox = 0; oy = 0; apply(false); }
-  function show(i) {
-    cur = (i + flat.length) % flat.length;
-    var p = flat[cur];
-    reset();
-    lbI.src = p.src; lbI.alt = p.cap || p.rev || "";
-    lbC.textContent = p.cap ? p.cap + (p.rev ? " — " + p.rev : "") : (p.rev || "");
-    lbN.textContent = (cur + 1) + " / " + flat.length + "  ·  " + T[lang].zoom;
-  }
-  function open(i) {
-    last = document.activeElement;
-    show(i); lb.classList.add("on"); document.body.style.overflow = "hidden";
-    document.getElementById("lbX").focus();
-  }
-  function close() {
-    lb.classList.remove("on"); document.body.style.overflow = ""; lbI.removeAttribute("src"); reset();
-    if (last) last.focus();
-  }
-  document.getElementById("lbX").onclick = close;
-  document.getElementById("lbP").onclick = function () { show(cur - 1); };
-  document.getElementById("lbN2").onclick = function () { show(cur + 1); };
-  lb.addEventListener("click", function (e) { if (e.target === lb) close(); });
-  document.addEventListener("keydown", function (e) {
-    if (!lb.classList.contains("on")) return;
-    var r = lbV.getBoundingClientRect(), mx = r.left + r.width / 2, my = r.top + r.height / 2;
-    if (e.key === "Escape") { if (z > 1) reset(); else close(); }
-    else if (e.key === "ArrowLeft" && z === 1) show(cur - 1);
-    else if (e.key === "ArrowRight" && z === 1) show(cur + 1);
-    else if (e.key === "+" || e.key === "=") zoomAt(z * 1.5, mx, my);
-    else if (e.key === "-") zoomAt(z / 1.5, mx, my);
-    else if (e.key === "0") reset();
-  });
-  lbV.addEventListener("wheel", function (e) {
-    e.preventDefault();
-    zoomAt(z * Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.0018)), e.clientX, e.clientY, true);
-  }, { passive: false });
-  lbV.addEventListener("dblclick", function (e) {
-    if (e.pointerType === "touch") return;          /* touch double-tap is handled below */
-    if (z > 1.01) reset(); else zoomAt(2.5, e.clientX, e.clientY);
-  });
-  /* iOS Safari: never let the page itself zoom while the lightbox is open */
-  ["gesturestart", "gesturechange"].forEach(function (n) {
-    document.addEventListener(n, function (e) { if (lb.classList.contains("on")) e.preventDefault(); }, { passive: false });
-  });
-
-  var pts = {}, g = null, lastTap = 0, lastTapX = 0, lastTapY = 0;
-  function npts() { return Object.keys(pts).length; }
-  function two() { var k = Object.keys(pts); return [pts[k[0]], pts[k[1]]]; }
-  lbV.addEventListener("pointerdown", function (e) {
-    if (e.pointerType === "mouse" && e.button !== 0) return;
-    try { lbV.setPointerCapture(e.pointerId); } catch (er) {}
-    pts[e.pointerId] = { x: e.clientX, y: e.clientY };
-    if (npts() === 2) {
-      var q = two(), r = lbV.getBoundingClientRect();
-      var mx = (q[0].x + q[1].x) / 2 - (r.left + r.width / 2), my = (q[0].y + q[1].y) / 2 - (r.top + r.height / 2);
-      g = { pinch: true, d0: Math.hypot(q[0].x - q[1].x, q[0].y - q[1].y) || 1, z0: z,
-            ix: (mx - ox) / z, iy: (my - oy) / z, moved: true };
-    } else if (npts() === 1) {
-      g = { pinch: false, x0: e.clientX, y0: e.clientY, tx0: ox, ty0: oy, t0: Date.now(), moved: false,
-            onImg: e.target === lbI };
-    }
-  });
-  lbV.addEventListener("pointermove", function (e) {
-    if (!pts[e.pointerId] || !g) return;
-    pts[e.pointerId] = { x: e.clientX, y: e.clientY };
-    if (g.pinch && npts() >= 2) {
-      var q = two(), r = lbV.getBoundingClientRect();
-      var mx = (q[0].x + q[1].x) / 2 - (r.left + r.width / 2), my = (q[0].y + q[1].y) / 2 - (r.top + r.height / 2);
-      z = Math.min(MAXZ, Math.max(1, g.z0 * Math.hypot(q[0].x - q[1].x, q[0].y - q[1].y) / g.d0));
-      ox = mx - z * g.ix; oy = my - z * g.iy;      /* the pinched point follows the fingers */
-      clamp(); apply(true);
-    } else if (!g.pinch) {
-      var dx = e.clientX - g.x0, dy = e.clientY - g.y0;
-      if (Math.abs(dx) + Math.abs(dy) > 6) g.moved = true;
-      if (z > 1.01) { ox = g.tx0 + dx; oy = g.ty0 + dy; clamp(); apply(true); lbV.classList.add("drag"); }
-    }
-  });
-  function up(e) {
-    if (!pts[e.pointerId]) return;
-    delete pts[e.pointerId];
-    lbV.classList.remove("drag");
-    if (!g) return;
-    if (g.pinch) {
-      if (npts() === 0) { if (z < 1.05) reset(); else { clamp(); apply(false); } g = null; }
-      else g = null;                                   /* one finger left: wait for a fresh gesture */
-      return;
-    }
-    if (npts() > 0) return;
-    var dx = e.clientX - g.x0, dy = e.clientY - g.y0, quick = Date.now() - g.t0 < 350;
-    if (!g.moved && quick && e.pointerType !== "mouse") {           /* tap */
-      var now = Date.now();
-      if (now - lastTap < 320 && Math.hypot(e.clientX - lastTapX, e.clientY - lastTapY) < 30) {
-        lastTap = 0;
-        if (z > 1.01) reset(); else zoomAt(2.5, e.clientX, e.clientY);
-      } else {
-        lastTap = now; lastTapX = e.clientX; lastTapY = e.clientY;
-        if (!g.onImg && z === 1) setTimeout(function () { if (lastTap === now) close(); }, 330);
-      }
-    } else if (!g.moved && e.pointerType === "mouse" && !g.onImg && z === 1) {
-      close();                                         /* click beside the picture */
-    } else if (z === 1 && Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.3) {
-      show(cur + (dx < 0 ? 1 : -1));                  /* swipe at normal size */
-    }
-    g = null;
-  }
-  lbV.addEventListener("pointerup", up);
-  lbV.addEventListener("pointercancel", up);
-  window.addEventListener("resize", function () { if (lb.classList.contains("on")) { clamp(); apply(false); } });
-
-  // ---- side scrubber --------------------------------------------------------
-  var sc = document.getElementById("scrub"), trk = document.getElementById("trk"),
-      hdl = document.getElementById("hdl"), bub = document.getElementById("bub"), hideT = null, dragging = false;
-  function maxY() { return Math.max(0, document.documentElement.scrollHeight - window.innerHeight); }
-  function sections() { return Array.prototype.slice.call(tl.querySelectorAll(".rev")); }
-  function current() {
-    var list = sections(), line = window.innerHeight * 0.5, c = null, k = -1;
-    list.forEach(function (el, i) { if (el.getBoundingClientRect().top < line) { c = el; k = i; } });
-    if (!c && list.length) { c = list[0]; k = 0; }
-    return { el: c, i: k, n: list.length };
-  }
-  function place() {
-    var m = maxY(), H = trk.clientHeight, hh = hdl.offsetHeight;
-    var y = m ? (window.scrollY / m) * (H - hh) : 0;
-    hdl.style.top = y + "px";
-    var c = current();
-    if (c.el) {
-      var h2 = c.el.querySelector("h2");
-      bub.innerHTML = '<small>' + (c.i + 1) + ' / ' + c.n + '</small>' + esc(h2 ? h2.textContent : "");
-    }
-    bub.style.top = (y + hh / 2) + "px";
-  }
-  window.__hfTicks = ticks;
-  function ticks() {
-    trk.querySelectorAll(".tick").forEach(function (t) { t.remove(); });
-    var m = maxY(), H = trk.clientHeight, hh = hdl.offsetHeight;
-    sc.classList.toggle("ready", m > window.innerHeight * 0.6);
-    if (!m) return;
-    sections().forEach(function (el) {
-      var top = el.getBoundingClientRect().top + window.scrollY - 90;
-      var t = document.createElement("span"); t.className = "tick";
-      t.style.top = (Math.min(1, Math.max(0, top / m)) * (H - hh) + hh / 2) + "px";
-      trk.appendChild(t);
-    });
-    place();
-  }
-  function flash() {
-    sc.classList.add("on"); clearTimeout(hideT);
-    hideT = setTimeout(function () { if (!dragging) sc.classList.remove("on"); }, 1300);
-  }
-  window.addEventListener("scroll", function () { place(); if (sc.classList.contains("ready")) flash(); }, { passive: true });
-  window.addEventListener("resize", ticks);
-  if (window.ResizeObserver) new ResizeObserver(ticks).observe(tl);
-  function seek(e) {
-    var r = trk.getBoundingClientRect(), hh = hdl.offsetHeight;
-    var f = Math.min(1, Math.max(0, (e.clientY - r.top - hh / 2) / (r.height - hh)));
-    window.scrollTo(0, f * maxY());
-  }
-  sc.addEventListener("pointerdown", function (e) {
-    if (!sc.classList.contains("ready")) return;
-    e.preventDefault(); dragging = true; sc.classList.add("on");
-    try { sc.setPointerCapture(e.pointerId); } catch (er) {}
-    document.documentElement.style.scrollBehavior = "auto";
-    seek(e);
-  });
-  sc.addEventListener("pointermove", function (e) { if (dragging) seek(e); });
-  function endDrag() { if (!dragging) return; dragging = false; flash(); document.documentElement.style.scrollBehavior = ""; }
-  sc.addEventListener("pointerup", endDrag);
-  sc.addEventListener("pointercancel", endDrag);
-
-  // ---- tabs + deep link -----------------------------------------------------
-  document.getElementById("tabs").addEventListener("click", function (e) {
-    var b = e.target.closest("[data-t]"); if (!b) return;
-    tab = b.getAttribute("data-t");
-    try { history.replaceState(null, "", tab === "vse" ? location.pathname : location.pathname + "?zavihek=" + tab); } catch (er) {}
-    render();
-  });
-  /* #name: open that photo. If the tab in the address hides it, show Vse. */
-  function deepLink() {
-    var id = decodeURIComponent((location.hash || "").slice(1));
-    if (!id) return;
-    var hit = function () { for (var i = 0; i < flat.length; i++) if (flat[i].id === id) return i; return -1; };
-    var i = hit();
-    if (i < 0 && (tab !== "vse" || filter !== "all")) {
-      tab = "vse"; filter = "all";
-      document.querySelectorAll("[data-f]").forEach(function (c) { c.setAttribute("aria-pressed", c.getAttribute("data-f") === "all" ? "true" : "false"); });
-      render(); i = hit();
-    }
-    if (i < 0) return;
-    var el = document.getElementById(id);
-    if (el) { el.classList.add("hit"); el.scrollIntoView({ block: "center" }); }
-    open(i);
-  }
-  window.addEventListener("hashchange", deepLink);
-
-  // ---- filters + language ---------------------------------------------------
-  document.getElementById("filters").addEventListener("click", function (e) {
-    var b = e.target.closest("[data-f]"); if (!b) return;
-    filter = b.getAttribute("data-f");
-    document.querySelectorAll("[data-f]").forEach(function (c) {
-      c.setAttribute("aria-pressed", c === b ? "true" : "false");
-    });
-    render();
-  });
-
-  /* Same hf_lang key as the main page and the app preview, both directions. */
-  function setLang(l, persist) {
-    lang = l;
-    var t = T[l];
-    document.documentElement.lang = l;
-    document.title = "HuntersFeeder — " + t.title;
-    document.querySelectorAll("[data-i18n]").forEach(function (el) {
-      var v = t[el.getAttribute("data-i18n")]; if (v) el.textContent = v;
-    });
-    document.querySelectorAll("[data-i18n-aria]").forEach(function (el) {
-      var v = t[el.getAttribute("data-i18n-aria")]; if (v) el.setAttribute("aria-label", v);
-    });
-    pick.value = l;
-    if (persist) put("hf_lang", l);
-    render();
-  }
-  var site = get("hf_lang");
-  if (!T[site]) {
-    var n = (navigator.language || "").slice(0, 2).toLowerCase();
-    site = T[n] ? n : "sl";
-  }
-  pick.addEventListener("change", function () { setLang(pick.value, true); });
-  setLang(site, false);
-  deepLink();
-})();
+} };
 </script>
+<script src="../js/stran.js?v=20261228a" data-base="../"></script>
 </body>
 </html>

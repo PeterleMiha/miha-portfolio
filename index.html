@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <script>if (location.protocol === "http:") location.replace("https:" + location.href.slice(5));</script>
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>HuntersFeeder – Pametna rešitev za sodobne lovce</title>
-<meta name="description" content="HuntersFeeder – pametni krmilnik za divjad. Samodejno krmljenje po urniku in SMS-nadzor od koderkoli. Brez interneta, brez nameščanja aplikacij, brez naročnine.">
+<meta name="description" content="Avtomatska krmilnica za divjad: krmi po urniku in ti piše SMS, ko zmanjka hrane ali baterije. Upravljaš jo s telefonom od koderkoli, brez naročnine.">
 <!-- Search engines: one URL per language (?lang=xx), the canonical follows it.
-     Without ?lang the page is Slovenian for crawlers (see initLang). -->
+     Without ?lang the page is Slovenian for crawlers (js/stran.js, zacetniJezik). -->
 <script>(function(){var l=new URLSearchParams(location.search).get('lang'),ok=['en','hr','it','de'];
 var c=document.createElement('link');c.rel='canonical';c.href='https://huntersfeeder.com/'+(ok.indexOf(l)>-1?'?lang='+l:'');document.head.appendChild(c);})();</script>
 <link rel="alternate" hreflang="sl" href="https://huntersfeeder.com/">
@@ -20,8 +20,10 @@ var c=document.createElement('link');c.rel='canonical';c.href='https://huntersfe
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://huntersfeeder.com/">
 <meta property="og:title" content="HuntersFeeder – Pametna rešitev za sodobne lovce">
-<meta property="og:description" content="Pametni krmilnik za divjad: samodejno krmljenje po urniku in SMS-nadzor od koderkoli. Brez interneta, brez nameščanja aplikacij, brez naročnine.">
-<meta property="og:image" content="https://huntersfeeder.com/Slike/Ozadje.jpeg">
+<meta property="og:description" content="Avtomatska krmilnica za divjad: krmi po urniku in ti piše SMS, ko zmanjka hrane ali baterije. Upravljaš jo s telefonom od koderkoli, brez naročnine.">
+<meta property="og:image" content="https://huntersfeeder.com/Slike/stran/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
 <meta property="og:locale" content="sl_SI">
 <meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">{"@context":"https://schema.org","@graph":[
@@ -30,965 +32,726 @@ var c=document.createElement('link');c.rel='canonical';c.href='https://huntersfe
 <link rel="icon" href="Slike/logo/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="Slike/logo/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="Slike/logo/apple-touch-icon.png">
-<meta name="theme-color" content="#0C110D">
+<meta name="theme-color" content="#0D2414">
+<link rel="preload" as="image" href="vid/uvod.jpg" media="(min-width:821px)">
+<link rel="preload" as="image" href="vid/uvod-m.jpg" media="(max-width:820px)">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;700;800&family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/topbar.css">
-<link rel="stylesheet" href="css/chat.css?v=20261206c">
-<style>
-html{scroll-behavior:smooth}
-/* overflow-x:hidden on both is the fixed-width guarantee: it turns any
-   element that runs wider than the viewport (a too-wide nav, a stray fixed
-   box) into something clipped instead of something that shifts the whole
-   page sideways or invites a horizontal scrollbar. */
-html,body{overflow-x:hidden}
-body{margin:0;background:#0C110D;color:#EFEDE4;font-family:'Instrument Sans',system-ui,sans-serif;-webkit-font-smoothing:antialiased;max-width:100vw}
-a{color:#E9C37B;text-decoration:none}
-a:hover{color:#F5D89E}
-::selection{background:#E9C37B;color:#171204}
-input::placeholder,textarea::placeholder{color:#78826F;opacity:1}
-summary::marker{color:#E9C37B}
-@keyframes fadeUp{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:none}}
-@keyframes floaty{0%,100%{transform:translateY(0)}50%{transform:translateY(-12px)}}
-@keyframes glowPulse{0%,100%{box-shadow:0 4px 20px rgba(233,195,123,.25)}50%{box-shadow:0 4px 34px rgba(233,195,123,.6)}}
-@media (prefers-reduced-motion:reduce){*{animation:none !important;transition:none !important}html{scroll-behavior:auto}}
-/* the fixed bar is taller now; anchors must land below it */
-section[id]{scroll-margin-top:88px !important}
-
-/* ---- Hero H mark (file has glow padding: 198px box ≈ 168px of mark) ---- */
-.hf-mark{display:block;height:198px;width:auto;margin:0 auto 22px;
-  filter:drop-shadow(0 6px 22px rgba(0,0,0,.55));animation:fadeUp .8s ease both}
-@media (max-width:640px){.hf-mark{height:117px;margin-bottom:16px}}
-
-/* ---- FAQ: opens on hover with a mouse, all-at-once by tap on phones ---- */
-@keyframes faqIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
-#faq details[open]>p{animation:faqIn .22s ease}
-#faq details{transition:border-color .2s ease,background .2s ease}
-#faq details[open]{border-color:rgba(233,195,123,0.35) !important}
-
-/* ---- Contact form extras ---- */
-.fm-in{width:100%;box-sizing:border-box;background:#131A15;border:1px solid rgba(255,255,255,0.12);border-radius:12px;
-  padding:14px 16px;color:#EFEDE4;font-size:15.5px;font-family:inherit;outline:none;transition:border-color .2s,box-shadow .2s}
-.fm-in:focus{border-color:#E9C37B;box-shadow:0 0 0 3px rgba(233,195,123,0.15)}
-.fm-row{display:flex;gap:12px;flex-wrap:wrap}
-.fm-row>*{flex:1 1 220px}
-.fm-err{display:none;margin:-6px 4px 0;font-size:13.5px;color:#F0A27A}
-.fm-err.on{display:block}
-.fm-bad{border-color:#F0A27A !important}
-#fmAi{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;cursor:pointer;
-  background:transparent;border:1px solid rgba(233,195,123,0.55);color:#E9C37B;font-family:inherit;
-  font-weight:700;font-size:15.5px;padding:13px 24px;border-radius:999px;transition:background .2s}
-#fmAi:hover{background:rgba(233,195,123,0.1)}
-#fmAi[disabled]{opacity:.6;cursor:wait}
-#fmAi svg{width:18px;height:18px}
-#fmAiOut{display:none;font-size:14px;line-height:1.55;color:#C6CDBF;background:#131A15;
-  border:1px solid rgba(233,195,123,0.25);border-radius:12px;padding:12px 14px}
-#fmAiOut.on{display:block}
-#fmAiOut ul{margin:6px 0 0;padding-left:18px}
-#fmAiOut button{background:none;border:0;padding:0;margin-left:6px;color:#E9C37B;font:inherit;
-  font-weight:700;text-decoration:underline;cursor:pointer}
-/* ---- Floating "app screens" button ---------------------------------------
-   Bottom-LEFT on purpose: bottom-right belongs to the chat widget and
-   bottom-centre to #floatCta, so this is the only free corner.
-   The buzz is one long keyframe that is still for three quarters of its
-   cycle — a phone vibrating in bursts, not a permanently shaking icon.
-   The global prefers-reduced-motion rule above switches both off.        */
-#appDemo{position:fixed;left:22px;bottom:24px;z-index:70;width:56px;height:56px;
-  border-radius:50%;display:flex;align-items:center;justify-content:center;
-  background:#131A15;border:1px solid rgba(233,195,123,0.55);color:#E9C37B;
-  box-shadow:0 10px 26px -8px rgba(0,0,0,0.7);
-  transition:background .25s ease,border-color .25s ease,box-shadow .25s ease}
-#appDemo:hover{background:#1B2419;border-color:#E9C37B;color:#F5D89E;
-  box-shadow:0 12px 32px -8px rgba(0,0,0,0.85)}
-#appDemo:focus-visible{outline:2px solid #E9C37B;outline-offset:3px}
-#appDemo .ph{width:25px;height:25px;display:block;animation:hfBuzz 3.4s ease-in-out infinite}
-#appDemo:hover .ph{animation-play-state:paused}
-#appDemo::before{content:"";position:absolute;inset:-1px;border-radius:50%;
-  border:2px solid #E9C37B;pointer-events:none;animation:hfRing 3.4s ease-out infinite}
-#appDemo .lbl{position:absolute;left:68px;white-space:nowrap;opacity:0;pointer-events:none;
-  background:rgba(10,14,11,0.95);border:1px solid rgba(255,255,255,0.12);color:#EFEDE4;
-  font-size:13.5px;font-weight:600;padding:8px 12px;border-radius:10px;transition:opacity .2s ease}
-#appDemo:hover .lbl,#appDemo:focus-visible .lbl{opacity:1}
-@keyframes hfBuzz{
-  0%,70%,100%{transform:translateX(0) rotate(0)}
-  72%{transform:translateX(-1.5px) rotate(-8deg)}
-  75%{transform:translateX(1.5px) rotate(8deg)}
-  78%{transform:translateX(-1.5px) rotate(-7deg)}
-  81%{transform:translateX(1.5px) rotate(7deg)}
-  84%{transform:translateX(-1px) rotate(-4deg)}
-  87%{transform:translateX(1px) rotate(4deg)}
-  90%{transform:translateX(0) rotate(0)}
-}
-@keyframes hfRing{0%{transform:scale(1);opacity:.5}70%,100%{transform:scale(1.5);opacity:0}}
-@media (max-width:640px){#appDemo{left:16px;bottom:18px;width:50px;height:50px}
-  #appDemo .ph{width:22px;height:22px}}
-/* ---- Floating "gallery" button: same look, one slot higher ---------------- */
-#galDemo{position:fixed;left:22px;bottom:92px;z-index:70;width:56px;height:56px;
-  border-radius:50%;display:flex;align-items:center;justify-content:center;
-  background:#131A15;border:1px solid rgba(233,195,123,0.55);color:#E9C37B;
-  box-shadow:0 10px 26px -8px rgba(0,0,0,0.7);
-  transition:background .25s ease,border-color .25s ease,box-shadow .25s ease}
-#galDemo:hover{background:#1B2419;border-color:#E9C37B;color:#F5D89E;
-  box-shadow:0 12px 32px -8px rgba(0,0,0,0.85)}
-#galDemo:focus-visible{outline:2px solid #E9C37B;outline-offset:3px}
-#galDemo .ph{width:25px;height:25px;display:block}
-#galDemo .lbl{position:absolute;left:68px;white-space:nowrap;opacity:0;pointer-events:none;
-  background:rgba(10,14,11,0.95);border:1px solid rgba(255,255,255,0.12);color:#EFEDE4;
-  font-size:13.5px;font-weight:600;padding:8px 12px;border-radius:10px;transition:opacity .2s ease}
-#galDemo:hover .lbl,#galDemo:focus-visible .lbl{opacity:1}
-@media (max-width:640px){#galDemo{left:16px;bottom:78px;width:50px;height:50px}
-  #galDemo .ph{width:22px;height:22px}}
-/* ---- Message box: clear (X) button, shown while there is text ---- */
-.fm-msgwrap{position:relative}
-.fm-msgwrap textarea{padding-right:44px}
-#fmClear{position:absolute;top:9px;right:9px;width:30px;height:30px;border-radius:50%;border:1px solid rgba(255,255,255,0.14);
-  background:#1B241D;color:#A9B2A4;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;transition:color .2s,border-color .2s}
-#fmClear[hidden]{display:none}
-#fmClear:hover,#fmClear:focus-visible{color:#E9C37B;border-color:#E9C37B;outline:none}
-#fmClear svg{width:14px;height:14px}
-/* ---- "send me news" consent checkbox (unchecked by default) ---- */
-.fm-chk{display:flex;align-items:flex-start;gap:12px;cursor:pointer;font-size:15px;line-height:1.5;color:#C6CDBF;padding:4px 4px 2px}
-.fm-chk input{position:absolute;opacity:0;width:1px;height:1px}
-.fm-box{flex:0 0 22px;width:22px;height:22px;margin-top:1px;border-radius:6px;border:1.5px solid rgba(233,195,123,0.6);background:#131A15;
-  display:flex;align-items:center;justify-content:center;transition:background .15s,border-color .15s}
-.fm-box::after{content:"";width:6px;height:11px;border:solid #171204;border-width:0 2.5px 2.5px 0;transform:rotate(45deg) translate(-1px,-1px);opacity:0}
-.fm-chk input:checked + .fm-box{background:#E9C37B;border-color:#E9C37B}
-.fm-chk input:checked + .fm-box::after{opacity:1}
-.fm-chk input:focus-visible + .fm-box{outline:2px solid #E9C37B;outline-offset:2px}
-/* =====================================================================
-   Sections after the video (2026-11 layout). Type is larger than before:
-   body copy 18px, step/feature titles 24-26px, so the boxes are filled by
-   the words and not by empty space.
-   ===================================================================== */
-.sec{padding:112px 24px}
-.sec-in{max-width:1140px;margin:0 auto}
-.sec-head{text-align:center;max-width:720px;margin:0 auto 60px}
-.kick{font-size:13.5px;letter-spacing:0.22em;text-transform:uppercase;color:#E9C37B;font-weight:600;margin-bottom:16px}
-.h2{font-family:'Bricolage Grotesque',sans-serif;font-weight:800;font-size:clamp(32px,4.4vw,50px);line-height:1.08;letter-spacing:-0.018em;margin:0 0 18px}
-.lead{font-size:clamp(18px,1.6vw,20px);line-height:1.65;color:#B5BEAF;margin:0}
-.note{font-size:16.5px;line-height:1.6;color:#8E9886;margin:22px 0 0;border-left:2px solid rgba(233,195,123,0.45);padding-left:16px}
-.link-arrow{display:inline-flex;align-items:center;gap:8px;font-weight:700;font-size:17px;color:#E9C37B;border-bottom:1px solid rgba(233,195,123,0.4);padding-bottom:2px}
-.link-arrow::after{content:"";width:8px;height:8px;border:solid currentColor;border-width:2px 2px 0 0;transform:rotate(45deg);margin-left:2px}
-.link-arrow:hover{border-bottom-color:#F5D89E}
-@media (max-width:640px){.sec{padding:84px 20px}.sec-head{margin-bottom:42px}}
-
-/* ---- Setup: a real sequence, so a numbered timeline ---------------------- */
-.hw-grid{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:64px;align-items:center;max-width:1040px;margin:0 auto}
-.hw-app{display:flex;flex-direction:column;align-items:center;gap:14px;color:#E9C37B;font-weight:700;font-size:17px;text-decoration:none}
-.hw-app img{width:100%;max-width:320px;height:auto;border-radius:36px;filter:drop-shadow(0 22px 46px rgba(0,0,0,.6));transition:transform .3s ease}
-.hw-app:hover img{transform:translateY(-4px)}
-.steps{list-style:none;margin:0;padding:0;position:relative}
-.steps::before{content:"";position:absolute;left:35px;top:44px;bottom:90px;width:2px;
-  background:linear-gradient(180deg,rgba(233,195,123,.7),rgba(233,195,123,.08))}
-.steps>li{display:grid;grid-template-columns:72px minmax(0,1fr);gap:26px;align-items:start;padding:0 0 46px;position:relative}
-.step-n{width:72px;height:72px;border-radius:50%;display:flex;align-items:center;justify-content:center;
-  font-family:'Bricolage Grotesque',sans-serif;font-weight:800;font-size:34px;color:#171204;
-  background:#E9C37B;box-shadow:0 0 0 8px #10160F,0 10px 30px rgba(233,195,123,.18)}
-.steps h3{font-family:'Bricolage Grotesque',sans-serif;font-weight:700;font-size:clamp(24px,2.6vw,30px);line-height:1.15;margin:12px 0 10px;letter-spacing:-0.01em}
-.steps p{font-size:clamp(17.5px,1.5vw,19px);line-height:1.6;color:#B5BEAF;margin:0;max-width:34em}
-.steps>li.steps-more{display:block;padding:0 0 0 98px}
-@media (max-width:860px){
-  .hw-grid{grid-template-columns:minmax(0,1fr);gap:40px}
-  .hw-app img{max-width:270px}
-}
-@media (max-width:520px){
-  .steps::before{left:25px}
-  .steps>li{grid-template-columns:52px minmax(0,1fr);gap:18px;padding-bottom:36px}
-  .step-n{width:52px;height:52px;font-size:25px;box-shadow:0 0 0 6px #10160F}
-  .steps h3{margin-top:7px}
-  .steps>li.steps-more{padding-left:70px}
-}
-
-/* ---- Features: heading + product render on the left, list on the right --- */
-.feat-wrap{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:72px;align-items:start}
-.feat-side{position:sticky;top:120px}
-.feat-img{margin:34px 0 0;border-radius:24px;overflow:hidden;background:#EEF0F2;border:1px solid rgba(255,255,255,.08)}
-.feat-img img{display:block;width:100%;height:auto}
-.feat-list{list-style:none;margin:0;padding:0}
-.feat-list>li{display:grid;grid-template-columns:56px minmax(0,1fr);gap:22px;padding:30px 0;border-top:1px solid rgba(255,255,255,.09)}
-.feat-list>li:last-child{border-bottom:1px solid rgba(255,255,255,.09)}
-.feat-ic{width:56px;height:56px;border-radius:16px;display:flex;align-items:center;justify-content:center;color:#E9C37B;
-  background:rgba(233,195,123,.08);border:1px solid rgba(233,195,123,.25)}
-.feat-ic svg{width:28px;height:28px}
-.feat-list h3{font-family:'Bricolage Grotesque',sans-serif;font-weight:700;font-size:clamp(22px,2.2vw,26px);line-height:1.2;margin:4px 0 8px}
-.feat-list p{font-size:clamp(17.5px,1.5vw,19px);line-height:1.6;color:#B5BEAF;margin:0}
-.tag{display:inline-block;vertical-align:middle;font-family:'Instrument Sans',sans-serif;font-size:13px;font-weight:700;letter-spacing:.02em;
-  color:#C6CDBF;border:1px solid rgba(255,255,255,.22);border-radius:999px;padding:3px 10px;margin-left:6px;position:relative;top:-2px}
-@media (max-width:900px){.feat-wrap{grid-template-columns:minmax(0,1fr);gap:28px}.feat-side{position:static}.feat-img{max-width:560px}}
-@media (max-width:520px){.feat-list>li{grid-template-columns:46px minmax(0,1fr);gap:16px;padding:24px 0}.feat-ic{width:46px;height:46px;border-radius:13px}.feat-ic svg{width:24px;height:24px}}
-
-/* ---- SMS conversation ---------------------------------------------------- */
-.sms-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:64px;align-items:center}
-.sms-phone-wrap{position:relative;display:flex;justify-content:center}
-.sms-glow{position:absolute;width:460px;height:460px;max-width:100%;top:50%;left:50%;transform:translate(-50%,-50%);
-  background:radial-gradient(circle,rgba(233,195,123,0.14) 0%,rgba(233,195,123,0) 65%);filter:blur(10px)}
-.sms-phone{position:relative;width:340px;max-width:100%;background:#0E140F;border:8px solid #1B241D;border-radius:38px;padding:22px 16px;
-  box-shadow:0 30px 80px rgba(0,0,0,0.55);animation:floaty 7s ease-in-out infinite}
-.sms-top{display:flex;align-items:center;gap:10px;padding-bottom:14px;border-bottom:1px solid rgba(255,255,255,0.07);margin-bottom:14px}
-.sms-av{width:38px;height:38px;border-radius:50%;background:#0C110D;border:1px solid rgba(233,195,123,0.55);display:flex;align-items:center;justify-content:center;flex:0 0 auto}
-.sms-av img{display:block;height:22px;width:auto}
-.sms-name{font-size:15px;font-weight:600}
-.sms-num{font-size:12.5px;color:#78826F}
-.sms-thread{display:flex;flex-direction:column;gap:10px}
-.sms-time{text-align:center;font-size:12px;color:#5E6759}
-.b-me{align-self:flex-end;background:#E9C37B;color:#171204;font-weight:700;font-size:15.5px;padding:10px 15px;border-radius:18px 18px 4px 18px;max-width:80%;letter-spacing:.02em}
-.b-dev{align-self:flex-start;background:#1C2620;color:#E6E9E2;font-size:15px;line-height:1.5;padding:10px 14px;border-radius:18px 18px 18px 4px;max-width:88%;white-space:pre-line;font-variant-numeric:tabular-nums}
-.b-warn{background:rgba(233,195,123,0.08);border:1px solid rgba(233,195,123,0.45);color:#E9C37B}
-.wide-photo{display:block;width:100%;height:440px;object-fit:cover;object-position:center;border-radius:24px;margin-top:88px;border:1px solid rgba(255,255,255,0.07)}
-@media (max-width:860px){.sms-grid{grid-template-columns:minmax(0,1fr);gap:44px}.wide-photo{height:300px;margin-top:64px}}
-
-/* ---- Prices: test series (now), regular (end of year), camera (2027) ------ */
-.prices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;align-items:stretch}
-.price{position:relative;display:flex;flex-direction:column;background:#151D17;border:1px solid rgba(255,255,255,0.09);border-radius:24px;padding:42px 32px 32px}
-.price.hot{background:linear-gradient(180deg,rgba(233,195,123,0.13),rgba(233,195,123,0.03));border-color:rgba(233,195,123,0.6)}
-.badge{position:absolute;top:-14px;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:13px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;
-  padding:6px 15px;border-radius:999px;background:#E9C37B;color:#171204}
-.p-name{display:flex;align-items:center;gap:10px;font-size:19px;font-weight:700;color:#E9C37B;margin-bottom:12px}
-.price:not(.hot) .p-name{color:#B5BEAF}
-.p-val{font-family:'Bricolage Grotesque',sans-serif;font-weight:800;font-size:clamp(40px,4vw,50px);line-height:1;margin-bottom:26px}
-.price:not(.hot) .p-val{color:#C6CDBF}
-.p-val-sm{font-size:clamp(24px,2.3vw,28px);line-height:1.15}
-.p-list{list-style:none;margin:0 0 32px;padding:0;display:flex;flex-direction:column;gap:13px}
-.p-list li{position:relative;padding-left:28px;font-size:17.5px;line-height:1.45;color:#C6CDBF}
-.p-list li::before{content:"";position:absolute;left:2px;top:5px;width:6px;height:11px;border:solid #E9C37B;border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}
-.price:not(.hot) .p-list li{color:#A9B2A4}
-.price:not(.hot) .p-list li::before{border-color:#78826F}
-.btn-gold,.btn-line{margin-top:auto;display:block;text-align:center;font-weight:700;font-size:17px;padding:15px 24px;border-radius:999px;transition:background .25s}
-.btn-gold{background:#E9C37B;color:#171204}
-.btn-gold:hover{background:#F5D89E;color:#171204}
-.btn-line{border:1px solid rgba(233,195,123,0.45);color:#E9C37B}
-.btn-line:hover{background:rgba(233,195,123,0.1)}
-/* the camera model comes next year: same card, deliberately greyed */
-.price.soon{background:repeating-linear-gradient(135deg,#141914 0 14px,#121712 14px 28px);border:1px dashed rgba(255,255,255,0.2);filter:saturate(.25)}
-.price.soon .badge{background:#3A423A;color:#D5DACF;border:1px solid rgba(255,255,255,.18)}
-.price.soon .p-name,.price.soon .p-val{color:#9AA394}
-.price.soon .cam{width:24px;height:24px;flex:0 0 auto}
-.price.soon .btn-line{border-color:rgba(255,255,255,.25);color:#C6CDBF}
-.price.soon .btn-line:hover{background:rgba(255,255,255,.06)}
-@media (max-width:980px){.prices{grid-template-columns:minmax(0,1fr);max-width:520px;margin:0 auto;gap:34px}}
-
-/* ---- Founder ---------------------------------------------------------------- */
-.founder{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,6fr);gap:64px;align-items:center;max-width:1040px}
-.founder img{width:100%;max-width:380px;height:auto;border-radius:24px;border:1px solid rgba(255,255,255,0.08)}
-.sign{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin-top:26px}
-.sign-line{width:34px;height:1px;background:#E9C37B;display:inline-block}
-@media (max-width:820px){.founder{grid-template-columns:minmax(0,1fr);gap:36px}.founder img{max-width:320px}}
-
-/* ---- FAQ ------------------------------------------------------------------------ */
-.faq-list{display:flex;flex-direction:column;gap:12px}
-.faq-list details{background:#151D17;border:1px solid rgba(255,255,255,0.08);border-radius:16px;padding:20px 24px}
-.faq-list summary{cursor:pointer;font-size:clamp(18px,1.7vw,20px);font-weight:600;line-height:1.4}
-.faq-list p{margin:12px 0 0;font-size:clamp(17px,1.5vw,18px);line-height:1.65;color:#B5BEAF}
-</style>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=Instrument+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/stran.css?v=20261228a">
+<link rel="stylesheet" href="css/topbar.css?v=20261228a">
+<link rel="stylesheet" href="css/chat.css?v=20261228a">
+<noscript><style>.tel1,.ust,.zvok,.kpav,.pav{display:none!important}</style></noscript>
+<script>/* The texts in the markup are Slovenian. For the other languages the page waits (2.5 s at most) until js/stran.js has put the visitor's in. */
+(function (d) { var ok = /^(sl|en|hr|it|de)$/, l = new URLSearchParams(location.search).get("lang");
+  if (!ok.test(l || "")) { try { l = localStorage.getItem("hf_lang"); } catch (e) { l = ""; } }
+  if (!ok.test(l || "")) l = /bot|crawl|spider|slurp|inspection|lighthouse|preview|facebookexternalhit/i.test(navigator.userAgent) ? "sl" : (navigator.language || "").slice(0, 2).toLowerCase();
+  if (l !== "sl" && ok.test(l)) { d.classList.add("prevod"); setTimeout(function () { d.classList.remove("prevod"); }, 2500); }
+})(document.documentElement);</script>
 </head>
-<body>
-<script src="js/topbar.js" data-home="1" data-fixed="1"></script>
+<body class="dom">
+<script src="js/topbar.js?v=20261228a" data-home="1" data-share="1"></script>
+<main>
+<section id="vrh" class="v11 v12"><h1 data-i18n="h_1">Krmišče, ki skrbi zase. <span>Ti samo loviš.</span></h1>
+<div class="pl" id="video"><video data-klip muted loop playsinline preload="metadata" poster="vid/uvod.jpg" data-i18n-aria="h_v" aria-label="Pravi posnetki: krmilnica raztrosi koruzo, aplikacija na telefonu, branje SMS, polnjenje soda, baterija"><source media="(max-width:820px)" src="vid/uvod-m.mp4" type="video/mp4"><source src="vid/uvod.mp4" type="video/mp4"></video><script>if (matchMedia("(max-width:820px)").matches) document.currentScript.previousElementSibling.poster = "vid/uvod-m.jpg";</script>
+<button type="button" class="ust" aria-label="Ustavi posnetke"></button><button type="button" class="zvok" aria-pressed="false"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z" fill="currentColor"/><path class="da" d="M15.500 9a4.200 4.200 0 0 1 0 6M18.300 6.500a8 8 0 0 1 0 11"/><path class="ne" d="M16 9.500l5 5M21 9.500l-5 5"/></svg><span>Vklopi zvok</span></button></div>
+<div class="nap"><p class="lead" data-i18n="h_l"><b>Popoln nadzor s telefona.</b> Krmi po urniku, ti pa vse urejaš z SMS-om ali v aplikaciji. Ko zmanjka hrane ali baterije, ti piše. Brez naročnine.</p>
+<div class="gumbi"><a class="g1" href="#kontakt" data-msg="reserve" data-i18n="b_rez">Rezerviraj krmilnico</a><button type="button" class="g2" data-film><svg viewBox="0 0 16 16" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M3 1.5v13l11-6.5z"/></svg> <span data-i18n="b_film">Predvajaj cel video</span></button></div></div>
+<!-- The phone beside the film: js/stran.js switches the classes s0-s4 with the film's seconds. The app and the SMS of the feeder exist in Slovenian and English. -->
+<div class="tel1" aria-hidden="true"><div class="oh"><div class="zs"><div class="sb"><b>17:30</b><i></i><span><svg width="18" height="12" viewBox="0 0 18 12"><path d="M0 8h3v4H0zM5 5.500h3V12H5zM10 3h3v9h-3zM15 0h3v12h-3z" fill="currentColor"/></svg><svg width="26" height="13" viewBox="0 0 26 13"><rect x=".7" y=".7" width="21.600" height="11.600" rx="3.400" fill="none" stroke="currentColor" stroke-width="1.300"/><rect x="2.500" y="2.500" width="16" height="8" rx="1.800" fill="currentColor"/><path d="M24 4.500v4c1-.3 1.500-1.100 1.500-2S25 4.800 24 4.500z" fill="currentColor"/></svg></span></div>
+<div class="ap a0"><img src="Slike/stran/rt.webp" data-en="Slike/stran/rt-en.webp" alt="" width="660" height="1428"><b class="ure">23h59</b><b class="gmb"><span data-i18n="x_stop">USTAVI</span></b></div>
+<div class="ap a1"><img src="Slike/stran/rt-krmi.webp" data-en="Slike/stran/rt-krmi-en.webp" alt="" width="660" height="1428"></div>
+<div class="ap a2"><img src="Slike/stran/rt-stat.webp" data-en="Slike/stran/rt-stat-en.webp" alt="" width="660" height="1428"></div>
+<div class="nit"><div class="gla"><img src="Slike/logo/hf-mark.svg" alt="" width="22" height="28"><b data-i18n="t_ime">Krmilnica</b></div><small class="kdaj" data-i18n="t_danes">Danes 17:30</small><p class="on n1" data-i18n="x_poro">Hranjenje (urnik): 100% 3s<br>Zdravje motorja: 96%<br>Nivo hrane: ZADOSTI<br>Naslednje krmljenje: Cez 24h</p><p class="ja n2" data-i18n="x_hrani">HRANI 3</p><p class="on pise n3"><i></i><i></i><i></i></p><p class="on n4" data-i18n="x_hranim">Hranjenje 3s</p><span class="vno" data-i18n="t_sms">Sporočilo SMS</span></div></div></div>
+<div class="prsms"><span class="ik"><img src="Slike/logo/hf-mark.svg" alt="" width="22" height="28"></span><p><b><span data-i18n="t_ime">Krmilnica</span><small data-i18n="t_zdaj">zdaj</small></b><span data-i18n="x_porok">Hranjenje (urnik): 100% 3s<br>Nivo hrane: ZADOSTI</span></p></div></div>
+<p class="sr" data-i18n="h_sr">Na telefonu: krmilnica ob 17:30 sama nakrmi, nato pride SMS: Hranjenje (urnik): 100% 3s, Nivo hrane: ZADOSTI. Z SMS-om HRANI 3 jo lahko zaženeš tudi sam.</p></section>
 
-<section id="vrh" data-screen-label="Hero" style="position:relative;min-height:100vh;display:flex;align-items:center;justify-content:center;text-align:center;overflow:hidden;padding:130px 24px 90px;box-sizing:border-box">
-  <img src="Slike/Ozadje.jpeg" alt="Divjad ob krmišču HuntersFeeder" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 30%">
-  <div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(8,11,8,0.82) 0%,rgba(8,11,8,0.55) 40%,rgba(12,17,13,0.78) 78%,#0C110D 100%)"></div>
-  <div style="position:relative;max-width:880px;margin:0 auto">
-    <img class="hf-mark" src="Slike/logo/hf-mark-glow.svg" alt="" aria-hidden="true" width="156" height="198">
-    <div data-i18n="h_kick" style="font-size:13px;letter-spacing:0.24em;text-transform:uppercase;color:#E9C37B;font-weight:600;margin-bottom:22px;animation:fadeUp .8s ease .05s both">HuntersFeeder — pametni krmilnik za divjad</div>
-    <h1 style="font-family:'Bricolage Grotesque',sans-serif;font-weight:800;font-size:clamp(42px,6.4vw,74px);line-height:1.04;letter-spacing:-0.02em;margin:0 0 26px;animation:fadeUp .9s ease .15s both">
-      <span data-i18n="h_t1">Krmišče, ki skrbi zase.</span><br>
-      <span data-i18n="h_t2" style="color:#E9C37B">Ti samo loviš.</span>
-    </h1>
-    <p data-i18n="h_sub" style="font-size:clamp(17px,2vw,20px);line-height:1.65;color:#C6CDBF;max-width:640px;margin:0 auto 38px;animation:fadeUp .9s ease .25s both">Samodejno krmljenje po urniku in SMS-nadzor od koderkoli. Brez interneta, brez nameščanja aplikacij, brez naročnine — HuntersFeeder ti javi, ko zmanjka hrane ali baterije.</p>
-    <div style="display:flex;gap:14px;justify-content:center;flex-wrap:wrap;animation:fadeUp .9s ease .35s both">
-      <a href="#kontakt" data-msg="test" data-i18n="h_c1" style="background:#E9C37B;color:#171204;font-weight:700;font-size:16px;padding:15px 32px;border-radius:999px;transition:background .25s,transform .25s" style-hover="background:#F5D89E;color:#171204;transform:translateY(-2px)">Rezerviraj testni kos</a>
-      <a href="#delovanje" data-i18n="h_c2" style="border:1px solid rgba(233,195,123,0.45);color:#E9C37B;font-weight:600;font-size:16px;padding:15px 32px;border-radius:999px;transition:background .25s" style-hover="background:rgba(233,195,123,0.1)">Poglej, kako deluje</a>
-    </div>
-    <div style="display:flex;justify-content:center;flex-wrap:wrap;margin-top:64px;animation:fadeUp .9s ease .5s both">
-      <div style="padding:0 34px">
-        <div data-i18n="st1n" style="font-family:'Bricolage Grotesque',sans-serif;font-weight:700;font-size:26px;color:#E9C37B">1+ mesec</div>
-        <div data-i18n="st1l" style="font-size:14px;color:#9FA89B;margin-top:4px">delovanja na eno polnitev</div>
-      </div>
-      <div style="padding:0 34px;border-left:1px solid rgba(255,255,255,0.14)">
-        <div data-i18n="st2n" style="font-family:'Bricolage Grotesque',sans-serif;font-weight:700;font-size:26px;color:#E9C37B">SMS</div>
-        <div data-i18n="st2l" style="font-size:14px;color:#9FA89B;margin-top:4px">obveščanje in upravljanje</div>
-      </div>
-    </div>
-  </div>
-</section>
+<dl class="st"><div><dt data-i18n="st_1">1 mesec in več</dt><dd data-i18n="st_1d">na eni polnitvi</dd></div><div><dt>SMS</dt><dd data-i18n="st_2d">obveščanje in upravljanje</dd></div><div><dt data-i18n="st_3">Do 7 lovcev</dt><dd data-i18n="st_3d">na eni krmilnici</dd></div></dl>
 
-<section id="video" data-screen-label="Video" style="padding:72px 24px 96px;background:#0C110D;scroll-margin-top:70px">
-  <div style="max-width:900px;margin:0 auto">
-    <div data-reveal="0" style="text-align:center;max-width:680px;margin:0 auto 34px">
-      <div data-i18n="vd_k" style="font-size:13px;letter-spacing:0.24em;text-transform:uppercase;color:#E9C37B;font-weight:600;margin-bottom:16px">Video</div>
-      <h2 data-i18n="vd_t" style="font-family:'Bricolage Grotesque',sans-serif;font-weight:800;font-size:clamp(28px,4vw,42px);line-height:1.12;letter-spacing:-0.015em;margin:0 0 14px">Od paketa do prvega SMS-a</h2>
-      <p data-i18n="vd_s" style="font-size:17px;line-height:1.6;color:#9FA89B;margin:0">V manj kot minuti: razpakiraš, pritrdiš, nastaviš — in krmilnica ti že pošlje SMS.</p>
-    </div>
-    <div data-reveal="80" style="position:relative;border-radius:18px;overflow:hidden;border:1px solid rgba(233,195,123,0.18);box-shadow:0 24px 70px rgba(0,0,0,0.55);background:#000;aspect-ratio:16/9">
-      <video id="hfVideo" controls playsinline preload="metadata" poster="vid/HuntersFeeder.jpg" style="display:block;width:100%;height:100%;object-fit:cover">
-        <source src="vid/HuntersFeeder-720.mp4" type="video/mp4" media="(max-width: 760px)">
-        <source src="vid/HuntersFeeder.mp4" type="video/mp4">
-      </video>
-    </div>
-  </div>
-</section>
+<section id="prednosti" class="sec"><div class="in" data-dia="4000"><div class="gl2"><p class="kick" data-i18n="p_k">Prednosti</p><h2 data-i18n="p_h">Zakaj izbrati HuntersFeeder</h2></div><div class="oder"><div class="kup">
+<figure class="sl on" data-k="0" data-ms="4600"><div class="viz"><img class="bg miz" src="Slike/stran/miza.webp" data-i18n-alt="a_miza" alt="Telefon na mizi" width="1400" height="788" loading="lazy"><div class="msg"><b><span data-i18n="t_ime">Krmilnica</span><span>17:30</span></b><span data-i18n="x_prazno">Hranjenje (urnik): PRESKOCENO<br>Nivo hrane: PRAZNO - dopolni!</span></div><div class="msg m2"><b><span data-i18n="t_ime">Krmilnica</span><span>17:31</span></b><span data-i18n="x_bat">Opozorilo: baterija 19%.</span></div></div><figcaption><h3 data-i18n="p0_h">Zmanjkuje hrane ali baterije?</h3><p class="veli"><span data-i18n="p0_v">Dobiš SMS</span> <svg class="sms-i" viewBox="0 0 64 56" aria-hidden="true"><path d="M8 3h42a7 7 0 0 1 7 7v25a7 7 0 0 1-7 7H27L13 54V42H8a7 7 0 0 1-7-7V10a7 7 0 0 1 7-7z" fill="#2f9e4a"/><path d="M12 15h33M12 23h33M12 31h20" stroke="#fff" stroke-width="4" stroke-linecap="round"/><circle cx="54" cy="10" r="9" fill="#f7893b" stroke="#0c110d" stroke-width="2"/><text x="54" y="14.6" text-anchor="middle" font-size="13" font-weight="800" font-family="Instrument Sans,Arial,sans-serif" fill="#2b1405">1</text></svg></p><p data-i18n="p0_t">Senzor zazna, da koruze ni več. Pri bateriji ti piše, ko pade pod 20 odstotkov.</p></figcaption></figure>
+<figure class="sl" data-k="1" data-ms="4000"><div class="viz"><img class="bg" src="Slike/stran/baterija.webp" data-i18n-alt="a_bat" alt="Baterijo vstavim v ohišje krmilnice" width="1300" height="731" loading="lazy" style="object-position:36% 50%"></div><figcaption><h3 class="mes"><b><i data-i18n="p1_h">1 mesec +</i> <svg class="bat-i " viewBox="0 0 96 48" aria-hidden="true"><rect x="2.5" y="2.5" width="82" height="43" rx="10" fill="#0f1a12" stroke="#EFEDE4" stroke-width="5"/><rect x="87" y="15" width="8" height="18" rx="3" fill="#EFEDE4"/><g fill="#5cc26a"><rect x="10" y="10" width="14" height="28" rx="3"/><rect x="28" y="10" width="14" height="28" rx="3"/><rect x="46" y="10" width="14" height="28" rx="3"/><rect x="64" y="10" width="14" height="28" rx="3"/></g></svg></b><span data-i18n="st_1d">na eni polnitvi</span></h3><p data-i18n="p1_t">Napolniš jo doma prek USB.</p></figcaption></figure>
+<figure class="sl" data-k="2" data-ms="4600"><div class="viz"><div class="graf"><p class="gl"><svg class="kor-i" viewBox="0 0 48 64" aria-hidden="true"><path d="M24 2c9 7 12 17 12 28S31 54 24 58C17 54 12 41 12 30S15 9 24 2z" fill="#f4bd35"/><g fill="#d99a1c"><circle cx="18" cy="12" r="2.3"/><circle cx="24" cy="12" r="2.3"/><circle cx="30" cy="12" r="2.3"/><circle cx="18" cy="19" r="2.3"/><circle cx="24" cy="19" r="2.3"/><circle cx="30" cy="19" r="2.3"/><circle cx="18" cy="26" r="2.3"/><circle cx="24" cy="26" r="2.3"/><circle cx="30" cy="26" r="2.3"/><circle cx="18" cy="33" r="2.3"/><circle cx="24" cy="33" r="2.3"/><circle cx="30" cy="33" r="2.3"/><circle cx="18" cy="40" r="2.3"/><circle cx="24" cy="40" r="2.3"/><circle cx="30" cy="40" r="2.3"/><circle cx="18" cy="47" r="2.3"/><circle cx="24" cy="47" r="2.3"/><circle cx="30" cy="47" r="2.3"/></g><path d="M24 62C10 58 4 44 7 26c7 6 12 16 17 36zM24 62c14-4 20-18 17-36-7 6-12 16-17 36z" fill="#5d9b45"/></svg><b>258 kg</b><span data-i18n="p2_l">v enem letu</span></p><div class="stol" aria-hidden="true"><i style="--v:93%;--n:0"><u></u><s>F</s></i><i style="--v:100%;--n:1"><u></u><s>M</s></i><i style="--v:81%;--n:2"><u></u><s>A</s></i><i style="--v:66%;--n:3"><u></u><s>M</s></i><i style="--v:50%;--n:4"><u></u><s>J</s></i><i style="--v:36%;--n:5"><u></u><s>J</s></i><i style="--v:36%;--n:6"><u></u><s>A</s></i><i style="--v:36%;--n:7"><u></u><s>S</s></i><i style="--v:53%;--n:8"><u></u><s>O</s></i><i style="--v:68%;--n:9"><u></u><s>N</s></i><i style="--v:70%;--n:10"><u></u><s>D</s></i></div></div><div class="lapt"><div><img src="Slike/stran/racun-leto.webp" data-en="Slike/stran/racun-leto-en.webp" data-i18n-alt="a_leto" alt="Spletni račun na računalniku: koliko krme je krmilnica vrgla v zadnjem letu, po mesecih" width="1600" height="1000" loading="lazy"></div></div><div class="tfn"><img src="Slike/stran/app-30.webp" data-en="Slike/stran/app-30-en.webp" data-i18n-alt="a_30" alt="Aplikacija na telefonu: koliko krme je krmilnica vrgla v zadnjih 30 dneh, po dnevih" width="600" height="1298" loading="lazy"></div></div><figcaption><h3 data-i18n="p2_h">Koliko koruze je šlo?</h3><p data-i18n="p2_t">Za 30 dni ali za celo leto, na telefonu in na računalniku.</p></figcaption></figure>
+<figure class="sl" data-k="3" data-ms="8600"><div class="viz"><img class="bg" src="Slike/stran/zrnje.webp" data-i18n-alt="a_zrnje" alt="Koruza pada iz krmilnice" width="1600" height="900" loading="lazy" style="object-position:40% 50%"><div class="nebo" aria-hidden="true"><div class="sk"></div><div class="sgm"><span class="on"><em data-i18n="x_ob">Ob</em> <b class="ura">17:30</b></span><span data-i18n="x_mrak">Zamik od mraka</span></div><div class="pl2"><p class="a"><span class="ura">17:30</span></p><p class="b"><span data-i18n="x_zamik">Zamik</span><b class="zam2">+30 min</b><i><u></u></i></p></div></div><div class="tfn urn"><img src="Slike/stran/rt-krmi.webp" data-en="Slike/stran/rt-krmi-en.webp" data-i18n-alt="a_krmi" alt="Aplikacija: ura krmljenja, zamik od mraka, čas izmeta in širina raztrosa" width="660" height="1428" loading="lazy"><p class="zg" aria-hidden="true"><span data-i18n="x_samo">Samodejno krmljenje ob</span> <b class="ura">17:30</b></p><div class="sk" aria-hidden="true"></div><div class="sgm" aria-hidden="true"><span class="on"><em data-i18n="x_ob">Ob</em> <b class="ura">17:30</b></span><span data-i18n="x_mrak">Zamik od mraka</span></div></div></div><figcaption><h3 data-i18n="p3_h">Ob <em>URI</em> ali ob <em>MRAKU</em></h3><p data-i18n="p3_t">Izbereš točno uro ali pa naj krmljenje sledi mraku skozi vse leto.</p></figcaption></figure>
+<figure class="sl" data-k="4" data-ms="4600"><div class="viz"><ul class="sodi"><li><svg viewBox="0 0 60 123" aria-hidden="true"><clipPath id="s41"><path d="M10 4h40c7 12 7 58 0 70H10C3 62 3 16 10 4z"/></clipPath><g clip-path="url(#s41)"><rect width="60" height="78" fill="#1a41b0"/><rect class="kr" y="45" width="60" height="78" fill="#f4bd35"/><rect y="14" width="60" height="6" fill="#f7893b"/><rect y="57" width="60" height="6" fill="#f7893b"/></g><path d="M10 4h40c7 12 7 58 0 70H10C3 62 3 16 10 4z" fill="none" stroke="#EFEDE4" stroke-width="2.4"/><rect x="7.500" y="72" width="45" height="6.500" rx="2" fill="#1d231e" stroke="#EFEDE4" stroke-width="1.500"/><path d="M13.500 78.500h33L39 99H21z" fill="#e6e9e6"/><path d="M35 78.500h11.500L39 99h-6z" fill="#bfc6c2"/><path d="M41.500 80h8.500v7.500l-6.500 7.500h-3z" fill="#d3d8d5" stroke="#aab2ad" stroke-width=".8"/><path d="M17.500 81.500h9l2 12h-7z" fill="#fff" stroke="#c5cbc7" stroke-width=".8"/><rect x="21.500" y="98" width="17" height="10.500" rx="2.500" fill="#f4f5f3"/><ellipse cx="28.500" cy="103.500" rx="5" ry="2.300" fill="#1b211c"/><g fill="#f4bd35"><circle cx="24" cy="112.500" r="1.500"/><circle cx="29" cy="115" r="1.700"/><circle cx="33.500" cy="112" r="1.500"/><circle cx="21" cy="118" r="1.500"/><circle cx="37" cy="117.500" r="1.600"/><circle cx="30.500" cy="120.500" r="1.500"/></g></svg><b data-i18n="x_i1">Pri jezeru</b></li><li><svg viewBox="0 0 60 123" aria-hidden="true"><clipPath id="s66"><path d="M10 4h40c7 12 7 58 0 70H10C3 62 3 16 10 4z"/></clipPath><g clip-path="url(#s66)"><rect width="60" height="78" fill="#1a41b0"/><rect class="kr" y="28" width="60" height="78" fill="#f4bd35"/><rect y="14" width="60" height="6" fill="#f7893b"/><rect y="57" width="60" height="6" fill="#f7893b"/></g><path d="M10 4h40c7 12 7 58 0 70H10C3 62 3 16 10 4z" fill="none" stroke="#EFEDE4" stroke-width="2.4"/><rect x="7.500" y="72" width="45" height="6.500" rx="2" fill="#1d231e" stroke="#EFEDE4" stroke-width="1.500"/><path d="M13.500 78.500h33L39 99H21z" fill="#e6e9e6"/><path d="M35 78.500h11.500L39 99h-6z" fill="#bfc6c2"/><path d="M41.500 80h8.500v7.500l-6.500 7.500h-3z" fill="#d3d8d5" stroke="#aab2ad" stroke-width=".8"/><path d="M17.500 81.500h9l2 12h-7z" fill="#fff" stroke="#c5cbc7" stroke-width=".8"/><rect x="21.500" y="98" width="17" height="10.500" rx="2.500" fill="#f4f5f3"/><ellipse cx="28.500" cy="103.500" rx="5" ry="2.300" fill="#1b211c"/><g fill="#f4bd35"><circle cx="24" cy="112.500" r="1.500"/><circle cx="29" cy="115" r="1.700"/><circle cx="33.500" cy="112" r="1.500"/><circle cx="21" cy="118" r="1.500"/><circle cx="37" cy="117.500" r="1.600"/><circle cx="30.500" cy="120.500" r="1.500"/></g></svg><b data-i18n="x_i2">Bobrova dolina</b></li><li><svg viewBox="0 0 60 123" aria-hidden="true"><clipPath id="s54"><path d="M10 4h40c7 12 7 58 0 70H10C3 62 3 16 10 4z"/></clipPath><g clip-path="url(#s54)"><rect width="60" height="78" fill="#1a41b0"/><rect class="kr" y="36" width="60" height="78" fill="#f4bd35"/><rect y="14" width="60" height="6" fill="#f7893b"/><rect y="57" width="60" height="6" fill="#f7893b"/></g><path d="M10 4h40c7 12 7 58 0 70H10C3 62 3 16 10 4z" fill="none" stroke="#EFEDE4" stroke-width="2.4"/><rect x="7.500" y="72" width="45" height="6.500" rx="2" fill="#1d231e" stroke="#EFEDE4" stroke-width="1.500"/><path d="M13.500 78.500h33L39 99H21z" fill="#e6e9e6"/><path d="M35 78.500h11.500L39 99h-6z" fill="#bfc6c2"/><path d="M41.500 80h8.500v7.500l-6.500 7.500h-3z" fill="#d3d8d5" stroke="#aab2ad" stroke-width=".8"/><path d="M17.500 81.500h9l2 12h-7z" fill="#fff" stroke="#c5cbc7" stroke-width=".8"/><rect x="21.500" y="98" width="17" height="10.500" rx="2.500" fill="#f4f5f3"/><ellipse cx="28.500" cy="103.500" rx="5" ry="2.300" fill="#1b211c"/><g fill="#f4bd35"><circle cx="24" cy="112.500" r="1.500"/><circle cx="29" cy="115" r="1.700"/><circle cx="33.500" cy="112" r="1.500"/><circle cx="21" cy="118" r="1.500"/><circle cx="37" cy="117.500" r="1.600"/><circle cx="30.500" cy="120.500" r="1.500"/></g></svg><b data-i18n="x_i3">Severni klanec</b></li></ul><div class="lapt"><div><img src="Slike/stran/racun.webp" data-en="Slike/stran/racun-en.webp" data-i18n-alt="a_racun" alt="Spletni račun: baterija, signal in krma za tri krmilnice" width="1600" height="1003" loading="lazy"></div></div><div class="tfn"><img src="Slike/stran/rt-naprave.webp" data-en="Slike/stran/rt-naprave-en.webp" data-i18n-alt="a_nap" alt="Seznam krmilnic v računu na telefonu" width="660" height="1428" loading="lazy"></div></div><figcaption><h3 data-i18n="p4_h">Vse krmilnice na enem mestu</h3><p data-i18n="p4_t">Račun na huntersfeeder.com je brezplačen. Odpreš ga na telefonu ali na računalniku.</p></figcaption></figure>
+<figure class="sl" data-k="5" data-ms="4600"><div class="viz t"><img class="bg" src="Slike/stran/pisarna.webp" data-i18n-alt="a_pis" alt="V pisarni preberem SMS krmilnice" width="1600" height="900" loading="lazy" style="object-position:50% 42%"><div class="tfn os"><img src="Slike/stran/osebe.webp" data-en="Slike/stran/osebe-en.webp" data-i18n-alt="a_oseb" alt="Aplikacija: seznam oseb. Lastnik in dva lovca imajo polni nadzor, dva samo prejemata obvestila." width="748" height="1617" loading="lazy"></div></div><figcaption><h3 data-i18n="p5_h">Obveščeni ste vsi, ki krmite</h3><p data-i18n="p5_t">Dodaš do šest lovcev. Eni imajo polni nadzor, drugi samo prejemajo obvestila.</p></figcaption></figure>
+</div></div><div class="zav"><button type="button" data-na="0" data-i18n="z0">Obvestilo SMS</button><button type="button" data-na="1" data-i18n="z1">Baterija</button><button type="button" data-na="2" data-i18n="z2">Pregled krme</button><button type="button" data-na="3" data-i18n="z3">Urnik</button><button type="button" data-na="4" data-i18n="z4">Več krmilnic</button><button type="button" data-na="5" data-i18n="z5">Več lovcev</button><button type="button" class="pav" aria-label="Ustavi menjavanje"></button></div><p class="gps" data-i18n="p_gps">V preizkusu: lokacija krmilnice in SMS, če jo kdo premakne.</p></div></section>
 
-<section id="namestitev" data-screen-label="Namestitev" class="sec" style="background:#10160F">
-  <div class="sec-in">
-    <div class="sec-head" data-reveal="0">
-      <div data-i18n="hw_k" class="kick">Namestitev</div>
-      <h2 data-i18n="hw_h" class="h2">Pritrdiš. Nastaviš. Deluje.</h2>
-    </div>
-    <div class="hw-grid">
-      <ol class="steps">
-        <li data-reveal="0">
-          <span class="step-n" aria-hidden="true">1</span>
-          <div>
-            <h3 data-i18n="hw1t">Napolni in poveži</h3>
-            <p data-i18n="hw1d">Napolni baterijo, vstavi svojo SIM kartico in nasuj krmo v sod.</p>
-          </div>
-        </li>
-        <li data-reveal="80">
-          <span class="step-n" aria-hidden="true">2</span>
-          <div>
-            <h3 data-i18n="hw2t">Nastavi prek WiFi</h3>
-            <p data-i18n="hw2d">Poveži telefon na WiFi »HuntersFeeder Nastavitve« – aplikacija se odpre sama. Vpiši svojo številko in nastavi urnik.</p>
-          </div>
-        </li>
-        <li data-reveal="160">
-          <span class="step-n" aria-hidden="true">3</span>
-          <div>
-            <h3 data-i18n="hw3t">Pozabi na skrbi</h3>
-            <p data-i18n="hw3d">Naprava krmi sama in ti po SMS-u javi, ko zmanjka krme ali baterije.</p>
-          </div>
-        </li>
-        <li class="steps-more" data-reveal="200">
-          <a href="manual.html#prvi-zagon" class="link-arrow"><span data-i18n="hw_man">Podrobna navodila za prvi zagon</span></a>
-        </li>
-      </ol>
-      <a class="hw-app" data-reveal="120" href="app/index.html">
-        <img src="Slike/Aplikacija.webp" width="390" height="844" alt="Aplikacija HuntersFeeder: baterija, signal, količina krme in naslednje krmljenje" loading="lazy">
-        <span data-i18n="hw_app">Poglej aplikacijo →</span>
-      </a>
-    </div>
-  </div>
-</section>
+<section id="namestitev" class="sec alt"><div class="in"><div class="gl2"><p class="kick" data-i18n="n_k">Namestitev</p><h2 data-i18n="n_h">Kako jo postaviš</h2></div><ol class="ko" data-lebdi>
+<li><button type="button" class="ks" data-film="15.46" data-nav="korak-5"><img src="Slike/stran/ka-koruza.webp" data-i18n-alt="n1_a" alt="Koruza v modrem sodu" width="780" height="1080" loading="lazy"><video src="vid/korak1.mp4" muted loop playsinline preload="none" tabindex="-1" aria-hidden="true"></video><span class="st1">1</span><span class="ig"><svg viewBox="0 0 16 16" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M3 1.5v13l11-6.5z"/></svg> <span data-i18n="n_gl">Poglej</span></span></button><div><h3 data-i18n="n1_h">Koruza v sod</h3><p data-i18n="n1_t">Krmilnica ostane na pokrovu. Ko sod zapreš in obrneš, je na dnu.</p></div></li>
+<li><button type="button" class="ks" data-film="16.8" data-nav="korak-1"><img src="Slike/stran/ka-trak.webp" data-i18n-alt="n2_a" alt="Oranžen trak z zategovalnikom drži sod na drevesu" width="780" height="1080" loading="lazy"><video src="vid/korak2.mp4" muted loop playsinline preload="none" tabindex="-1" aria-hidden="true"></video><span class="st1">2</span><span class="ig"><svg viewBox="0 0 16 16" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M3 1.5v13l11-6.5z"/></svg> <span data-i18n="n_gl">Poglej</span></span></button><div><h3 data-i18n="n2_h">Sod na drevo</h3><p data-i18n="n2_t">Zadošča trak z zategovalnikom. Obesi ga nad doseg divjadi.</p></div></li>
+<li><button type="button" class="ks" data-film="18.6" data-nav="korak-2"><img src="Slike/stran/ka-baterija.webp" data-i18n-alt="n3_a" alt="Pokrov baterije na krmilnici zaprem" width="780" height="1080" loading="lazy"><video src="vid/korak3.mp4" muted loop playsinline preload="none" tabindex="-1" aria-hidden="true"></video><span class="st1">3</span><span class="ig"><svg viewBox="0 0 16 16" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M3 1.5v13l11-6.5z"/></svg> <span data-i18n="n_gl">Poglej</span></span></button><div><h3 data-i18n="n3_h">Baterija in kartica SIM</h3><p data-i18n="n3_t">Vstaviš svojo kartico, priklopiš baterijo in zapreš pokrov.</p></div></li>
+<li><button type="button" class="ks" data-film="21.4" data-nav="korak-7"><img src="Slike/stran/ka-telefon.webp" data-i18n-alt="n4_a" alt="Aplikacija krmilnice na telefonu pred drevesom" width="780" height="1080" loading="lazy"><video src="vid/korak4.mp4" muted loop playsinline preload="none" tabindex="-1" aria-hidden="true"></video><span class="st1">4</span><span class="ig"><svg viewBox="0 0 16 16" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M3 1.5v13l11-6.5z"/></svg> <span data-i18n="n_gl">Poglej</span></span></button><div><h3 data-i18n="n4_h">Ura in količina</h3><p data-i18n="n4_t">Določiš ju na telefonu. Krmilnico s kodo povežeš s svojim računom.</p></div></li>
+</ol><p class="nav"><a class="pov" href="manual.html#prvi-zagon" data-i18n="n_man">Podrobna navodila za prvi zagon</a></p></div></section>
 
-<section id="prednosti" data-screen-label="Prednosti" class="sec" style="background:#0C110D">
-  <div class="sec-in feat-wrap">
-    <div class="feat-side" data-reveal="0">
-      <div data-i18n="nav_f" class="kick">Prednosti</div>
-      <h2 data-i18n="ft_h" class="h2">Zakaj lovci izberejo HuntersFeeder</h2>
-      <p data-i18n="ft_s" class="lead">Vse, kar krmišče potrebuje — in nič odvečnega.</p>
-      <figure class="feat-img"><img src="Slike/Slika2.jpeg" width="1536" height="1024" alt="Notranjost krmilnika HuntersFeeder: tiskanina, baterija, SMS, WiFi in ura" loading="lazy"></figure>
-    </div>
-    <ul class="feat-list">
-      <li data-reveal="0">
-        <span class="feat-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="12" rx="3"></rect><path d="M8 17l-3 4v-4"></path></svg></span>
-        <div><h3 data-i18n="f1t">SMS upravljanje</h3><p data-i18n="f1d">Pošlji ukaz s kateregakoli telefona — brez aplikacije in brez interneta.</p></div>
-      </li>
-      <li data-reveal="40">
-        <span class="feat-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg></span>
-        <div><h3 data-i18n="f2t">Krmljenje po urniku</h3><p data-i18n="f2d">Ob izbrani uri ali glede na mrak — naprava krmi sama, vsak dan.</p></div>
-      </li>
-      <li data-reveal="80">
-        <span class="feat-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5L21.5 20h-19z"></path><path d="M12 10v4"></path><circle cx="12" cy="17" r="0.4"></circle></svg></span>
-        <div><h3 data-i18n="f3t">Pametna opozorila</h3><p data-i18n="f3d">SMS, ko je hrane malo ali baterija prazna. Nič več praznih voženj do krmišča.</p></div>
-      </li>
-      <li data-reveal="0">
-        <span class="feat-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="8" width="16" height="8" rx="2"></rect><rect x="19.5" y="10.5" width="2" height="3" rx="0.8"></rect><rect x="5" y="10.5" width="7" height="3" rx="0.8" fill="currentColor" stroke="none"></rect></svg></span>
-        <div><h3 data-i18n="f5t">1+ mesec baterije</h3><p data-i18n="f5d">Li-ion baterija (približno 12 Ah) zdrži več tednov tudi ob pogostem krmljenju.</p></div>
-      </li>
-      <li data-reveal="40">
-        <span class="feat-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="9" r="3.5"></circle><path d="M3.5 19c0-3 2.5-4.5 5.5-4.5s5.5 1.5 5.5 4.5"></path><circle cx="16.5" cy="9.5" r="2.8"></circle><path d="M17.5 14.8c2 .5 3.5 1.9 3.5 4.2"></path></svg></span>
-        <div><h3 data-i18n="f6t">Več uporabnikov</h3><p data-i18n="f6d">Cela lovska družina lahko upravlja in spremlja isto napravo.</p></div>
-      </li>
-      <li data-reveal="80">
-        <span class="feat-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6-5.2-6-10a6 6 0 1 1 12 0c0 4.8-6 10-6 10z"></path><circle cx="12" cy="11" r="2.2"></circle></svg></span>
-        <div><h3><span data-i18n="f4t">GPS lokacija</span> <span class="tag" data-i18n="f4tag">v preizkusu</span></h3><p data-i18n="f4d">Lokacija krmilnice in SMS, če jo kdo premakne. Funkcija je še v preizkusu.</p></div>
-      </li>
-    </ul>
-  </div>
-</section>
+<section class="srna ozka"><img src="Slike/stran/srna2.webp" data-i18n-alt="a_srna" alt="Srna v gozdu, v ozadju krmilnica na drevesu" width="1800" height="482" loading="lazy"><div><div class="in"><h2 data-i18n="sr_h">Manj praznih voženj. <span>Več časa za lov.</span></h2></div></div></section>
 
-<section data-screen-label="Pasica" style="position:relative;height:380px;overflow:hidden;display:flex;align-items:center;justify-content:center;text-align:center">
-  <img src="Slike/Slika1.jpeg" alt="Srnjad ob krmišču" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 35%">
-  <div style="position:absolute;inset:0;background:linear-gradient(180deg,#0C110D 0%,rgba(12,17,13,0.35) 30%,rgba(12,17,13,0.45) 70%,#0C110D 100%)"></div>
-  <h3 data-i18n="bd_t" data-reveal="0" style="position:relative;font-family:'Bricolage Grotesque',sans-serif;font-weight:700;font-size:clamp(30px,4.4vw,50px);margin:0;padding:0 24px;text-shadow:0 2px 24px rgba(0,0,0,0.6)">Manj praznih voženj. Več časa za lov.</h3>
-</section>
+<section id="delovanje" class="sec"><div class="in smsg"><div><div class="gl2"><p class="kick" data-i18n="s_k">Delovanje</p><h2 data-i18n="s_h">Vse urediš z enim SMS-om</h2><p class="lead" data-i18n="s_l">Napišeš INFO in krmilnica ti odgovori. Napišeš HRANI 3 in krmi tri sekunde. Deluje s katerimkoli telefonom, tudi s staro Nokio. Poleg tebe jo lahko uporablja še do šest lovcev.</p></div><p class="opo" data-i18n="s_o">Odgovor na INFO je tu skrajšan. Poročilo po krmljenju vklopiš v nastavitvah.</p><a class="pov" href="manual.html#sms" data-i18n="s_vsi">Vsi SMS ukazi</a></div>
+<div class="ipo"><p class="sr" data-i18n="s_sr">Primer pogovora. Ti: INFO. Krmilnica: Bat 91%, Omr A1 100%, Hrana ZADOSTI, Avto DA cez 5h14m. Ti: HRANI 3. Krmilnica: Hranjenje 3s. Hranjenje (SMS): 100% 3s, Zdravje motorja: 96%, Nivo hrane: ZADOSTI, Naslednje krmljenje: Cez 5h.</p>
+<div class="ip" id="klepet" aria-hidden="true"><div class="ekr"><div class="vrh1"><b>12:16</b><span><svg width="18" height="12" viewBox="0 0 18 12"><path d="M0 8h3v4H0zM5 5.500h3V12H5zM10 3h3v9h-3zM15 0h3v12h-3z"/></svg><svg width="26" height="13" viewBox="0 0 26 13"><rect x=".7" y=".7" width="21.600" height="11.600" rx="3.500" fill="none" stroke="currentColor" stroke-width="1.400"/><rect x="2.600" y="2.600" width="15" height="7.800" rx="1.800"/><rect x="23.600" y="4" width="2.200" height="5" rx="1"/></svg></span></div><div class="glv"><i>‹</i><span class="av"><img src="Slike/logo/hf-mark.svg" alt="" width="22" height="28"></span><b data-i18n="t_ime">Krmilnica</b></div><div class="pog"></div><div class="vnos"><p><span class="vp"></span><u></u><em data-i18n="t_sms">Sporočilo SMS</em></p><span class="poslji"><svg width="18" height="18" viewBox="0 0 18 18"><path d="M2 15.800 16.500 9 2 2.200l2 5.500L11 9l-7 1.300z" fill="currentColor"/></svg></span></div><div class="tip"></div></div></div>
+<button type="button" class="kpav" aria-label="Ustavi pogovor"></button></div></div></section>
 
-<section id="delovanje" data-screen-label="SMS demo" class="sec" style="background:#0C110D">
-  <div class="sec-in sms-grid">
-    <div data-reveal="0">
-      <div data-i18n="nav_h" class="kick">Delovanje</div>
-      <h2 data-i18n="sm_h" class="h2">Vse urediš z enim SMS-om</h2>
-      <p data-i18n="sm_s" class="lead">Primer pogovora z napravo — tako preprosto je. Deluje s katerimkoli telefonom, tudi s staro Nokio.</p>
-      <p data-i18n="sm_n" class="note">Ukazi so prikazani kot primer. Naprava lahko deluje tudi povsem samodejno po urniku, brez SMS-ov.</p>
-      <a href="manual.html#sms" class="link-arrow" style="margin-top:22px"><span data-i18n="sm_all">Vsi SMS ukazi</span></a>
-    </div>
-    <div class="sms-phone-wrap">
-      <div class="sms-glow"></div>
-      <div data-reveal="100" class="sms-phone">
-        <div class="sms-top">
-          <div class="sms-av"><img src="Slike/logo/hf-mark.svg" alt="" width="17" height="22"></div>
-          <div><div class="sms-name">HuntersFeeder</div><div class="sms-num">+386 41 435 803</div></div>
-        </div>
-        <div class="sms-thread">
-          <div class="sms-time">17:02</div>
-          <div data-i18n="sm_b1" class="b-me">INFO</div>
-          <div data-i18n="sm_b2" class="b-dev">Bat 87%
-Sig 80%
-Hrana ZADOSTI
-Avto DA cez 5h14m, zadnje pred 18h</div>
-          <div data-i18n="sm_b3" class="b-me">HRANI</div>
-          <div data-i18n="sm_b4" class="b-dev">Hranjenje 5s</div>
-          <div class="sms-time">19:44</div>
-          <div data-i18n="sm_b5" class="b-dev b-warn">Hranjenje (urnik): PRESKOCENO
-Nivo hrane: PRAZNO - dopolni!</div>
-        </div>
-      </div>
-    </div>
-  </div>
-  <div class="sec-in">
-    <img data-reveal="100" src="Slike/Slika3.jpeg" alt="Polnjenje soda, aplikacija HuntersFeeder na telefonu in krmilnica, ki izmeče krmo" class="wide-photo" loading="lazy">
-  </div>
-</section>
+<section id="razvoj" class="sec alt nast" data-tece="2000"><div class="rob"><div class="in gh"><div class="gl2"><p class="kick" data-i18n="r_k">Razvoj</p><h2 data-i18n="r_h">Od prve tiskanine do krmilnice v gozdu</h2><p class="lead" data-i18n="r_l">Prave slike z moje mize in iz gozda. Pritisni na sliko, da jo povečaš.</p></div></div>
+<ul class="in izd"><li><button type="button" class="gs" aria-label="Povečaj: Prehod na nov modem"><img src="Slike/stran/mpcie.webp" alt="Prehod na nov modem" width="1200" height="1005" loading="lazy"><span data-i18n="g_modem">Prehod na nov modem</span></button></li><li><button type="button" class="gs" aria-label="Povečaj: Prva skupna plošča"><img src="Slike/stran/vezje.webp" alt="Prva skupna plošča" width="1200" height="1127" loading="lazy"><span data-i18n="g_plosca">Prva skupna plošča</span></button></li><li><button type="button" class="gs" aria-label="Povečaj: Nova baterija"><img src="Slike/stran/bat.webp" alt="Nova baterija" width="1000" height="841" loading="lazy"><span data-i18n="g_bat">Nova baterija</span></button></li><li><button type="button" class="gs" aria-label="Povečaj: Zadnja vezja pod mikroskopom"><img src="Slike/stran/mikroskop.webp" alt="Zadnja vezja pod mikroskopom" width="1200" height="1600" loading="lazy"><span data-i18n="g_zadnja">Zadnja vezja pod mikroskopom</span></button></li></ul>
+<div class="in vec"><h3 data-i18n="r_v">Od načrta do gozda</h3><div class="kr2"><button type="button" class="pre" aria-label="Prejšnja slika"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4 7 12l8 8" stroke-width="2.4"/></svg></button><button type="button" class="nas" aria-label="Naslednja slika"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 4 8 8-8 8" stroke-width="2.4"/></svg></button><button type="button" class="pav" aria-label="Ustavi premikanje slik"></button></div></div></div>
+<div class="drs" tabindex="0" role="region" data-i18n-aria="r_a" aria-label="Slike razvoja"><button type="button" class="gs" aria-label="Povečaj: Prve tiskanine"><img src="Slike/stran/stara.webp" alt="Prve tiskanine" width="1000" height="792" loading="lazy"><span data-i18n="g_prve">Prve tiskanine</span></button><button type="button" class="gs" aria-label="Povečaj: Ena prvih različic ohišja"><img src="Slike/stran/stari1.webp" alt="Ena prvih različic ohišja" width="1300" height="975" loading="lazy"><span data-i18n="g_ohis">Ena prvih različic ohišja</span></button><button type="button" class="gs" aria-label="Povečaj: Škatla neuspelih 3D-tiskov"><img src="Slike/stran/skatla.webp" alt="Škatla neuspelih 3D-tiskov" width="1600" height="978" loading="lazy"><span data-i18n="g_skatla">Škatla neuspelih 3D-tiskov</span></button><button type="button" class="gs ris" aria-label="Povečaj: Načrt: prerez ohišja"><img src="Slike/stran/prerez.webp" alt="Načrt: prerez ohišja" width="1200" height="721" loading="lazy"><span data-i18n="g_prerez">Načrt: prerez ohišja</span></button><button type="button" class="gs ris" aria-label="Povečaj: Načrt: ploščice senzorja"><img src="Slike/stran/senzor.webp" alt="Načrt: ploščice senzorja" width="788" height="827" loading="lazy"><span data-i18n="g_senzor">Načrt: ploščice senzorja</span></button><button type="button" class="gs" aria-label="Povečaj: Natisnjeni deli ohišja"><img src="Slike/stran/deli1.webp" alt="Natisnjeni deli ohišja" width="1400" height="989" loading="lazy"><span data-i18n="g_deli">Natisnjeni deli ohišja</span></button><button type="button" class="gs pok" aria-label="Povečaj: Aplikacija danes"><img src="Slike/stran/app.webp" data-en="Slike/stran/app-en.webp" alt="Aplikacija danes" width="600" height="1298" loading="lazy"><span data-i18n="g_app">Aplikacija danes</span></button><button type="button" class="gs" aria-label="Povečaj: Krmilnica na pokrovu soda"><img src="Slike/stran/kns.webp" alt="Krmilnica na pokrovu soda" width="1200" height="720" loading="lazy"><span data-i18n="g_sod">Krmilnica na pokrovu soda</span></button><button type="button" class="gs" aria-label="Povečaj: Krmljenje: koruza leti iz izmeta"><img src="Slike/stran/zrnje.webp" alt="Krmljenje: koruza leti iz izmeta" width="1600" height="900" loading="lazy"><span data-i18n="g_izmet">Krmljenje: koruza leti iz izmeta</span></button><button type="button" class="gs" aria-label="Povečaj: Krmilnica na drevesu"><img src="Slike/stran/miha.webp" alt="Krmilnica na drevesu" width="900" height="1200" loading="lazy"><span data-i18n="g_drevo">Krmilnica na drevesu</span></button></div>
+<p class="nav"><a class="pov" href="galerija/index.html" data-i18n="r_g">Celotna galerija razvoja</a></p></section>
 
-<section id="cena" data-screen-label="Cena" class="sec" style="background:#10160F">
-  <div class="sec-in">
-    <div class="sec-head" data-reveal="0">
-      <div data-i18n="nav_p" class="kick">Cena</div>
-      <h2 data-i18n="pr_h" class="h2">Cena brez presenečenj</h2>
-      <p data-i18n="pr_s" class="lead">Brez naročnine. Brez skritih stroškov. Samo naprava in tvoja SIM kartica.</p>
-    </div>
-    <div class="prices">
-      <div data-reveal="0" class="price hot">
-        <div data-i18n="p1bg" class="badge">Na voljo zdaj</div>
-        <div data-i18n="p1n" class="p-name">Testna serija</div>
-        <div data-i18n="p1p" class="p-val">170–250 €</div>
-        <ul class="p-list">
-          <li data-i18n="p1a">Na voljo takoj</li>
-          <li data-i18n="p1b">Omejeno število kosov</li>
-          <li data-i18n="p1c">Neposredna podpora razvijalca</li>
-        </ul>
-        <a href="#kontakt" data-msg="test" data-i18n="p1cta" class="btn-gold">Rezerviraj testni kos</a>
-      </div>
-      <div data-reveal="80" class="price">
-        <div data-i18n="p2n" class="p-name">Redna prodaja</div>
-        <div data-i18n="p2p" class="p-val">250–350 €</div>
-        <ul class="p-list">
-          <li data-i18n="p2a">Predvidoma konec leta</li>
-          <li data-i18n="p2b">Končna izvedba izdelka</li>
-          <li data-i18n="p2c">Polna garancija</li>
-        </ul>
-        <a href="#kontakt" data-msg="offer" data-i18n="p2cta" class="btn-line">Obvesti me, ko bo na voljo</a>
-      </div>
-      <div data-reveal="160" class="price soon">
-        <div data-i18n="p3bg" class="badge">Prihaja 2027</div>
-        <div class="p-name"><svg class="cam" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-2.5h6L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.2" r="3.6"/></svg><span data-i18n="p3n">Z vgrajeno kamero</span></div>
-        <div data-i18n="p3p" class="p-val p-val-sm">Cena bo znana ob predstavitvi</div>
-        <ul class="p-list">
-          <li data-i18n="p3a">Kamera vgrajena v krmilnico</li>
-          <li data-i18n="p3b">Vidiš, katera divjad prihaja na krmišče</li>
-          <li data-i18n="p3c">Vse funkcije osnovnega modela</li>
-        </ul>
-        <a href="#kontakt" data-msg="camera" data-i18n="p3cta" class="btn-line">Obvesti me o kameri</a>
-      </div>
-    </div>
-  </div>
-</section>
+<section id="cena" class="sec"><div class="in"><div class="gl2"><p class="kick" data-i18n="c_k">Cena</p><h2 data-i18n="c_h">Cena brez presenečenj</h2><p class="lead" data-i18n="c_l">Brez naročnine in brez skritih stroškov.</p></div>
+<div class="cen"><div class="glav"><figure><img src="Slike/stran/kns.webp" data-i18n-alt="a_sod" alt="Krmilnica na pokrovu modrega soda" width="1200" height="720" loading="lazy"><figcaption data-i18n="c_sod">Sod ni v ceni</figcaption></figure><div><h3 data-i18n="c1_h">Redna prodaja</h3><p class="eur" data-i18n="c1_e">250–350&nbsp;€</p><p class="op" data-i18n="c1_o">okvirna cena</p><ul><li><svg class="krm-i" viewBox="0 0 64 64" aria-hidden="true"><path d="M5.600 41h52.800L56 64H8z" fill="#1a41b0"/><path d="M46 41h12.400L56 64H45z" fill="#13328c"/><ellipse cx="32" cy="41.600" rx="27.400" ry="13" fill="#9aa39d"/><ellipse cx="32" cy="39.400" rx="27" ry="13.200" fill="#141b16"/><ellipse cx="32" cy="36.400" rx="24.800" ry="11.400" fill="#2c3630"/><g stroke="#16261a" stroke-width="1.300" stroke-linejoin="round"><path d="M40 13.500l6.500-3.500 8 6.500-.6 18-10-6z" fill="#c3cac6"/><path d="M24.800 15 13.600 37.500c.4 5 9 7.700 19 7.700s19-2.700 19.400-7.700L41 15z" fill="#f4f6f4"/></g><path d="M41 15.600l10.400 22c-.4 3.600-5.600 6-12.600 6.900L36 18z" fill="#cdd4d0"/><g stroke="#16261a" stroke-width="1.300" stroke-linejoin="round"><path d="M21.500 19l-7.600 5.500-1.700 14.500 7.300-6.300z" fill="#fff"/><path d="M24.200 6.200v9c0 2.200 3.900 3.700 8.700 3.700s8.700-1.500 8.700-3.700v-9z" fill="#dfe4e1"/><ellipse cx="32.900" cy="6" rx="8.700" ry="3.700" fill="#fff"/></g><path d="M25.300 11.300c1.900 1.300 4.700 2 8 2.100v3c-3.300-.1-6.100-.8-8-2z" fill="#141b16"/><circle cx="21" cy="43.300" r="1.700" fill="#e9edea" stroke="#16261a" stroke-width=".8"/><circle cx="46.500" cy="42.300" r="1.700" fill="#e9edea" stroke="#16261a" stroke-width=".8"/></svg><span data-i18n="c1_a">Ena krmilnica</span></li><li><svg class="bat-i tem" viewBox="0 0 96 48" aria-hidden="true"><rect x="2.5" y="2.5" width="82" height="43" rx="10" fill="#0f1a12" stroke="#EFEDE4" stroke-width="5"/><rect x="87" y="15" width="8" height="18" rx="3" fill="#EFEDE4"/><g fill="#5cc26a"><rect x="10" y="10" width="14" height="28" rx="3"/><rect x="28" y="10" width="14" height="28" rx="3"/><rect x="46" y="10" width="14" height="28" rx="3"/><rect x="64" y="10" width="14" height="28" rx="3"/></g></svg><span data-i18n="c1_b">Ena baterija</span></li></ul><a class="g1" href="#kontakt" data-msg="offer" data-i18n="c1_g">Obvesti me, ko bo na voljo</a></div></div>
+<div class="tes"><div class="zam" aria-hidden="true"><img src="Slike/stran/deli1.webp" alt="" width="1400" height="989" loading="lazy"><p>170–250&nbsp;€</p></div><h3 data-i18n="c2_h">Testna serija</h3><p class="pas pk" data-i18n="c2_p">RAZPRODANO</p></div>
+<div class="kmr"><h3><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-2.5h6L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.2" r="3.6"/></svg><span data-i18n="c3_h">Z vgrajeno kamero</span></h3><p data-i18n="c3_t">Vidiš, katera divjad prihaja na krmišče. V pripravi, cena bo znana ob predstavitvi.</p><a class="g2" href="#kontakt" data-msg="camera" data-i18n="c3_g">Obvesti me o kameri</a></div></div>
+<dl class="dej"><div><dt data-i18n="d1">Baterija</dt><dd data-i18n="d1t">1 mesec in več. Polniš jo prek USB.</dd></div><div><dt data-i18n="d2">Sod in trak</dt><dd data-i18n="d2t">Uporabiš svoja. Gre na vsak sod z ravnim dnom, ne pa na druge krmilne sisteme.</dd></div><div><dt data-i18n="d3">Kartica SIM</dt><dd data-i18n="d3t">Tvoja.</dd></div><div><dt data-i18n="d4">Slab signal</dt><dd data-i18n="d4t">Urnik teče naprej. SMS pride, ko je signal spet na voljo.</dd></div></dl></div></section>
 
-<section id="onas" data-screen-label="Ustanovitelj" class="sec" style="background:#0C110D">
-  <div class="sec-in founder">
-    <div data-reveal="0" style="text-align:center">
-      <img src="Slike/Ustanovitelj.jpeg" alt="Miha Peterle, ustanovitelj HuntersFeeder, s krmilnico v gozdu" width="720" height="900" loading="lazy">
-    </div>
-    <div data-reveal="80">
-      <div data-i18n="fo_k" class="kick">Ustanovitelj</div>
-      <h2 data-i18n="fo_h" class="h2">Kdo stoji za HuntersFeederjem</h2>
-      <p data-i18n="fo_b" class="lead" style="color:#C6CDBF">Sem Miha Peterle, magistrski študent elektrotehnike. HuntersFeeder sem razvil sam — od vezja do programske opreme — iz strasti do elektronike in narave. Vsak kos sestavim in testiram osebno, zato za njim tudi osebno stojim.</p>
-      <div class="sign">
-        <span class="sign-line"></span>
-        <span style="font-weight:700;font-size:18px">Miha Peterle</span>
-        <span data-i18n="fo_r" style="font-size:16px;color:#8E9886">ustanovitelj in razvijalec</span>
-      </div>
-    </div>
-  </div>
-</section>
+<section id="onas" class="sec alt"><div class="in kdo"><div><img src="Slike/stran/miha.webp" data-i18n-alt="a_miha" alt="Miha Peterle, ustanovitelj HuntersFeeder, s krmilnico v gozdu" width="900" height="1200" loading="lazy"></div><div><p class="kick" data-i18n="o_k">Ustanovitelj</p><h2 data-i18n="o_h">Kdo stoji za HuntersFeederjem</h2><p class="lead" data-i18n="o_t">Sem Miha Peterle, magistrski študent elektrotehnike. HuntersFeeder sem razvil sam, od vezja do programske opreme, iz strasti do elektronike in narave. Vsak kos sestavim in testiram osebno, zato za njim tudi osebno stojim.</p><p class="pod"><b>Miha Peterle</b> <span data-i18n="o_r">ustanovitelj in razvijalec</span></p></div></div></section>
 
-<section id="faq" data-screen-label="FAQ" class="sec" style="background:#10160F">
-  <div class="sec-in" style="max-width:820px">
-    <div class="sec-head" data-reveal="0">
-      <div data-i18n="nav_q" class="kick">Vprašanja</div>
-      <h2 data-i18n="fq_h" class="h2">Pogosta vprašanja</h2>
-    </div>
-    <div data-reveal="60" class="faq-list">
-      <details><summary data-i18n="q1">Ali deluje tudi brez signala?</summary>
-        <p data-i18n="a1">Da. Urnik je shranjen v napravi, zato krmljenje poteka tudi brez signala. SMS obvestila prispejo, ko je signal spet na voljo.</p></details>
-      <details><summary data-i18n="q2">Koliko časa zdrži baterija?</summary>
-        <p data-i18n="a2">Ocenjujemo več kot mesec dni na eno polnitev; odvisno je od signala in pogostosti krmljenja. Terenske meritve še potekajo.</p></details>
-      <details><summary data-i18n="q3">Kakšno SIM kartico potrebujem?</summary>
-        <p data-i18n="a3">Katerokoli z omogočenimi SMS — podatkovni paket ni potreben. Plačaš le SMS-e, ki jih naprava pošlje. Najbolj zanesljivo deluje na omrežju A1 (npr. HoT) ali Telekom Slovenije.</p></details>
-      <details><summary data-i18n="q4">Kako vem, da je zalogovnik prazen?</summary>
-        <p data-i18n="a4">Senzor na dnu soda zazna, ko krme zmanjka, in naprava ti samodejno pošlje SMS.</p></details>
-      <details><summary data-i18n="q5">Lahko napravo upravlja več ljudi?</summary>
-        <p data-i18n="a5">Da — poleg lastnika še do 6 oseb, vsaka s svojimi pravicami. Idealno za lovske družine.</p></details>
-      <details><summary data-i18n="q7">Bo na voljo tudi krmilnica s kamero?</summary>
-        <p data-i18n="a7">Da. Krmilnica z vgrajeno kamero prihaja predvidoma leta 2027. Pusti e-pošto v obrazcu spodaj in obvestimo te, ko bo na voljo.</p></details>
-      <details><summary data-go="kontakt" data-i18n="q6">Kako naročim?</summary>
-        <p data-i18n="a6">Izpolni obrazec spodaj. Na voljo je omejeno število testnih kosov; redna prodaja se začne predvidoma konec leta.</p></details>
-    </div>
-  </div>
-</section>
+<section id="kontakt" class="sec"><div class="in kont"><div><div class="gl2" id="faq"><p class="kick" data-i18n="k_k">Kontakt</p><h2 data-i18n="k_h">Rezerviraj svoj HuntersFeeder</h2><p class="lead" data-i18n="k_l">Pusti podatke in oglasim se ti v 24 urah. Testna serija je razprodana, zato te vpišem na seznam za redno prodajo. Rezervacija je brezplačna in te ne zavezuje.</p></div>
+<form id="hfForm" class="obr" novalidate action="https://formspree.io/f/xyznjgvd" method="POST">
+<input type="hidden" name="_subject" value="HuntersFeeder povpraševanje"><input type="hidden" name="jezik" id="fmLang" value="sl"><input type="text" name="website" id="fmHp" tabindex="-1" autocomplete="off" aria-hidden="true">
+<label for="fmName"><span data-i18n="f_ime">Ime in priimek *</span><input type="text" name="name" id="fmName" required autocomplete="name" aria-describedby="fmNameErr"></label><div class="fm-err" id="fmNameErr" aria-live="polite"></div>
+<label for="fmEmail"><span data-i18n="f_mail">E-pošta *</span><input type="email" name="email" id="fmEmail" required autocomplete="email" aria-describedby="fmEmailErr"></label><div class="fm-err" id="fmEmailErr" aria-live="polite"></div>
+<div class="dvo"><label for="fmPhone"><span data-i18n="f_tel">Telefon (priporočeno)</span><input type="tel" name="phone" id="fmPhone" autocomplete="tel"></label><label for="fmLoc"><span data-i18n="f_kraj">Kraj (priporočeno)</span><input type="text" name="location" id="fmLoc" autocomplete="address-level2"></label></div>
+<div class="fm-spor"><label for="fmMsg"><span data-i18n="f_msg">Sporočilo ali vprašanje</span><textarea name="message" id="fmMsg" rows="4"></textarea></label><button type="button" id="fmClear" hidden aria-label="Izbriši sporočilo" title="Izbriši sporočilo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+<label class="kl" for="fmNews"><input type="checkbox" name="obvestila" id="fmNews" value="DA"><span data-i18n="f_nov">Želim prejemati obvestila o napredku in novostih HuntersFeeder po e-pošti. Odjava kadarkoli.</span></label>
+<div id="fmAiOut" aria-live="polite"></div>
+<button type="button" id="fmAi" class="g2"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg><span data-i18n="f_ai">Popravi besedilo</span></button>
+<button type="submit" class="g1" data-i18n="f_g">Pošlji rezervacijo</button>
+<small data-i18n="f_o">Odgovorim osebno, običajno še isti dan. Kako ravnam s podatki, piše v <a href="zasebnost.html">politiki zasebnosti</a>.</small></form></div>
+<!-- Bambi beside the form (computers only): js/chat.js moves the real conversation in here while the panel is on the screen -->
+<aside class="bam" id="bambi" data-i18n-aria="b_a" aria-label="Bambi, virtualni pomočnik"><svg class="srnjak" viewBox="0 -10 84 70" aria-hidden="true"><ellipse cx="40" cy="57.500" rx="24" ry="2.600" fill="#0006"/><path d="M25 34 28 45 25.500 56M50 35l.5 11-.5 10" class="nz"/><path d="M17 30C17 22 25 18.500 36 18.500 46 18.500 53 19.500 56.500 23.500 59.500 27.500 58 34.500 52 36.600 44 39 30 39.200 23.500 37.800 19.500 36.800 17 34 17 30Z" class="te"/><path d="M24 36.500C32 38.600 45 38.400 52 36.400 49 34.600 41 34.300 33 34.600 29 34.800 26 35.300 24 36.500Z" class="sv"/><ellipse cx="18.600" cy="28.500" rx="3.600" ry="5.200" class="sv"/><path d="M22 33 25.500 45 22.500 56M53 35l.5 11-.5 10" class="ns"/><g class="gv"><path d="M49 26C52 19 55.500 13.500 60 9.500L66.500 12.500C62.500 17.500 59.500 23.500 57.500 30Z" class="te"/><path d="M62.600 5.500C62.900 1.500 62.300-2.500 63.200-7M62.800-.8 66.400-2.800M63-4.600 60.200-6.600M60.600 5.800C60 2 59.200-1.800 59.600-5.600M59.600-1.600 57-2.800" class="ro"/><ellipse cx="59.600" cy="5.400" rx="2.400" ry="5" transform="rotate(-38 59.600 5.400)" class="te"/><path d="M58 8.500C61.500 5.200 67.500 5.600 70.800 8.800L76.200 13.600C77.400 15.400 75.600 17.200 73.400 16.400L66.400 15.600C62 15.200 58.200 12.600 58 8.500Z" class="te"/><circle cx="75.400" cy="14.800" r="1.600" fill="#1c130c"/><circle cx="65.600" cy="10" r="1.200" fill="#1c130c"/></g></svg><div class="okno"><p class="bg1"><span class="lu"></span><b>Bambi</b><small data-i18n="b_s">virtualni pomočnik HuntersFeeder</small></p><div id="bamSlot"></div></div></aside></div></section>
+</main>
+<footer><div class="in"><div><img src="Slike/logo/hf-wordmark.svg" alt="HuntersFeeder" width="180" height="30" loading="lazy"><small>© 2026 HuntersFeeder. <span data-i18n="ftr_r">Vse pravice pridržane.</span></small></div><ul><li><a href="mailto:mihapeterlea@gmail.com">mihapeterlea@gmail.com</a></li><li><a href="tel:+38641435803">+386 41 435 803</a></li><li><a href="manual.html" data-i18n="ftr_m">Priročnik za uporabo</a></li><li><a href="galerija/index.html" data-i18n="ftr_g">Galerija razvoja</a></li><li><a href="posodobitev.html" data-i18n="ftr_u">Posodobitev programa</a></li><li><a href="zasebnost.html" data-i18n="ftr_z">Zasebnost</a></li></ul></div></footer>
+<a class="okr gal" href="galerija/index.html" data-i18n-aria="ftr_g" aria-label="Galerija razvoja"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.4"/><circle cx="8.6" cy="9.4" r="1.7"/><path d="M3.6 17.6l5.2-5.2 3.4 3.4 2.6-2.6 5.6 5.6"/></svg></a><a class="okr apl" href="app/index.html" data-i18n-aria="o_app" aria-label="Poglej aplikacijo"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="2.6"/><path d="M10.4 5.4h3.2M10.9 18.5h2.2"/></svg></a>
+<dialog id="vecja" data-i18n-aria="u_vec" aria-label="Povečana slika"><figure><img id="vs" alt=""><video id="vv" controls playsinline hidden></video><figcaption id="vn"></figcaption></figure><p id="vk" hidden><a class="pov" href="manual.html" data-i18n="u_kor">Navodila za ta korak</a></p><div><button type="button" id="vl" data-i18n-aria="u_prej" aria-label="Prejšnja slika"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4 7 12l8 8" stroke-width="2.4"/></svg></button><button type="button" id="vz" data-i18n="u_zap">Zapri</button><button type="button" id="vd" data-i18n-aria="u_nasl" aria-label="Naslednja slika"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 4 8 8-8 8" stroke-width="2.4"/></svg></button></div></dialog>
+<dialog id="deli" data-i18n-aria="u_deli" aria-label="Deli stran"><p data-i18n="u_hv">Hvala, ker deliš moje trdo delo. To mi veliko pomeni.</p><img src="Slike/qr/qr-huntersfeeder.svg" data-i18n-alt="u_qr" alt="Koda QR za huntersfeeder.com" width="250" height="250" loading="lazy"><small>huntersfeeder.com</small><div><button type="button" class="g1 pos" data-i18n="u_poslji">Deli povezavo</button><button type="button" class="g2 kop" data-i18n="u_kop">Kopiraj povezavo</button><a class="g2 shr" href="Slike/qr/HuntersFeeder-QR.png" download data-i18n="u_shr">Shrani kodo QR</a><button type="button" class="g2 zap" data-i18n="u_zap">Zapri</button></div></dialog>
 
-<section id="kontakt" data-screen-label="Kontakt" style="padding:104px 24px 110px;background:#0C110D;scroll-margin-top:70px">
-  <div style="max-width:640px;margin:0 auto">
-    <div data-reveal="0" style="text-align:center;margin-bottom:40px">
-      <div data-i18n="nav_c" style="font-size:13px;letter-spacing:0.24em;text-transform:uppercase;color:#E9C37B;font-weight:600;margin-bottom:16px">Kontakt</div>
-      <h2 data-i18n="fm_h" style="font-family:'Bricolage Grotesque',sans-serif;font-weight:700;font-size:clamp(30px,4vw,44px);line-height:1.12;margin:0 0 16px">Rezerviraj svoj HuntersFeeder</h2>
-      <p data-i18n="fm_s" style="font-size:17px;line-height:1.6;color:#A9B2A4;margin:0">Pusti podatke in oglasim se ti v 24 urah. Testnih kosov je omejeno število — kdor prej pride, prej melje.</p>
-    </div>
-    <form id="hfForm" novalidate data-reveal="60" action="https://formspree.io/f/xyznjgvd" method="POST" style="background:#10160F;border:1px solid rgba(233,195,123,0.16);border-radius:20px;padding:36px;display:grid;gap:14px">
-      <input type="hidden" name="_subject" value="HuntersFeeder povpraševanje">
-      <input type="hidden" name="jezik" id="fmLang" value="sl">
-      <input type="text" name="website" id="fmHp" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
-      <input type="text" name="name" id="fmName" required autocomplete="name" placeholder="Ime in priimek *" data-i18n-ph="fm_nm" aria-describedby="fmNameErr" class="fm-in">
-      <div class="fm-err" id="fmNameErr" aria-live="polite"></div>
-      <input type="email" name="email" id="fmEmail" required autocomplete="email" placeholder="E-pošta *" data-i18n-ph="fm_em" aria-describedby="fmEmailErr" class="fm-in">
-      <div class="fm-err" id="fmEmailErr" aria-live="polite"></div>
-      <div class="fm-row">
-        <input type="tel" name="phone" id="fmPhone" autocomplete="tel" placeholder="Telefon (priporočeno)" data-i18n-ph="fm_ph" class="fm-in">
-        <input type="text" name="location" id="fmLoc" autocomplete="address-level2" placeholder="Kraj (priporočeno)" data-i18n-ph="fm_lo" class="fm-in">
-      </div>
-      <div class="fm-msgwrap">
-        <textarea name="message" id="fmMsg" rows="5" placeholder="Sporočilo / vprašanje" data-i18n-ph="fm_ms" class="fm-in" style="resize:vertical"></textarea>
-        <button type="button" id="fmClear" hidden aria-label="Izbriši sporočilo" title="Izbriši sporočilo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-      </div>
-      <label class="fm-chk"><input type="checkbox" name="obvestila" id="fmNews" value="DA"><span class="fm-box" aria-hidden="true"></span><span data-i18n="fm_news">Želim prejemati obvestila o napredku in novostih HuntersFeeder po e-pošti. Odjava kadarkoli.</span></label>
-      <div data-i18n="fm_req" style="font-size:13px;color:#78826F;margin:-4px 4px 0">Polja, označena z *, so obvezna.</div>
-      <div id="fmAiOut" aria-live="polite"></div>
-      <button type="button" id="fmAi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg><span data-i18n="fm_ai">Popravi z AI</span></button>
-      <button type="submit" data-i18n="fm_bt" style="width:100%;background:#E9C37B;color:#171204;font-weight:700;font-size:16px;padding:15px 24px;border-radius:999px;border:none;cursor:pointer;font-family:inherit;transition:background .25s,transform .25s" style-hover="background:#F5D89E;transform:translateY(-1px)">Pošlji povpraševanje</button>
-      <div data-i18n="fm_nt" style="text-align:center;font-size:13.5px;color:#78826F">Odgovorim osebno, običajno še isti dan.</div>
-    </form>
-  </div>
-</section>
-
-<footer style="background:#0A0E0B;border-top:1px solid rgba(255,255,255,0.07);padding:44px 24px">
-  <div style="max-width:1140px;margin:0 auto;display:flex;flex-wrap:wrap;gap:24px;align-items:center;justify-content:space-between">
-    <div>
-      <img src="Slike/logo/hf-wordmark-glow.svg" alt="HuntersFeeder" width="166" height="36" style="display:block;height:36px;width:auto;margin-left:-5px">
-      <div style="font-size:13.5px;color:#5E6759;margin-top:8px">© 2026 HuntersFeeder. <span data-i18n="ftr_r">Vse pravice pridržane.</span></div>
-    </div>
-    <div style="display:flex;flex-wrap:wrap;gap:26px;font-size:15px">
-      <a href="mailto:mihapeterlea@gmail.com">mihapeterlea@gmail.com</a>
-      <a href="tel:+38641435803">+386 41 435 803</a>
-      <a href="manual.html" data-i18n="ftr_m">Priročnik za uporabo</a>
-      <a href="galerija/index.html" data-i18n="ftr_g">Galerija razvoja</a>
-      <a href="posodobitev.html" data-i18n="ftr_u">Posodobitev programa</a>
-      <a href="zasebnost.html" data-i18n="ftr_z">Zasebnost</a>
-    </div>
-  </div>
-</footer>
-
-
-  <a id="floatCta" href="#kontakt" style="position:fixed;bottom:24px;left:50%;transform:translate(-50%,200%);z-index:70;background:#E9C37B;color:#171204;font-weight:700;font-size:15px;padding:13px 26px;border-radius:999px;display:flex;align-items:center;gap:8px;transition:transform .5s cubic-bezier(0.34,1.3,0.64,1);animation:glowPulse 2.8s ease-in-out infinite">
-    <span>❤</span><span data-i18n="fl_cta">Zanima me</span>
-  </a>
-  <a id="appDemo" href="app/index.html">
-    <svg class="ph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
-         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <rect x="6" y="2.5" width="12" height="19" rx="2.6"/>
-      <path d="M10.4 5.4h3.2"/><path d="M10.9 18.5h2.2"/>
-    </svg>
-    <span class="lbl" data-i18n="fl_app">Aplikacija</span>
-  </a>
-
-  <!-- Picture (photo with mountains + sun) → the development gallery. Was a
-       camera icon, which read as "this will open my camera". Stacked above
-       #appDemo in the same corner and style, without the buzz. -->
-  <a id="galDemo" href="galerija/index.html">
-    <svg class="ph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
-         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <rect x="3" y="4" width="18" height="16" rx="2.4"/>
-      <circle cx="8.6" cy="9.4" r="1.7"/>
-      <path d="M3.6 17.6l5.2-5.2 3.4 3.4 2.6-2.6 5.6 5.6"/>
-    </svg>
-    <span class="lbl" data-i18n="fl_gal">Galerija</span>
-  </a>
-
-
-
-
-<!-- ==========================================================
-     Vanilla engine — replaces the builder runtime (support.js).
-     Does three jobs: (1) translations, (2) style-hover/style-focus,
-     (3) sticky-nav + scroll reveal + floating CTA.
-     Nothing here calls an external dependency.
-========================================================== -->
 <script>
-(function () {
-  var LANGS = ['sl','en','hr','it','de'];
-  var TITLES = {
-    sl: "HuntersFeeder – Pametna rešitev za sodobne lovce",
-    en: "HuntersFeeder – The smart solution for modern hunters",
-    hr: "HuntersFeeder – Pametno rješenje za moderne lovce",
-    it: "HuntersFeeder – La soluzione intelligente per i cacciatori moderni",
-    de: "HuntersFeeder – Die smarte Lösung für moderne Jäger"
-  };
-  var TR = {
-    en: {
-      f4tag:"in testing", hw_man:"Detailed first-setup guide", sm_all:"All SMS commands", p3bg:"Coming 2027", p3n:"With built-in camera", p3p:"Price announced at launch", p3a:"Camera built into the feeder", p3b:"See which game visits your feeding site", p3c:"Every feature of the base model", p3cta:"Tell me about the camera", q7:"Will there be a feeder with a camera?", a7:"Yes. A feeder with a built-in camera is planned for 2027. Leave your email in the form below and we'll let you know when it's available.",
-      vd_k:"Video", vd_t:"From the box to the first SMS", vd_s:"In under a minute: unpack, mount, set it up — and the feeder is already texting you.",
-      nav_f:"Features", nav_h:"How it works", nav_p:"Price", nav_q:"FAQ", nav_c:"Contact", nav_cta:"Reserve",
-      h_kick:"HuntersFeeder — the smart game feeder", h_t1:"A feeder that runs itself.", h_t2:"You just hunt.",
-      h_sub:"Scheduled feeding and SMS control from anywhere. No internet, no app to install, no subscription — HuntersFeeder texts you when food or battery runs low.",
-      h_c1:"Reserve a test unit", h_c2:"See how it works",
-      st1n:"1+ month", st1l:"on a single charge", st2n:"SMS", st2l:"alerts and control",
-      ft_h:"Why hunters choose HuntersFeeder", ft_s:"Everything a feeding site needs — nothing you don't.",
-      f1t:"SMS control", f1d:"Send a command from any phone — no app, no internet needed.",
-      f2t:"Scheduled feeding", f2d:"At a set time or relative to dusk — it feeds by itself, every day.",
-      f3t:"Smart alerts", f3d:"An SMS when food or battery runs low. No more wasted drives to the feeder.",
-      f4t:"GPS location", f4d:"The feeder's location and an SMS if someone moves it. This feature is still being tested.",
-      f5t:"1+ month battery", f5d:"A Li-ion battery (about 12 Ah) lasts for weeks, even with frequent feeding.",
-      f6t:"Multi-user", f6d:"Your whole hunting party can control and monitor the same device.",
-      bd_t:"Fewer wasted drives. More time hunting.",
-      sm_h:"One text does it all", sm_s:"A sample conversation with the device — it's that simple. Works with any phone, even an old Nokia.",
-      sm_b1:"INFO", sm_b2:"Bat 87%\nSig 80%\nFood ENOUGH\nAuto ON next 5h14m, last 18h ago", sm_b3:"FEED", sm_b4:"Feeding 5s", sm_b5:"Feed (schedule): SKIPPED\nFood level: EMPTY - refill!",
-      sm_n:"Commands shown as an example. The device can also run fully on schedule, no texting needed.",
-      hw_k:"Setup", hw_app:"See the app →", hw_h:"Mount it. Set it. Done.",
-      hw1t:"Charge & load", hw1d:"Charge the battery, insert your SIM card and fill the barrel with feed.",
-      hw2t:"Set up over WiFi", hw2d:"Connect your phone to the “HuntersFeeder Nastavitve” WiFi — the app opens by itself. Enter your number and set the schedule.",
-      hw3t:"Forget about it", hw3d:"It feeds by itself and texts you when feed or battery runs low.",
-      tc_k:"Specifications", tc_h:"Built for the field, not the showroom",
-      sp1l:"Connectivity", sp1v:"LTE Cat-M1 · schedule runs even without signal",
-      sp2l:"Battery", sp2v:"Li-ion 9–12 Ah · 1+ month of operation",
-      sp3l:"Size", sp3v:"200 × 200 × 160 mm",
-      sp4l:"Hopper", sp4v:"Unlimited — any external container",
-      sp5l:"Control", sp5v:"ESP32 · SMS commands + WiFi setup",
-      sp6l:"Housing", sp6v:"Rugged, all-weather build",
-      pr_h:"A price with no surprises", pr_s:"No subscription. No hidden costs. Just the device and your SIM card.", pr_ask:"Price on request",
-      p1n:"Test series", p1p:"€170–250", p1a:"Available now", p1b:"Limited number of units", p1c:"Direct support from the maker", p1cta:"Reserve a test unit", p1bg:"Available now",
-      p2n:"Regular sale", p2p:"€250–350", p2a:"Expected end of year", p2b:"Final product version", p2c:"Full warranty", p2cta:"Notify me when available",
-      fo_k:"Founder", fo_h:"The person behind HuntersFeeder",
-      fo_b:"I'm Miha Peterle, a master's student of electrical engineering. I built HuntersFeeder myself — from the circuit board to the software — out of a passion for electronics and nature. I assemble and test every unit personally, and I stand behind each one.",
-      fo_r:"founder & developer",
-      fq_h:"Frequently asked questions",
-      q1:"Does it work without signal?", a1:"Yes. The schedule is stored on the device, so feeding runs even without GSM signal. SMS alerts arrive once signal returns.",
-      q2:"How long does the battery last?", a2:"We estimate more than a month per charge; it depends on signal and how often it feeds. Field measurements are still under way.",
-      q3:"What SIM card do I need?", a3:"Any SIM with SMS enabled — no data plan needed. You only pay for the texts it sends. It works most reliably on the A1 (e.g. HoT) or Telekom Slovenije network.",
-      q4:"How do I know the hopper is empty?", a4:"A sensor at the bottom of the barrel detects when the feed runs out, and the device sends you an SMS automatically.",
-      q5:"Can several people control it?", a5:"Yes — besides the owner, up to 6 people, each with their own rights. Ideal for hunting clubs.",
-      q6:"How do I order?", a6:"Fill in the form below. Test units are limited; regular sales start around the end of the year.",
-      fm_h:"Reserve your HuntersFeeder", fm_s:"Leave your details and I'll get back to you within 24 hours. Test units are limited — first come, first served.",
-      fm_nm:"Full name *", fm_em:"Email *", fm_ph:"Phone (recommended)", fm_lo:"Town / area (recommended)", fm_ms:"Message / question", fm_news:"Send me email updates about HuntersFeeder progress and news. Unsubscribe anytime.", fm_req:"Fields marked * are required.", fm_ai:"Fix with AI", fm_bt:"Send inquiry", fm_nt:"I reply personally, usually the same day.",
-      ftr_m:"User manual", ftr_r:"All rights reserved.", fl_cta:"I'm interested",
-      fl_app:"App", fl_gal:"Gallery", nav_g:"Gallery", ftr_g:"Development gallery", ftr_u:"Software update", ftr_z:"Privacy"
-    },
-    de: {
-      f4tag:"im Test", hw_man:"Ausführliche Anleitung zur Ersteinrichtung", sm_all:"Alle SMS-Befehle", p3bg:"Kommt 2027", p3n:"Mit eingebauter Kamera", p3p:"Preis zur Markteinführung", p3a:"Kamera im Futterautomaten eingebaut", p3b:"Sehen Sie, welches Wild an die Fütterung kommt", p3c:"Alle Funktionen des Grundmodells", p3cta:"Über die Kamera informieren", q7:"Gibt es auch einen Futterautomaten mit Kamera?", a7:"Ja. Ein Futterautomat mit eingebauter Kamera ist für 2027 geplant. Hinterlassen Sie unten Ihre E-Mail, und wir melden uns, sobald er erhältlich ist.",
-      vd_k:"Video", vd_t:"Vom Paket zur ersten SMS", vd_s:"In weniger als einer Minute: auspacken, montieren, einstellen — und der Futterautomat schickt dir schon eine SMS.",
-      nav_f:"Vorteile", nav_h:"Funktionsweise", nav_p:"Preis", nav_q:"Fragen", nav_c:"Kontakt", nav_cta:"Reservieren",
-      h_kick:"HuntersFeeder — der smarte Wildfütterungsautomat", h_t1:"Ein Futterautomat, der sich selbst versorgt.", h_t2:"Sie jagen einfach.",
-      h_sub:"Fütterung nach Zeitplan und SMS-Steuerung von überall. Kein Internet, keine App-Installation, kein Abo — HuntersFeeder meldet sich, wenn Futter oder Akku zur Neige gehen.",
-      h_c1:"Testgerät reservieren", h_c2:"So funktioniert es",
-      st1n:"1+ Monat", st1l:"mit einer Akkuladung", st2n:"SMS", st2l:"Benachrichtigung und Steuerung",
-      ft_h:"Warum Jäger HuntersFeeder wählen", ft_s:"Alles, was eine Kirrung braucht — und nichts Überflüssiges.",
-      f1t:"SMS-Steuerung", f1d:"Befehl von jedem Handy — ohne App und ohne Internet.",
-      f2t:"Fütterung nach Zeitplan", f2d:"Zu einer festen Uhrzeit oder abhängig von der Dämmerung — er füttert selbstständig, jeden Tag.",
-      f3t:"Smarte Warnungen", f3d:"SMS bei wenig Futter oder schwachem Akku. Keine unnötigen Fahrten mehr.",
-      f4t:"GPS-Ortung", f4d:"Standort des Futterautomaten und eine SMS, wenn ihn jemand bewegt. Diese Funktion wird noch getestet.",
-      f5t:"1+ Monat Akkulaufzeit", f5d:"Ein Li-Ion-Akku (etwa 12 Ah) hält wochenlang, auch bei häufiger Fütterung.",
-      f6t:"Mehrere Nutzer", f6d:"Die ganze Jagdgruppe kann dasselbe Gerät steuern und überwachen.",
-      bd_t:"Weniger Leerfahrten. Mehr Zeit für die Jagd.",
-      sm_h:"Eine SMS genügt", sm_s:"Ein Beispielgespräch mit dem Gerät — so einfach ist es. Funktioniert mit jedem Handy, auch einem alten Nokia.",
-      sm_b1:"INFO", sm_b2:"Bat 87%\nSig 80%\nFood ENOUGH\nAuto ON next 5h14m, last 18h ago", sm_b3:"FEED", sm_b4:"Feeding 5s", sm_b5:"Feed (schedule): SKIPPED\nFood level: EMPTY - refill!",
-      sm_n:"Die Befehle sind ein Beispiel. Das Gerät antwortet auf Slowenisch oder Englisch und kann auch ganz ohne SMS nach Zeitplan arbeiten.",
-      hw_k:"Einrichtung", hw_app:"App ansehen →", hw_h:"Montieren. Einstellen. Läuft.",
-      hw1t:"Laden & befüllen", hw1d:"Akku laden, eigene SIM-Karte einlegen und das Fass mit Futter füllen.",
-      hw2t:"Über WLAN einrichten", hw2d:"Telefon mit dem WLAN „HuntersFeeder Nastavitve“ verbinden — die App öffnet sich von selbst. Nummer eingeben und Zeitplan festlegen.",
-      hw3t:"Und vergessen", hw3d:"Er füttert selbstständig und meldet sich per SMS, wenn Futter oder Akku zur Neige gehen.",
-      tc_k:"Technische Daten", tc_h:"Gebaut fürs Revier, nicht für die Vitrine",
-      sp1l:"Konnektivität", sp1v:"LTE Cat-M1 · Zeitplan läuft auch ohne Netz",
-      sp2l:"Akku", sp2v:"Li-Ion 9–12 Ah · 1+ Monat Laufzeit",
-      sp3l:"Maße", sp3v:"200 × 200 × 160 mm",
-      sp4l:"Behälter", sp4v:"Unbegrenzt — beliebiger externer Behälter",
-      sp5l:"Steuerung", sp5v:"ESP32 · SMS-Befehle + WLAN-Einrichtung",
-      sp6l:"Gehäuse", sp6v:"Robust und wetterfest",
-      pr_h:"Ein Preis ohne Überraschungen", pr_s:"Kein Abo. Keine versteckten Kosten. Nur das Gerät und Ihre SIM-Karte.", pr_ask:"Preis auf Anfrage",
-      p1n:"Testserie", p1p:"170–250 €", p1a:"Sofort verfügbar", p1b:"Begrenzte Stückzahl", p1c:"Direkter Support vom Entwickler", p1cta:"Testgerät reservieren", p1bg:"Jetzt verfügbar",
-      p2n:"Regulärer Verkauf", p2p:"250–350 €", p2a:"Voraussichtlich Ende des Jahres", p2b:"Finale Produktversion", p2c:"Volle Garantie", p2cta:"Benachrichtigen Sie mich",
-      fo_k:"Gründer", fo_h:"Wer hinter HuntersFeeder steht",
-      fo_b:"Ich bin Miha Peterle, Masterstudent der Elektrotechnik. HuntersFeeder habe ich komplett selbst entwickelt — von der Platine bis zur Software — aus Leidenschaft für Elektronik und Natur. Jedes Gerät baue und teste ich persönlich, und dafür stehe ich mit meinem Namen.",
-      fo_r:"Gründer & Entwickler",
-      fq_h:"Häufige Fragen",
-      q1:"Funktioniert es ohne Empfang?", a1:"Ja. Der Zeitplan ist im Gerät gespeichert, die Fütterung läuft auch ohne GSM-Signal. SMS-Meldungen kommen, sobald wieder Empfang besteht.",
-      q2:"Wie lange hält der Akku?", a2:"Wir schätzen mehr als einen Monat pro Ladung; das hängt vom Signal und der Häufigkeit der Fütterung ab. Feldmessungen laufen noch.",
-      q3:"Welche SIM-Karte brauche ich?", a3:"Jede SIM-Karte mit aktivierter SMS-Funktion — kein Datentarif nötig. Sie zahlen nur die gesendeten SMS. Am zuverlässigsten läuft er im Netz von A1 (z. B. HoT) oder Telekom Slovenije.",
-      q4:"Woher weiß ich, dass der Behälter leer ist?", a4:"Ein Sensor am Boden des Fasses erkennt, wenn das Futter ausgeht, und das Gerät schickt Ihnen automatisch eine SMS.",
-      q5:"Können mehrere Personen steuern?", a5:"Ja — neben dem Besitzer bis zu 6 Personen, jede mit eigenen Rechten. Ideal für Jagdgesellschaften.",
-      q6:"Wie bestelle ich?", a6:"Füllen Sie das Formular unten aus. Testgeräte sind begrenzt; der reguläre Verkauf startet voraussichtlich Ende des Jahres.",
-      fm_h:"Reservieren Sie Ihren HuntersFeeder", fm_s:"Hinterlassen Sie Ihre Daten — ich melde mich innerhalb von 24 Stunden. Testgeräte sind begrenzt.",
-      fm_nm:"Vor- und Nachname *", fm_em:"E-Mail *", fm_ph:"Telefon (empfohlen)", fm_lo:"Ort (empfohlen)", fm_ms:"Nachricht / Frage", fm_news:"Ich möchte per E-Mail über Fortschritte und Neuigkeiten von HuntersFeeder informiert werden. Abmeldung jederzeit.", fm_req:"Mit * markierte Felder sind Pflichtfelder.", fm_ai:"Mit KI verbessern", fm_bt:"Anfrage senden", fm_nt:"Ich antworte persönlich, meist noch am selben Tag.",
-      ftr_m:"Handbuch", ftr_r:"Alle Rechte vorbehalten.", fl_cta:"Ich habe Interesse",
-      fl_app:"App", fl_gal:"Galerie", nav_g:"Galerie", ftr_g:"Entwicklungsgalerie", ftr_u:"Software-Update", ftr_z:"Datenschutz"
-    },
-    it: {
-      f4tag:"in prova", hw_man:"Guida dettagliata alla prima configurazione", sm_all:"Tutti i comandi SMS", p3bg:"In arrivo nel 2027", p3n:"Con fotocamera integrata", p3p:"Prezzo annunciato al lancio", p3a:"Fotocamera integrata nella mangiatoia", p3b:"Vedi quale selvaggina visita il punto di foraggiamento", p3c:"Tutte le funzioni del modello base", p3cta:"Avvisami per la fotocamera", q7:"Ci sarà anche una mangiatoia con fotocamera?", a7:"Sì. Una mangiatoia con fotocamera integrata è prevista per il 2027. Lascia la tua email nel modulo qui sotto e ti avviseremo quando sarà disponibile.",
-      vd_k:"Video", vd_t:"Dalla scatola al primo SMS", vd_s:"In meno di un minuto: apri, monti, imposti — e il distributore ti manda già un SMS.",
-      nav_f:"Vantaggi", nav_h:"Come funziona", nav_p:"Prezzo", nav_q:"Domande", nav_c:"Contatto", nav_cta:"Prenota",
-      h_kick:"HuntersFeeder — la mangiatoia intelligente per la selvaggina", h_t1:"La mangiatoia che si gestisce da sola.", h_t2:"Tu pensa solo a cacciare.",
-      h_sub:"Alimentazione programmata e controllo via SMS ovunque tu sia. Niente internet, nessuna app da installare, niente abbonamento — HuntersFeeder ti avvisa quando mangime o batteria si esauriscono.",
-      h_c1:"Prenota un'unità di prova", h_c2:"Scopri come funziona",
-      st1n:"1+ mese", st1l:"con una sola carica", st2n:"SMS", st2l:"avvisi e controllo",
-      ft_h:"Perché i cacciatori scelgono HuntersFeeder", ft_s:"Tutto ciò che serve a un punto di foraggiamento — niente di superfluo.",
-      f1t:"Controllo via SMS", f1d:"Invia un comando da qualsiasi telefono — senza app né internet.",
-      f2t:"Alimentazione programmata", f2d:"A un orario fisso o in base al tramonto — alimenta da sola, ogni giorno.",
-      f3t:"Avvisi intelligenti", f3d:"Un SMS quando mangime o batteria scarseggiano. Basta viaggi inutili.",
-      f4t:"Posizione GPS", f4d:"La posizione della mangiatoia e un SMS se qualcuno la sposta. La funzione è ancora in prova.",
-      f5t:"Batteria 1+ mese", f5d:"Una batteria Li-ion (circa 12 Ah) dura settimane, anche con alimentazioni frequenti.",
-      f6t:"Multi-utente", f6d:"Tutta la squadra di caccia può controllare e monitorare lo stesso dispositivo.",
-      bd_t:"Meno viaggi a vuoto. Più tempo per la caccia.",
-      sm_h:"Basta un SMS", sm_s:"Un esempio di conversazione con il dispositivo — è così semplice. Funziona con qualsiasi telefono, anche un vecchio Nokia.",
-      sm_b1:"INFO", sm_b2:"Bat 87%\nSig 80%\nFood ENOUGH\nAuto ON next 5h14m, last 18h ago", sm_b3:"FEED", sm_b4:"Feeding 5s", sm_b5:"Feed (schedule): SKIPPED\nFood level: EMPTY - refill!",
-      sm_n:"I comandi sono un esempio. Il dispositivo risponde in sloveno o in inglese e può funzionare anche solo a orario, senza SMS.",
-      hw_k:"Installazione", hw_app:"Guarda l\'app →", hw_h:"Lo fissi. Lo imposti. Funziona.",
-      hw1t:"Carica e riempi", hw1d:"Ricarica la batteria, inserisci la tua SIM e riempi il bidone di mangime.",
-      hw2t:"Configura via WiFi", hw2d:"Collega il telefono alla rete WiFi «HuntersFeeder Nastavitve» — l'app si apre da sola. Inserisci il tuo numero e imposta gli orari.",
-      hw3t:"E dimenticatene", hw3d:"Alimenta da sola e ti avvisa via SMS quando finiscono mangime o batteria.",
-      tc_k:"Specifiche", tc_h:"Costruito per il bosco, non per la vetrina",
-      sp1l:"Connettività", sp1v:"LTE Cat-M1 · il programma funziona anche senza segnale",
-      sp2l:"Batteria", sp2v:"Li-ion 9–12 Ah · 1+ mese di autonomia",
-      sp3l:"Dimensioni", sp3v:"200 × 200 × 160 mm",
-      sp4l:"Serbatoio", sp4v:"Illimitato — qualsiasi contenitore esterno",
-      sp5l:"Elettronica", sp5v:"ESP32 · comandi SMS + configurazione WiFi",
-      sp6l:"Corpo", sp6v:"Robusto, per ogni condizione meteo",
-      pr_h:"Un prezzo senza sorprese", pr_s:"Nessun abbonamento. Nessun costo nascosto. Solo il dispositivo e la tua SIM.", pr_ask:"Prezzo su richiesta",
-      p1n:"Serie di prova", p1p:"170–250 €", p1a:"Disponibile subito", p1b:"Unità limitate", p1c:"Supporto diretto dello sviluppatore", p1cta:"Prenota un'unità di prova", p1bg:"Disponibile ora",
-      p2n:"Vendita regolare", p2p:"250–350 €", p2a:"Prevista per fine anno", p2b:"Versione definitiva del prodotto", p2c:"Garanzia completa", p2cta:"Avvisami quando disponibile",
-      fo_k:"Fondatore", fo_h:"Chi c'è dietro HuntersFeeder",
-      fo_b:"Sono Miha Peterle, studente magistrale di ingegneria elettrica. Ho costruito HuntersFeeder da solo — dal circuito al software — per passione verso l'elettronica e la natura. Assemblo e collaudo personalmente ogni unità, e ne rispondo in prima persona.",
-      fo_r:"fondatore e sviluppatore",
-      fq_h:"Domande frequenti",
-      q1:"Funziona senza segnale?", a1:"Sì. Il programma è salvato nel dispositivo, quindi l'alimentazione continua anche senza segnale GSM. Gli SMS arrivano appena torna il segnale.",
-      q2:"Quanto dura la batteria?", a2:"Stimiamo oltre un mese per carica; dipende dal segnale e dalla frequenza delle alimentazioni. Le misure sul campo sono ancora in corso.",
-      q3:"Che SIM serve?", a3:"Qualsiasi SIM con SMS attivi — non serve un piano dati. Paghi solo gli SMS inviati. Funziona in modo più affidabile sulla rete A1 (es. HoT) o Telekom Slovenije.",
-      q4:"Come so che il serbatoio è vuoto?", a4:"Un sensore sul fondo del bidone rileva quando il mangime finisce e il dispositivo ti invia un SMS automaticamente.",
-      q5:"Possono controllarlo in più persone?", a5:"Sì — oltre al proprietario, fino a 6 persone, ognuna con i propri permessi. Ideale per le riserve di caccia.",
-      q6:"Come ordino?", a6:"Compila il modulo qui sotto. Le unità di prova sono limitate; la vendita regolare inizia verso fine anno.",
-      fm_h:"Prenota il tuo HuntersFeeder", fm_s:"Lascia i tuoi dati e ti risponderò entro 24 ore. Le unità di prova sono limitate.",
-      fm_nm:"Nome e cognome *", fm_em:"Email *", fm_ph:"Telefono (consigliato)", fm_lo:"Località (consigliato)", fm_ms:"Messaggio / domanda", fm_news:"Desidero ricevere via email aggiornamenti e novità su HuntersFeeder. Disiscrizione in qualsiasi momento.", fm_req:"I campi contrassegnati con * sono obbligatori.", fm_ai:"Correggi con l'IA", fm_bt:"Invia richiesta", fm_nt:"Rispondo personalmente, di solito in giornata.",
-      ftr_m:"Manuale d'uso", ftr_r:"Tutti i diritti riservati.", fl_cta:"Mi interessa",
-      fl_app:"App", fl_gal:"Galleria", nav_g:"Galleria", ftr_g:"Galleria dello sviluppo", ftr_u:"Aggiornamento software", ftr_z:"Privacy"
-    },
-    hr: {
-      f4tag:"u testiranju", hw_man:"Detaljne upute za prvo pokretanje", sm_all:"Sve SMS naredbe", p3bg:"Stiže 2027.", p3n:"S ugrađenom kamerom", p3p:"Cijena će biti poznata na predstavljanju", p3a:"Kamera ugrađena u hranilicu", p3b:"Vidiš koja divljač dolazi na hranilište", p3c:"Sve funkcije osnovnog modela", p3cta:"Obavijesti me o kameri", q7:"Hoće li biti hranilica s kamerom?", a7:"Da. Hranilica s ugrađenom kamerom planirana je za 2027. Ostavi e-mail u obrascu ispod i javit ćemo ti kad bude dostupna.",
-      vd_k:"Video", vd_t:"Od paketa do prvog SMS-a", vd_s:"Za manje od minute: raspakiraš, pričvrstiš, podesiš — i hranilica ti već šalje SMS.",
-      nav_f:"Prednosti", nav_h:"Kako radi", nav_p:"Cijena", nav_q:"Pitanja", nav_c:"Kontakt", nav_cta:"Rezerviraj",
-      h_kick:"HuntersFeeder — pametna hranilica za divljač", h_t1:"Hranilica koja se brine sama za sebe.", h_t2:"Ti samo lovi.",
-      h_sub:"Automatsko hranjenje po rasporedu i SMS upravljanje s bilo kojeg mjesta. Bez interneta, bez instaliranja aplikacija, bez pretplate — HuntersFeeder ti javi kad ponestane hrane ili baterije.",
-      h_c1:"Rezerviraj testni primjerak", h_c2:"Pogledaj kako radi",
-      st1n:"1+ mjesec", st1l:"rada na jedno punjenje", st2n:"SMS", st2l:"obavijesti i upravljanje",
-      ft_h:"Zašto lovci biraju HuntersFeeder", ft_s:"Sve što hranilište treba — ništa suvišno.",
-      f1t:"SMS upravljanje", f1d:"Pošalji naredbu s bilo kojeg telefona — bez aplikacije i interneta.",
-      f2t:"Hranjenje po rasporedu", f2d:"U zadano vrijeme ili prema sumraku — hrani sama, svaki dan.",
-      f3t:"Pametna upozorenja", f3d:"SMS kad je hrane malo ili je baterija prazna. Nema više praznih vožnji.",
-      f4t:"GPS lokacija", f4d:"Lokacija hranilice i SMS ako je netko pomakne. Funkcija se još testira.",
-      f5t:"1+ mjesec baterije", f5d:"Li-ion baterija (oko 12 Ah) traje tjednima, čak i uz često hranjenje.",
-      f6t:"Više korisnika", f6d:"Cijela lovačka družina može upravljati istim uređajem.",
-      bd_t:"Manje praznih vožnji. Više vremena za lov.",
-      sm_h:"Sve rješavaš jednim SMS-om", sm_s:"Primjer razgovora s uređajem — toliko je jednostavno. Radi s bilo kojim telefonom, čak i sa starom Nokiom.",
-      sm_b1:"INFO", sm_b2:"Bat 87%\nSig 80%\nFood ENOUGH\nAuto ON next 5h14m, last 18h ago", sm_b3:"FEED", sm_b4:"Feeding 5s", sm_b5:"Feed (schedule): SKIPPED\nFood level: EMPTY - refill!",
-      sm_n:"Naredbe su prikazane kao primjer. Uređaj odgovara na slovenskom ili engleskom i može raditi potpuno samostalno po rasporedu, bez SMS-ova.",
-      hw_k:"Postavljanje", hw_app:"Pogledaj aplikaciju →", hw_h:"Pričvrstiš. Postaviš. Radi.",
-      hw1t:"Napuni i poveži", hw1d:"Napuni bateriju, umetni svoju SIM karticu i napuni bačvu hranom.",
-      hw2t:"Postavi preko WiFi-ja", hw2d:"Spoji telefon na WiFi »HuntersFeeder Nastavitve« — aplikacija se otvori sama. Upiši svoj broj i postavi raspored.",
-      hw3t:"Zaboravi na brige", hw3d:"Hrani sama i javi ti SMS-om kad nestane hrane ili baterije.",
-      tc_k:"Specifikacije", tc_h:"Građen za teren, ne za vitrinu",
-      sp1l:"Povezivost", sp1v:"LTE Cat-M1 · raspored radi i bez signala",
-      sp2l:"Baterija", sp2v:"Li-ion 9–12 Ah · 1+ mjesec rada",
-      sp3l:"Dimenzije", sp3v:"200 × 200 × 160 mm",
-      sp4l:"Spremnik", sp4v:"Neograničen — bilo koja vanjska posuda",
-      sp5l:"Upravljanje", sp5v:"ESP32 · SMS naredbe + WiFi postavke",
-      sp6l:"Kućište", sp6v:"Robusno, za sve vremenske uvjete",
-      pr_h:"Cijena bez iznenađenja", pr_s:"Bez pretplate. Bez skrivenih troškova. Samo uređaj i tvoja SIM kartica.", pr_ask:"Cijena na upit",
-      p1n:"Testna serija", p1p:"170–250 €", p1a:"Dostupno odmah", p1b:"Ograničen broj primjeraka", p1c:"Izravna podrška razvijatelja", p1cta:"Rezerviraj testni primjerak", p1bg:"Dostupno sada",
-      p2n:"Redovna prodaja", p2p:"250–350 €", p2a:"Očekivano krajem godine", p2b:"Konačna izvedba proizvoda", p2c:"Puno jamstvo", p2cta:"Obavijesti me kad bude dostupno",
-      fo_k:"Osnivač", fo_h:"Tko stoji iza HuntersFeedera",
-      fo_b:"Ja sam Miha Peterle, student diplomskog studija elektrotehnike. HuntersFeeder sam izradio sam — od pločice do softvera — iz strasti prema elektronici i prirodi. Svaki primjerak osobno sastavim i testiram, i osobno stojim iza njega.",
-      fo_r:"osnivač i razvijatelj",
-      fq_h:"Česta pitanja",
-      q1:"Radi li bez signala?", a1:"Da. Raspored je pohranjen u uređaju, pa hranjenje radi i bez GSM signala. SMS obavijesti stižu čim se signal vrati.",
-      q2:"Koliko traje baterija?", a2:"Procjenjujemo više od mjesec dana po punjenju; ovisi o signalu i učestalosti hranjenja. Terenska mjerenja još traju.",
-      q3:"Kakvu SIM karticu trebam?", a3:"Bilo koju s omogućenim SMS-om — podatkovni paket nije potreban. Plaćaš samo poslane SMS-ove. Najpouzdanije radi na mreži A1 (npr. HoT) ili Telekom Slovenije.",
-      q4:"Kako znam da je spremnik prazan?", a4:"Senzor na dnu bačve prepozna kad hrana nestane i uređaj ti automatski pošalje SMS.",
-      q5:"Može li upravljati više ljudi?", a5:"Da — uz vlasnika još do 6 osoba, svaka sa svojim ovlastima. Idealno za lovačka društva.",
-      q6:"Kako naručiti?", a6:"Ispuni obrazac u nastavku. Testni primjerci su ograničeni; redovna prodaja kreće predvidivo krajem godine.",
-      fm_h:"Rezerviraj svoj HuntersFeeder", fm_s:"Ostavi podatke i javit ću se u roku 24 sata. Testnih primjeraka je ograničen broj.",
-      fm_nm:"Ime i prezime *", fm_em:"Email *", fm_ph:"Telefon (preporučeno)", fm_lo:"Mjesto (preporučeno)", fm_ms:"Poruka / pitanje", fm_news:"Želim primati obavijesti o napretku i novostima HuntersFeedera e-poštom. Odjava u bilo kojem trenutku.", fm_req:"Polja označena s * su obavezna.", fm_ai:"Popravi s AI", fm_bt:"Pošalji upit", fm_nt:"Odgovaram osobno, obično isti dan.",
-      ftr_m:"Priručnik", ftr_r:"Sva prava pridržana.", fl_cta:"Zanima me",
-      fl_app:"Aplikacija", fl_gal:"Galerija", nav_g:"Galerija", ftr_g:"Galerija razvoja", ftr_u:"Ažuriranje programa", ftr_z:"Privatnost"
-    }
-  };
-  TR.sl = {};
-
-  // capture the Slovenian defaults straight from the page
-  document.querySelectorAll('[data-i18n]').forEach(function (el) {
-    var k = el.getAttribute('data-i18n');
-    if (TR.sl[k] === undefined) TR.sl[k] = el.innerHTML;
-  });
-  document.querySelectorAll('[data-i18n-ph]').forEach(function (el) {
-    var k = el.getAttribute('data-i18n-ph');
-    if (TR.sl[k] === undefined) TR.sl[k] = el.getAttribute('placeholder') || '';
-  });
-  document.querySelectorAll('[data-i18n-aria]').forEach(function (el) {
-    var k = el.getAttribute('data-i18n-aria');
-    if (TR.sl[k] === undefined) TR.sl[k] = el.getAttribute('aria-label') || '';
-  });
-
-  function applyLang(l) {
-    if (LANGS.indexOf(l) === -1) l = 'sl';
-    var d = Object.assign({}, TR.sl, TR[l] || {});
-    document.querySelectorAll('[data-i18n]').forEach(function (el) {
-      var k = el.getAttribute('data-i18n');
-      if (d[k] !== undefined) el.innerHTML = String(d[k]).replace(/SMS-(?!\u2060)/g, 'SMS-\u2060');
-    });
-    document.querySelectorAll('[data-i18n-ph]').forEach(function (el) {
-      var k = el.getAttribute('data-i18n-ph');
-      if (d[k] !== undefined) el.setAttribute('placeholder', d[k]);
-    });
-    document.querySelectorAll('[data-i18n-aria]').forEach(function (el) {
-      var k = el.getAttribute('data-i18n-aria');
-      if (d[k] !== undefined) el.setAttribute('aria-label', d[k]);
-    });
-    document.documentElement.lang = l;
-    if (TITLES[l]) document.title = TITLES[l];
-    try { localStorage.setItem('hf_lang', l); } catch (e) {}
-    // chatbot, form helper and the top bar (js/topbar.js) listen for this
-    document.dispatchEvent(new CustomEvent('hf-lang-change', { detail: l }));
+/* Texts of this page. Slovenian stands in the markup (data-i18n, data-i18n-alt, data-i18n-aria); the other four languages here.
+   u_... (buttons, pictures) and x_... (the words of the feeder's app and SMS) are shared and live in js/stran.js.
+   A new text: write it in the markup with a new key, then add the key to all four lists. */
+window.HF_STRAN = { titles: {
+  sl: "HuntersFeeder – Pametna rešitev za sodobne lovce",
+  en: "HuntersFeeder – The smart solution for modern hunters",
+  hr: "HuntersFeeder – Pametno rješenje za moderne lovce",
+  it: "HuntersFeeder – La soluzione intelligente per i cacciatori moderni",
+  de: "HuntersFeeder – Die smarte Lösung für moderne Jäger"
+}, tr: {
+  en: {
+    /* Top */
+    h_1: "A feeder that runs itself. <span>You just hunt.</span>",
+    h_v: "Real footage: the feeder spreads corn, the app on a phone, reading an SMS, filling the barrel, the battery",
+    h_l: "<b>Full control from your phone.</b> It feeds on schedule, and you manage everything by SMS or in the app. When food or battery runs low, it texts you. No subscription.",
+    h_sr: "On the phone: at 17:30 the feeder feeds by itself, then the SMS arrives: Feed (schedule): 100% 3s, Food level: ENOUGH. With the SMS FEED 3 you can also start it yourself.",
+    b_rez: "Reserve a feeder",
+    b_film: "Play the full video",
+    t_ime: "Feeder",
+    t_danes: "Today 17:30",
+    t_sms: "Text message",
+    t_zdaj: "now",
+    st_1: "1 month and more",
+    st_1d: "on a single charge",
+    st_2d: "alerts and control",
+    st_3: "Up to 7 hunters",
+    st_3d: "on one feeder",
+    /* Features */
+    p_k: "Features",
+    p_h: "Why choose HuntersFeeder",
+    a_miza: "A phone on a table",
+    p0_h: "Running low on feed or battery?",
+    p0_v: "You get an SMS",
+    p0_t: "A sensor detects when the corn is gone. For the battery, it texts you when the charge drops below 20 percent.",
+    a_bat: "The battery goes into the feeder's housing",
+    p1_h: "1 month +",
+    p1_t: "You charge it at home over USB.",
+    p2_l: "in one year",
+    a_leto: "The online account on a computer: how much feed the feeder threw out in the last year, month by month",
+    a_30: "The app on a phone: how much feed went out in the last 30 days, day by day",
+    p2_h: "How much corn went out?",
+    p2_t: "For 30 days or a whole year, on your phone and computer.",
+    a_zrnje: "Corn falling from the feeder",
+    a_krmi: "The app: feeding time, offset from dusk, feeding length and spread",
+    p3_h: "At a set <em>TIME</em> or at <em>DUSK</em>",
+    p3_t: "Pick an exact time, or let feeding follow dusk all year round.",
+    a_racun: "The online account: battery, signal and feed of three feeders",
+    a_nap: "The list of feeders in the account on a phone",
+    p4_h: "All your feeders in one place",
+    p4_t: "An account on huntersfeeder.com is free. Open it on your phone or computer.",
+    a_pis: "Reading the feeder's SMS at the office",
+    a_oseb: "The app: the list of people. The owner and two hunters have full control, two only receive the alerts.",
+    p5_h: "Everyone who helps feed is informed",
+    p5_t: "Add up to six hunters. Some have full control, others only receive the alerts.",
+    z0: "SMS alert",
+    z1: "Battery",
+    z2: "Feed overview",
+    z3: "Schedule",
+    z4: "Several feeders",
+    z5: "Several hunters",
+    p_gps: "In testing: the feeder's location and an SMS if someone moves it.",
+    /* Setup in four steps */
+    n_k: "Setup",
+    n_h: "How to set it up",
+    n_gl: "Watch",
+    n1_a: "Corn in the blue barrel",
+    n1_h: "Corn in the barrel",
+    n1_t: "The feeder stays on the lid. Once you close the barrel and turn it over, it sits at the bottom.",
+    n2_a: "An orange ratchet strap holds the barrel on the tree",
+    n2_h: "Barrel on the tree",
+    n2_t: "A ratchet strap is enough. Hang it out of the game's reach.",
+    n3_a: "Closing the battery cover on the feeder",
+    n3_h: "Battery and SIM card",
+    n3_t: "Insert your own card, connect the battery and close the cover.",
+    n4_a: "The feeder's app on a phone in front of the tree",
+    n4_h: "Time and amount",
+    n4_t: "Set both on your phone. A code links the feeder to your account.",
+    n_man: "Detailed first-setup guide",
+    a_srna: "A roe deer in the woods, a feeder on a tree in the background",
+    sr_h: "Fewer wasted drives. <span>More time hunting.</span>",
+    /* One SMS */
+    s_k: "How it works",
+    s_h: "One text does it all",
+    s_l: "Text INFO and the feeder replies. Text FEED 3 and it feeds for three seconds. It works with any phone, even an old Nokia. Besides you, up to six more hunters can use it.",
+    s_o: "The reply to INFO is shortened here. You turn on the report after feeding in the settings.",
+    s_vsi: "All SMS commands",
+    s_sr: "An example conversation. You: INFO. Feeder: Bat 91%, Net A1 100%, Food ENOUGH, Auto ON next 5h14m. You: FEED 3. Feeder: Feeding 3s. Feed (SMS): 100% 3s, Motor health: 96%, Food level: ENOUGH, Next feed: in 5h.",
+    /* Development */
+    r_k: "Development",
+    r_h: "From the first circuit board to a feeder in the woods",
+    r_l: "Real pictures from my desk and from the woods. Tap a picture to enlarge it.",
+    r_v: "From drawing to woods",
+    r_a: "Pictures of the development",
+    r_g: "The whole development gallery",
+    g_modem: "Moving to a new modem",
+    g_plosca: "First all-in-one board",
+    g_bat: "New battery",
+    g_zadnja: "Latest boards under the microscope",
+    g_prve: "First circuit boards",
+    g_ohis: "One of the first housings",
+    g_skatla: "A box of failed 3D prints",
+    g_prerez: "Drawing: cross-section of the housing",
+    g_senzor: "Drawing: sensor boards",
+    g_deli: "Printed housing parts",
+    g_app: "The app today",
+    g_sod: "The feeder on the barrel lid",
+    g_izmet: "Feeding: corn flies from the outlet",
+    g_drevo: "The feeder on a tree",
+    /* Price */
+    c_k: "Price",
+    c_h: "A price with no surprises",
+    c_l: "No subscription and no hidden costs.",
+    a_sod: "The feeder on the lid of a blue barrel",
+    c_sod: "Barrel not included",
+    c1_h: "Regular sale",
+    c1_e: "€250–350",
+    c1_o: "guide price",
+    c1_a: "One feeder",
+    c1_b: "One battery",
+    c1_g: "Notify me when available",
+    c2_h: "Test series",
+    c2_p: "SOLD OUT",
+    c3_h: "With built-in camera",
+    c3_t: "See which game visits your feeding site. In development; the price will be announced at launch.",
+    c3_g: "Tell me about the camera",
+    d1: "Battery",
+    d1t: "1 month and more. You charge it over USB.",
+    d2: "Barrel and strap",
+    d2t: "You use your own. It fits any barrel with a flat bottom, but not other feeder systems.",
+    d3: "SIM card",
+    d3t: "Your own.",
+    d4: "Weak signal",
+    d4t: "The schedule keeps running. The SMS arrives when the signal is back.",
+    /* Founder */
+    o_k: "Founder",
+    o_h: "The person behind HuntersFeeder",
+    o_t: "I'm Miha Peterle, a master's student of electrical engineering. I developed HuntersFeeder myself, from the circuit board to the software, out of a passion for electronics and nature. I assemble and test every unit personally, so I also stand behind it personally.",
+    o_r: "founder and developer",
+    a_miha: "Miha Peterle, founder of HuntersFeeder, with the feeder in the woods",
+    /* Contact */
+    k_k: "Contact",
+    k_h: "Reserve your HuntersFeeder",
+    k_l: "Leave your details and I'll get back to you within 24 hours. The test series is sold out, so I'll put you on the list for the regular sale. The reservation is free and not binding.",
+    f_ime: "Full name *",
+    f_mail: "Email *",
+    f_tel: "Phone (recommended)",
+    f_kraj: "Town or area (recommended)",
+    f_msg: "Message or question",
+    f_nov: "Send me email updates about HuntersFeeder progress and news. Unsubscribe anytime.",
+    f_ai: "Improve my text",
+    f_g: "Send reservation",
+    f_o: "I reply personally, usually the same day. How I handle your data is described in the <a href=\"zasebnost.html\">privacy policy</a>.",
+    b_a: "Bambi, virtual assistant",
+    b_s: "HuntersFeeder virtual assistant",
+    /* Footer */
+    ftr_r: "All rights reserved.",
+    ftr_m: "User manual",
+    ftr_g: "Development gallery",
+    ftr_u: "Software update",
+    ftr_z: "Privacy",
+    o_app: "Look at the app"
+  },
+  hr: {
+    /* Top */
+    h_1: "Hranilica radi sama. <span>Ti samo loviš.</span>",
+    h_v: "Prave snimke: hranilica razbacuje kukuruz, aplikacija na telefonu, čitanje SMS-a, punjenje bačve, baterija",
+    h_l: "<b>Potpuna kontrola s telefona.</b> Hrani po rasporedu, a ti sve uređuješ SMS-om ili u aplikaciji. Kad ponestane hrane ili baterije, piše ti. Bez pretplate.",
+    h_sr: "Na telefonu: hranilica u 17:30 sama nahrani, zatim stigne SMS: Feed (schedule): 100% 3s, Food level: ENOUGH. SMS-om FEED 3 možeš je pokrenuti i sam.",
+    b_rez: "Rezerviraj hranilicu",
+    b_film: "Pokreni cijeli video",
+    t_ime: "Hranilica",
+    t_danes: "Danas 17:30",
+    t_sms: "SMS poruka",
+    t_zdaj: "sada",
+    st_1: "1 mjesec i više",
+    st_1d: "na jedno punjenje",
+    st_2d: "obavijesti i upravljanje",
+    st_3: "Do 7 lovaca",
+    st_3d: "na jednoj hranilici",
+    /* Features */
+    p_k: "Prednosti",
+    p_h: "Zašto odabrati HuntersFeeder",
+    a_miza: "Telefon na stolu",
+    p0_h: "Ponestaje hrane ili baterije?",
+    p0_v: "Dobiješ SMS",
+    p0_t: "Senzor otkrije da kukuruza više nema. Za bateriju ti piše kad padne ispod 20 posto.",
+    a_bat: "Baterija ide u kućište hranilice",
+    p1_h: "1 mjesec +",
+    p1_t: "Puniš je kod kuće preko USB-a.",
+    p2_l: "u godinu dana",
+    a_leto: "Internetski račun na računalu: koliko je hrane hranilica izbacila u zadnjih godinu dana, po mjesecima",
+    a_30: "Aplikacija na telefonu: koliko je hrane izbačeno u zadnjih 30 dana, po danima",
+    p2_h: "Koliko je kukuruza otišlo?",
+    p2_t: "Za 30 dana ili za cijelu godinu, na telefonu i na računalu.",
+    a_zrnje: "Kukuruz pada iz hranilice",
+    a_krmi: "Aplikacija: vrijeme hranjenja, pomak od sumraka, trajanje izbacivanja i širina razbacivanja",
+    p3_h: "U određeni <em>SAT</em> ili u <em>SUMRAK</em>",
+    p3_t: "Odaberi točno vrijeme ili neka hranjenje prati sumrak cijele godine.",
+    a_racun: "Internetski račun: baterija, signal i hrana za tri hranilice",
+    a_nap: "Popis hranilica u računu na telefonu",
+    p4_h: "Sve hranilice na jednom mjestu",
+    p4_t: "Račun na huntersfeeder.com je besplatan. Otvoriš ga na telefonu ili na računalu.",
+    a_pis: "U uredu čitam SMS hranilice",
+    a_oseb: "Aplikacija: popis osoba. Vlasnik i dva lovca imaju potpunu kontrolu, dva samo primaju obavijesti.",
+    p5_h: "Obaviješteni ste svi koji hranite",
+    p5_t: "Dodaš do šest lovaca. Jedni imaju potpunu kontrolu, drugi samo primaju obavijesti.",
+    z0: "SMS obavijest",
+    z1: "Baterija",
+    z2: "Pregled hrane",
+    z3: "Raspored",
+    z4: "Više hranilica",
+    z5: "Više lovaca",
+    p_gps: "U testiranju: lokacija hranilice i SMS ako je netko pomakne.",
+    /* Setup in four steps */
+    n_k: "Postavljanje",
+    n_h: "Kako je postaviti",
+    n_gl: "Pogledaj",
+    n1_a: "Kukuruz u plavoj bačvi",
+    n1_h: "Kukuruz u bačvu",
+    n1_t: "Hranilica ostaje na poklopcu. Kad bačvu zatvoriš i okreneš, ona je na dnu.",
+    n2_a: "Narančasta traka sa zatezačem drži bačvu na stablu",
+    n2_h: "Bačva na stablo",
+    n2_t: "Dovoljna je traka sa zatezačem. Objesi je izvan dosega divljači.",
+    n3_a: "Zatvaranje poklopca baterije na hranilici",
+    n3_h: "Baterija i SIM kartica",
+    n3_t: "Umetneš svoju karticu, priključiš bateriju i zatvoriš poklopac.",
+    n4_a: "Aplikacija hranilice na telefonu ispred stabla",
+    n4_h: "Vrijeme i količina",
+    n4_t: "Odrediš ih na telefonu. Hranilicu kodom povežeš sa svojim računom.",
+    n_man: "Detaljne upute za prvo pokretanje",
+    a_srna: "Srna u šumi, u pozadini hranilica na stablu",
+    sr_h: "Manje praznih vožnji. <span>Više vremena za lov.</span>",
+    /* One SMS */
+    s_k: "Kako radi",
+    s_h: "Sve rješavaš jednim SMS-om",
+    s_l: "Napišeš INFO i hranilica ti odgovori. Napišeš FEED 3 i hrani tri sekunde. Radi s bilo kojim telefonom, čak i sa starom Nokijom. Osim tebe može je koristiti još do šest lovaca.",
+    s_o: "Odgovor na INFO ovdje je skraćen. Izvještaj nakon hranjenja uključiš u postavkama. SMS i aplikacija su na slovenskom ili engleskom.",
+    s_vsi: "Sve SMS naredbe",
+    s_sr: "Primjer razgovora. Ti: INFO. Hranilica: Bat 91%, Net A1 100%, Food ENOUGH, Auto ON next 5h14m. Ti: FEED 3. Hranilica: Feeding 3s. Feed (SMS): 100% 3s, Motor health: 96%, Food level: ENOUGH, Next feed: in 5h.",
+    /* Development */
+    r_k: "Razvoj",
+    r_h: "Od prve tiskane pločice do hranilice u šumi",
+    r_l: "Prave slike s mog stola i iz šume. Pritisni sliku da je povećaš.",
+    r_v: "Od nacrta do šume",
+    r_a: "Slike razvoja",
+    r_g: "Cijela galerija razvoja",
+    g_modem: "Prelazak na novi modem",
+    g_plosca: "Prva zajednička pločica",
+    g_bat: "Nova baterija",
+    g_zadnja: "Zadnje pločice pod mikroskopom",
+    g_prve: "Prve tiskane pločice",
+    g_ohis: "Jedno od prvih kućišta",
+    g_skatla: "Kutija neuspjelih 3D ispisa",
+    g_prerez: "Nacrt: presjek kućišta",
+    g_senzor: "Nacrt: pločice senzora",
+    g_deli: "Isprintani dijelovi kućišta",
+    g_app: "Aplikacija danas",
+    g_sod: "Hranilica na poklopcu bačve",
+    g_izmet: "Hranjenje: kukuruz leti iz otvora",
+    g_drevo: "Hranilica na stablu",
+    /* Price */
+    c_k: "Cijena",
+    c_h: "Cijena bez iznenađenja",
+    c_l: "Bez pretplate i bez skrivenih troškova.",
+    a_sod: "Hranilica na poklopcu plave bačve",
+    c_sod: "Bačva nije u cijeni",
+    c1_h: "Redovna prodaja",
+    c1_e: "250–350&nbsp;€",
+    c1_o: "okvirna cijena",
+    c1_a: "Jedna hranilica",
+    c1_b: "Jedna baterija",
+    c1_g: "Obavijesti me kad bude dostupno",
+    c2_h: "Testna serija",
+    c2_p: "RASPRODANO",
+    c3_h: "S ugrađenom kamerom",
+    c3_t: "Vidiš koja divljač dolazi na hranilište. U pripremi, cijena će biti poznata na predstavljanju.",
+    c3_g: "Obavijesti me o kameri",
+    d1: "Baterija",
+    d1t: "1 mjesec i više. Puniš je preko USB-a.",
+    d2: "Bačva i traka",
+    d2t: "Koristiš svoje. Ide na svaku bačvu s ravnim dnom, ali ne na druge sustave za hranjenje.",
+    d3: "SIM kartica",
+    d3t: "Tvoja.",
+    d4: "Slab signal",
+    d4t: "Raspored radi dalje. SMS stigne kad se signal vrati.",
+    /* Founder */
+    o_k: "Osnivač",
+    o_h: "Tko stoji iza HuntersFeedera",
+    o_t: "Ja sam Miha Peterle, student diplomskog studija elektrotehnike. HuntersFeeder sam razvio sam, od pločice do softvera, iz strasti prema elektronici i prirodi. Svaki primjerak osobno sastavim i testiram, zato iza njega i osobno stojim.",
+    o_r: "osnivač i razvijatelj",
+    a_miha: "Miha Peterle, osnivač HuntersFeedera, s hranilicom u šumi",
+    /* Contact */
+    k_k: "Kontakt",
+    k_h: "Rezerviraj svoj HuntersFeeder",
+    k_l: "Ostavi podatke i javit ću ti se u roku 24 sata. Testna serija je rasprodana, zato te upisujem na popis za redovnu prodaju. Rezervacija je besplatna i ne obvezuje te.",
+    f_ime: "Ime i prezime *",
+    f_mail: "E-pošta *",
+    f_tel: "Telefon (preporučeno)",
+    f_kraj: "Mjesto (preporučeno)",
+    f_msg: "Poruka ili pitanje",
+    f_nov: "Želim primati obavijesti o napretku i novostima HuntersFeedera e-poštom. Odjava u bilo kojem trenutku.",
+    f_ai: "Popravi tekst",
+    f_g: "Pošalji rezervaciju",
+    f_o: "Odgovaram osobno, obično isti dan. Kako postupam s podacima, piše u <a href=\"zasebnost.html\">politici privatnosti</a>.",
+    b_a: "Bambi, virtualni pomoćnik",
+    b_s: "virtualni pomoćnik HuntersFeeder",
+    /* Footer */
+    ftr_r: "Sva prava pridržana.",
+    ftr_m: "Priručnik",
+    ftr_g: "Galerija razvoja",
+    ftr_u: "Ažuriranje programa",
+    ftr_z: "Privatnost",
+    o_app: "Pogledaj aplikaciju"
+  },
+  it: {
+    /* Top */
+    h_1: "La mangiatoia fa da sé. <span>Tu pensa alla caccia.</span>",
+    h_v: "Riprese vere: la mangiatoia sparge il mais, l'app sul telefono, la lettura di un SMS, il riempimento del fusto, la batteria",
+    h_l: "<b>Controllo completo dal telefono.</b> Distribuisce il mangime a orario e tu gestisci tutto via SMS o nell'app. Quando mancano cibo o batteria, ti scrive. Nessun abbonamento.",
+    h_sr: "Sul telefono: alle 17:30 la mangiatoia distribuisce il mais da sola, poi arriva l'SMS: Feed (schedule): 100% 3s, Food level: ENOUGH. Con l'SMS FEED 3 puoi avviarla anche tu.",
+    b_rez: "Prenota la mangiatoia",
+    b_film: "Guarda il video completo",
+    t_ime: "Mangiatoia",
+    t_danes: "Oggi 17:30",
+    t_sms: "Messaggio SMS",
+    t_zdaj: "adesso",
+    st_1: "1 mese e oltre",
+    st_1d: "con una sola carica",
+    st_2d: "avvisi e controllo",
+    st_3: "Fino a 7 cacciatori",
+    st_3d: "su una mangiatoia",
+    /* Features */
+    p_k: "Vantaggi",
+    p_h: "Perché scegliere HuntersFeeder",
+    a_miza: "Un telefono sul tavolo",
+    p0_h: "Sta finendo il mais o la batteria?",
+    p0_v: "Ricevi un SMS",
+    p0_t: "Un sensore rileva quando il mais è finito. Per la batteria ti scrive quando scende sotto il 20 per cento.",
+    a_bat: "La batteria entra nel contenitore della mangiatoia",
+    p1_h: "1 mese +",
+    p1_t: "La ricarichi a casa via USB.",
+    p2_l: "in un anno",
+    a_leto: "L'account online sul computer: quanto mais ha distribuito la mangiatoia nell'ultimo anno, mese per mese",
+    a_30: "L'app sul telefono: quanto mais è stato distribuito negli ultimi 30 giorni, giorno per giorno",
+    p2_h: "Quanto mais è stato distribuito?",
+    p2_t: "Per 30 giorni o per tutto l'anno, su telefono e computer.",
+    a_zrnje: "Il mais cade dalla mangiatoia",
+    a_krmi: "L'app: orario, scarto dal crepuscolo, durata e ampiezza della distribuzione",
+    p3_h: "A un <em>ORARIO</em> fisso o al <em>CREPUSCOLO</em>",
+    p3_t: "Scegli un'ora precisa oppure lascia che segua il crepuscolo tutto l'anno.",
+    a_racun: "L'account online: batteria, segnale e mais di tre mangiatoie",
+    a_nap: "L'elenco delle mangiatoie nell'account sul telefono",
+    p4_h: "Tutte le mangiatoie in un unico posto",
+    p4_t: "L'account su huntersfeeder.com è gratuito. Lo apri dal telefono o dal computer.",
+    a_pis: "In ufficio leggo l'SMS della mangiatoia",
+    a_oseb: "L'app: l'elenco delle persone. Il proprietario e due cacciatori hanno il pieno controllo, due ricevono solo gli avvisi.",
+    p5_h: "Tutto il gruppo è informato",
+    p5_t: "Aggiungi fino a sei cacciatori. Alcuni hanno il pieno controllo, altri ricevono solo gli avvisi.",
+    z0: "Avviso SMS",
+    z1: "Batteria",
+    z2: "Consumo di mais",
+    z3: "Orario",
+    z4: "Più mangiatoie",
+    z5: "Più cacciatori",
+    p_gps: "In prova: la posizione della mangiatoia e un SMS se qualcuno la sposta.",
+    /* Setup in four steps */
+    n_k: "Installazione",
+    n_h: "Come si installa",
+    n_gl: "Guarda",
+    n1_a: "Mais nel fusto blu",
+    n1_h: "Mais nel fusto",
+    n1_t: "La mangiatoia resta sul coperchio. Chiuso e capovolto il fusto, si trova in basso.",
+    n2_a: "Una cinghia arancione a cricchetto tiene il fusto sull'albero",
+    n2_h: "Fusto sull'albero",
+    n2_t: "Basta una cinghia a cricchetto. Appendilo fuori dalla portata della selvaggina.",
+    n3_a: "Si chiude il coperchio della batteria sulla mangiatoia",
+    n3_h: "Batteria e scheda SIM",
+    n3_t: "Inserisci la tua scheda, colleghi la batteria e chiudi il coperchio.",
+    n4_a: "L'app della mangiatoia sul telefono davanti all'albero",
+    n4_h: "Ora e quantità",
+    n4_t: "Le imposti dal telefono. Con un codice colleghi la mangiatoia al tuo account.",
+    n_man: "Guida dettagliata alla prima configurazione",
+    a_srna: "Un capriolo nel bosco, sullo sfondo una mangiatoia sull'albero",
+    sr_h: "Meno viaggi a vuoto. <span>Più tempo per la caccia.</span>",
+    /* One SMS */
+    s_k: "Come funziona",
+    s_h: "Basta un SMS",
+    s_l: "Scrivi INFO e la mangiatoia ti risponde. Scrivi FEED 3 e distribuisce per tre secondi. Funziona con qualsiasi telefono, anche un vecchio Nokia. Oltre a te possono usarla altri sei cacciatori.",
+    s_o: "La risposta a INFO qui è abbreviata. Il resoconto dopo la distribuzione si attiva nelle impostazioni. SMS e app sono in sloveno o in inglese.",
+    s_vsi: "Tutti i comandi SMS",
+    s_sr: "Un esempio di conversazione. Tu: INFO. Mangiatoia: Bat 91%, Net A1 100%, Food ENOUGH, Auto ON next 5h14m. Tu: FEED 3. Mangiatoia: Feeding 3s. Feed (SMS): 100% 3s, Motor health: 96%, Food level: ENOUGH, Next feed: in 5h.",
+    /* Development */
+    r_k: "Sviluppo",
+    r_h: "Dal primo circuito alla mangiatoia nel bosco",
+    r_l: "Foto vere dal mio banco e dal bosco. Tocca un'immagine per ingrandirla.",
+    r_v: "Dal disegno al bosco",
+    r_a: "Immagini dello sviluppo",
+    r_g: "Tutta la galleria dello sviluppo",
+    g_modem: "Passaggio al nuovo modem",
+    g_plosca: "Prima scheda unica",
+    g_bat: "Nuova batteria",
+    g_zadnja: "Le ultime schede al microscopio",
+    g_prve: "I primi circuiti",
+    g_ohis: "Uno dei primi contenitori",
+    g_skatla: "Una scatola di stampe 3D fallite",
+    g_prerez: "Disegno: sezione del contenitore",
+    g_senzor: "Disegno: schede del sensore",
+    g_deli: "Parti stampate del contenitore",
+    g_app: "L'app oggi",
+    g_sod: "La mangiatoia sul coperchio del fusto",
+    g_izmet: "Il mais lanciato dalla mangiatoia",
+    g_drevo: "La mangiatoia sull'albero",
+    /* Price */
+    c_k: "Prezzo",
+    c_h: "Un prezzo senza sorprese",
+    c_l: "Nessun abbonamento e nessun costo nascosto.",
+    a_sod: "La mangiatoia sul coperchio di un fusto blu",
+    c_sod: "Fusto non incluso",
+    c1_h: "Vendita regolare",
+    c1_e: "250–350&nbsp;€",
+    c1_o: "prezzo indicativo",
+    c1_a: "Una mangiatoia",
+    c1_b: "Una batteria",
+    c1_g: "Avvisami quando disponibile",
+    c2_h: "Serie di prova",
+    c2_p: "ESAURITO",
+    c3_h: "Con fotocamera integrata",
+    c3_t: "Vedi quale selvaggina visita il punto di foraggiamento. In preparazione, il prezzo sarà comunicato al lancio.",
+    c3_g: "Avvisami per la fotocamera",
+    d1: "Batteria",
+    d1t: "1 mese e oltre. La ricarichi via USB.",
+    d2: "Fusto e cinghia",
+    d2t: "Usi i tuoi. Va su qualsiasi fusto con fondo piatto, ma non su altri sistemi di foraggiamento.",
+    d3: "Scheda SIM",
+    d3t: "La tua.",
+    d4: "Segnale debole",
+    d4t: "Il programma continua. L'SMS arriva quando torna il segnale.",
+    /* Founder */
+    o_k: "Fondatore",
+    o_h: "Chi c'è dietro HuntersFeeder",
+    o_t: "Sono Miha Peterle, studente magistrale di ingegneria elettrica. Ho sviluppato HuntersFeeder da solo, dal circuito al software, per passione verso l'elettronica e la natura. Assemblo e collaudo personalmente ogni unità, quindi ne rispondo anche di persona.",
+    o_r: "fondatore e sviluppatore",
+    a_miha: "Miha Peterle, fondatore di HuntersFeeder, con la mangiatoia nel bosco",
+    /* Contact */
+    k_k: "Contatto",
+    k_h: "Prenota il tuo HuntersFeeder",
+    k_l: "Lascia i tuoi dati e ti rispondo entro 24 ore. La serie di prova è esaurita, quindi ti metto in lista per la vendita regolare. La prenotazione è gratuita e non ti vincola.",
+    f_ime: "Nome e cognome *",
+    f_mail: "Email *",
+    f_tel: "Telefono (consigliato)",
+    f_kraj: "Località (consigliato)",
+    f_msg: "Messaggio o domanda",
+    f_nov: "Desidero ricevere via email aggiornamenti e novità su HuntersFeeder. Disiscrizione in qualsiasi momento.",
+    f_ai: "Migliora il testo",
+    f_g: "Invia la prenotazione",
+    f_o: "Rispondo personalmente, di solito in giornata. Come tratto i dati è spiegato nell'<a href=\"zasebnost.html\">informativa sulla privacy</a>.",
+    b_a: "Bambi, assistente virtuale",
+    b_s: "assistente virtuale HuntersFeeder",
+    /* Footer */
+    ftr_r: "Tutti i diritti riservati.",
+    ftr_m: "Manuale d'uso",
+    ftr_g: "Galleria dello sviluppo",
+    ftr_u: "Aggiornamento software",
+    ftr_z: "Privacy",
+    o_app: "Guarda l'app"
+  },
+  de: {
+    /* Top */
+    h_1: "Füttern läuft von selbst. <span>Sie gehen jagen.</span>",
+    h_v: "Echte Aufnahmen: Der Futterautomat streut Mais, die App auf dem Handy, das Lesen einer SMS, das Befüllen des Fasses, der Akku",
+    h_l: "<b>Volle Kontrolle vom Handy.</b> Er füttert nach Zeitplan, und Sie regeln alles per SMS oder in der App. Gehen Futter oder Akku zur Neige, schreibt er Ihnen. Ohne Abo.",
+    h_sr: "Auf dem Handy: Um 17:30 Uhr füttert der Futterautomat von selbst, dann kommt die SMS: Feed (schedule): 100% 3s, Food level: ENOUGH. Mit der SMS FEED 3 können Sie ihn auch selbst starten.",
+    b_rez: "Futterautomaten reservieren",
+    b_film: "Ganzes Video ansehen",
+    t_ime: "Futterautomat",
+    t_danes: "Heute 17:30",
+    t_sms: "SMS-Nachricht",
+    t_zdaj: "jetzt",
+    st_1: "1 Monat und mehr",
+    st_1d: "mit einer Akkuladung",
+    st_2d: "Meldung und Steuerung",
+    st_3: "Bis zu 7 Jäger",
+    st_3d: "an einem Futter&shy;automaten",
+    /* Features */
+    p_k: "Vorteile",
+    p_h: "Warum HuntersFeeder",
+    a_miza: "Ein Handy auf dem Tisch",
+    p0_h: "Futter oder Akku fast leer?",
+    p0_v: "Sie bekommen eine SMS",
+    p0_t: "Ein Sensor erkennt, wenn kein Mais mehr da ist. Beim Akku schreibt er Ihnen, sobald die Ladung unter 20 Prozent fällt.",
+    a_bat: "Der Akku kommt in das Gehäuse des Futterautomaten",
+    p1_h: "1 Monat +",
+    p1_t: "Geladen wird zu Hause über USB.",
+    p2_l: "in einem Jahr",
+    a_leto: "Das Online-Konto am Computer: wie viel Futter im letzten Jahr ausgeworfen wurde, nach Monaten",
+    a_30: "Die App auf dem Handy: wie viel Futter in den letzten 30 Tagen ausgeworfen wurde, nach Tagen",
+    p2_h: "Wie viel Mais wurde verfüttert?",
+    p2_t: "Für 30 Tage oder das ganze Jahr, am Handy und am Computer.",
+    a_zrnje: "Mais fällt aus dem Futterautomaten",
+    a_krmi: "Die App: Fütterungszeit, Abstand zur Dämmerung, Auswurfdauer und Streubreite",
+    p3_h: "Zur <em>UHRZEIT</em> oder zur <em>DÄMMERUNG</em>",
+    p3_t: "Sie wählen eine genaue Uhrzeit, oder die Fütterung folgt das ganze Jahr der Dämmerung.",
+    a_racun: "Das Online-Konto: Akku, Empfang und Futter von drei Futterautomaten",
+    a_nap: "Die Liste der Futterautomaten im Konto auf dem Handy",
+    p4_h: "Alle Futterautomaten an einem Ort",
+    p4_t: "Das Konto auf huntersfeeder.com ist kostenlos. Sie öffnen es am Handy oder am Computer.",
+    a_pis: "Im Büro lese ich die SMS des Futterautomaten",
+    a_oseb: "Die App: die Liste der Personen. Der Besitzer und zwei Jäger haben volle Kontrolle, zwei erhalten nur die Meldungen.",
+    p5_h: "Alle, die füttern, wissen Bescheid",
+    p5_t: "Sie fügen bis zu sechs Jäger hinzu. Die einen haben volle Kontrolle, die anderen erhalten nur die Meldungen.",
+    z0: "SMS-<wbr>Meldung",
+    z1: "Akku",
+    z2: "Futter&shy;verbrauch",
+    z3: "Zeitplan",
+    z4: "Mehrere Geräte",
+    z5: "Mehrere Jäger",
+    p_gps: "Im Test: Standort des Futterautomaten und eine SMS, wenn ihn jemand bewegt.",
+    /* Setup in four steps */
+    n_k: "Montage",
+    n_h: "So wird er montiert",
+    n_gl: "Ansehen",
+    n1_a: "Mais im blauen Fass",
+    n1_h: "Mais ins Fass",
+    n1_t: "Der Futterautomat bleibt am Deckel. Ist das Fass geschlossen und umgedreht, sitzt er unten.",
+    n2_a: "Ein orangefarbener Spanngurt hält das Fass am Baum",
+    n2_h: "Fass an den Baum",
+    n2_t: "Ein Spanngurt genügt. Hängen Sie es außer Reichweite des Wildes auf.",
+    n3_a: "Der Akkudeckel am Futterautomaten wird geschlossen",
+    n3_h: "Akku und SIM-Karte",
+    n3_t: "Sie legen Ihre eigene Karte ein, schließen den Akku an und machen den Deckel zu.",
+    n4_a: "Die App des Futterautomaten auf dem Handy vor dem Baum",
+    n4_h: "Uhrzeit und Menge",
+    n4_t: "Beides stellen Sie am Handy ein. Mit einem Code verbinden Sie den Futterautomaten mit Ihrem Konto.",
+    n_man: "Ausführliche Anleitung zur Ersteinrichtung",
+    a_srna: "Ein Reh im Wald, im Hintergrund ein Futterautomat am Baum",
+    sr_h: "Weniger Leerfahrten. <span>Mehr Zeit für die Jagd.</span>",
+    /* One SMS */
+    s_k: "Funktionsweise",
+    s_h: "Eine SMS genügt",
+    s_l: "Sie schreiben INFO, und der Futterautomat antwortet. Sie schreiben FEED 3, und er füttert drei Sekunden. Das geht mit jedem Handy, auch mit einem alten Nokia. Außer Ihnen können ihn bis zu sechs weitere Jäger nutzen.",
+    s_o: "Die Antwort auf INFO ist hier gekürzt. Den Bericht nach dem Füttern schalten Sie in den Einstellungen ein. SMS und App gibt es auf Slowenisch und Englisch.",
+    s_vsi: "Alle SMS-Befehle",
+    s_sr: "Ein Beispielgespräch. Sie: INFO. Futterautomat: Bat 91%, Net A1 100%, Food ENOUGH, Auto ON next 5h14m. Sie: FEED 3. Futterautomat: Feeding 3s. Feed (SMS): 100% 3s, Motor health: 96%, Food level: ENOUGH, Next feed: in 5h.",
+    /* Development */
+    r_k: "Entwicklung",
+    r_h: "Von der ersten Platine bis zum Futterautomaten im Wald",
+    r_l: "Echte Bilder von meinem Tisch und aus dem Wald. Tippen Sie auf ein Bild, um es zu vergrößern.",
+    r_v: "Von der Zeichnung bis in den Wald",
+    r_a: "Bilder der Entwicklung",
+    r_g: "Die ganze Entwicklungsgalerie",
+    g_modem: "Umstieg auf ein neues Modem",
+    g_plosca: "Erste gemeinsame Platine",
+    g_bat: "Neuer Akku",
+    g_zadnja: "Die neuesten Platinen unter dem Mikroskop",
+    g_prve: "Die ersten Platinen",
+    g_ohis: "Eines der ersten Gehäuse",
+    g_skatla: "Eine Kiste misslungener 3D-Drucke",
+    g_prerez: "Zeichnung: Schnitt durch das Gehäuse",
+    g_senzor: "Zeichnung: Sensorplatinen",
+    g_deli: "Gedruckte Gehäuseteile",
+    g_app: "Die App heute",
+    g_sod: "Der Futterautomat auf dem Fassdeckel",
+    g_izmet: "Füttern: Mais fliegt aus dem Auswurf",
+    g_drevo: "Der Futterautomat am Baum",
+    /* Price */
+    c_k: "Preis",
+    c_h: "Ein Preis ohne Überraschungen",
+    c_l: "Kein Abo und keine versteckten Kosten.",
+    a_sod: "Der Futterautomat auf dem Deckel eines blauen Fasses",
+    c_sod: "Fass nicht im Preis enthalten",
+    c1_h: "Regulärer Verkauf",
+    c1_e: "250–350&nbsp;€",
+    c1_o: "Richtpreis",
+    c1_a: "Ein Futterautomat",
+    c1_b: "Ein Akku",
+    c1_g: "Benachrichtigen Sie mich",
+    c2_h: "Testserie",
+    c2_p: "AUSVERKAUFT",
+    c3_h: "Mit eingebauter Kamera",
+    c3_t: "Sie sehen, welches Wild an die Futterstelle kommt. In Vorbereitung, der Preis wird zur Vorstellung bekannt gegeben.",
+    c3_g: "Über die Kamera informieren",
+    d1: "Akku",
+    d1t: "1 Monat und mehr. Geladen wird über USB.",
+    d2: "Fass und Gurt",
+    d2t: "Sie nehmen Ihre eigenen. Passt an jedes Fass mit flachem Boden, nicht aber an andere Fütterungs&shy;systeme.",
+    d3: "SIM-Karte",
+    d3t: "Ihre eigene.",
+    d4: "Schwacher Empfang",
+    d4t: "Der Zeitplan läuft weiter. Die SMS kommt, sobald wieder Empfang da ist.",
+    /* Founder */
+    o_k: "Gründer",
+    o_h: "Wer hinter HuntersFeeder steht",
+    o_t: "Ich bin Miha Peterle, Masterstudent der Elektrotechnik. HuntersFeeder habe ich selbst entwickelt, von der Platine bis zur Software, aus Leidenschaft für Elektronik und Natur. Jedes Gerät baue und teste ich persönlich, deshalb stehe ich auch persönlich dahinter.",
+    o_r: "Gründer und Entwickler",
+    a_miha: "Miha Peterle, Gründer von HuntersFeeder, mit dem Futterautomaten im Wald",
+    /* Contact */
+    k_k: "Kontakt",
+    k_h: "Reservieren Sie Ihren HuntersFeeder",
+    k_l: "Hinterlassen Sie Ihre Daten, ich melde mich innerhalb von 24 Stunden. Die Testserie ist ausverkauft, deshalb setze ich Sie auf die Liste für den regulären Verkauf. Die Reservierung ist kostenlos und unverbindlich.",
+    f_ime: "Vor- und Nachname *",
+    f_mail: "E-Mail *",
+    f_tel: "Telefon (empfohlen)",
+    f_kraj: "Ort (empfohlen)",
+    f_msg: "Nachricht oder Frage",
+    f_nov: "Ich möchte per E-Mail über Fortschritte und Neuigkeiten von HuntersFeeder informiert werden. Abmeldung jederzeit.",
+    f_ai: "Text verbessern",
+    f_g: "Reservierung senden",
+    f_o: "Ich antworte persönlich, meist noch am selben Tag. Wie ich mit den Daten umgehe, steht in der <a href=\"zasebnost.html\">Datenschutzerklärung</a>.",
+    b_a: "Bambi, virtueller Assistent",
+    b_s: "virtueller Assistent von HuntersFeeder",
+    /* Footer */
+    ftr_r: "Alle Rechte vorbehalten.",
+    ftr_m: "Handbuch",
+    ftr_g: "Entwicklungsgalerie",
+    ftr_u: "Software-Update",
+    ftr_z: "Datenschutz",
+    o_app: "App ansehen"
   }
-  // the shared top bar's flag picker calls this
-  window.hfSetLang = applyLang;
-
-  function initLang() {
-    // 1) ?lang=xx in the address (shared links, search results)  2) the visitor's
-    // earlier choice  3) the browser language -- except for search-engine crawlers,
-    // which always get the Slovenian default so the main address is indexed in
-    // Slovenian (other languages have their own ?lang= addresses, see <head>).
-    var l = new URLSearchParams(location.search).get('lang');
-    if (LANGS.indexOf(l) === -1) {
-      l = null;
-      try { l = localStorage.getItem('hf_lang'); } catch (e) {}
-    }
-    if (!l || LANGS.indexOf(l) === -1) {
-      var bot = /bot|crawl|spider|slurp|inspection|lighthouse|preview|facebookexternalhit/i.test(navigator.userAgent);
-      var n = (navigator.language || '').slice(0, 2).toLowerCase();
-      l = (!bot && LANGS.indexOf(n) !== -1) ? n : 'sl';
-    }
-    applyLang(l);
-  }
-
-  /* ---- FAQ ----
-     Mouse (hover-capable, fine pointer): an answer opens while the pointer
-     is over its question; a short close delay stops the list flickering as
-     items below move. Touch: tapping any question opens ALL answers, the
-     next tap closes them all. Keyboard (Enter/Space) still toggles one. */
-  function initFaq() {
-    var list = Array.prototype.slice.call(document.querySelectorAll('#faq details'));
-    var mouse = window.matchMedia('(hover:hover) and (pointer:fine)');
-    list.forEach(function (d) {
-      var t = null;
-      d.addEventListener('mouseenter', function () { if (!mouse.matches || d.querySelector('[data-go]')) return; clearTimeout(t); d.open = true; });
-      d.addEventListener('mouseleave', function () { if (!mouse.matches) return; t = setTimeout(function () { d.open = false; }, 140); });
-      d.querySelector('summary').addEventListener('click', function (e) {
-        // "Kako naročim?" -> straight down to the form (keyboard and mouse alike)
-        var go = this.getAttribute('data-go');
-        if (go) {
-          e.preventDefault();
-          var k = document.getElementById(go);
-          if (k) k.scrollIntoView({ behavior: 'smooth', block: 'start' });
-          var n = document.getElementById('fmName');
-          // focus only with a real keyboard, so phones don't pop the keyboard up
-          if (n && mouse.matches) setTimeout(function () { n.focus({ preventScroll: true }); }, 700);
-          return;
-        }
-        if (e.detail === 0) return;            // keyboard: native toggle of this one
-        e.preventDefault();
-        if (mouse.matches) { d.open = true; return; }
-        var openAll = !d.open;
-        list.forEach(function (x) { x.open = openAll; });
-      });
-    });
-  }
-
-  // style-hover / style-focus (merge extra inline styles on interaction)
-  function initInteractive() {
-    document.querySelectorAll('[style-hover]').forEach(function (el) {
-      var base = el.getAttribute('style') || '';
-      var hov = el.getAttribute('style-hover');
-      el.addEventListener('mouseenter', function () { el.setAttribute('style', base + ';' + hov); });
-      el.addEventListener('mouseleave', function () { el.setAttribute('style', base); });
-    });
-    document.querySelectorAll('[style-focus]').forEach(function (el) {
-      var base = el.getAttribute('style') || '';
-      var foc = el.getAttribute('style-focus');
-      el.addEventListener('focus', function () { el.setAttribute('style', base + ';' + foc); });
-      el.addEventListener('blur', function () { el.setAttribute('style', base); });
-    });
-  }
-
-  function initFx() {
-    var formVis = false;
-    var kontakt = document.getElementById('kontakt');
-    if (kontakt && 'IntersectionObserver' in window) {
-      new IntersectionObserver(function (es) {
-        es.forEach(function (e) { formVis = e.isIntersecting; onScroll(); });
-      }, { threshold: 0.15 }).observe(kontakt);
-    }
-    function onScroll() {
-      var y = window.scrollY;
-      var c = document.getElementById('floatCta');
-      var chatOpen = document.body.classList.contains('hf-chat-open');
-      if (c) c.style.transform = (y > 600 && !formVis && !chatOpen) ? 'translate(-50%,0)' : 'translate(-50%,200%)';
-    }
-    window.addEventListener('scroll', onScroll, { passive: true });
-    // chat.js toggles body.hf-chat-open and fires this so the CTA reacts
-    // immediately on open/close instead of waiting for the next scroll.
-    document.addEventListener('hf-chat-toggle', onScroll);
-    onScroll();
-
-    var els = Array.prototype.slice.call(document.querySelectorAll('[data-reveal]'));
-    if ('IntersectionObserver' in window) {
-      els.forEach(function (el) {
-        var r = el.getBoundingClientRect();
-        if (r.top > window.innerHeight * 0.92) {
-          el.style.opacity = '0';
-          el.style.transform = 'translateY(26px)';
-        }
-      });
-      var io = new IntersectionObserver(function (es) {
-        es.forEach(function (e) {
-          if (e.isIntersecting) {
-            var el = e.target;
-            el.style.transition = 'opacity .7s ease, transform .7s ease';
-            el.style.transitionDelay = (el.getAttribute('data-reveal') || 0) + 'ms';
-            el.style.opacity = '1';
-            el.style.transform = 'none';
-            io.unobserve(el);
-          }
-        });
-      }, { threshold: 0.12 });
-      els.forEach(function (el) { io.observe(el); });
-    }
-  }
-
-  function boot() { initLang(); initInteractive(); initFx(); initFaq(); }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
-  else boot();
-})();
+} };
 </script>
-
-<!-- Chatbot widget (Bambi) -->
-<script src="js/chat.js?v=20261221a"></script>
+<script src="js/stran.js?v=20261228a"></script>
+<!-- Bambi: the chat button and window, and the panel beside the form -->
+<script src="js/chat.js?v=20261228a"></script>
 <!-- ==========================================================
      Contact form helper: required-field checks on submit, and the
-     "Popravi z AI" button. The button checks the fields locally, then asks
+     "Popravi besedilo" button (AI). The button checks the fields locally, then asks
      the Cloudflare Worker (mode "fix") to correct the message and the
      name's capitalisation. If the Worker is unreachable or not yet updated,
      the local checks still run and the form can still be sent as is.
@@ -997,36 +760,36 @@ Nivo hrane: PRAZNO - dopolni!</div>
 (function () {
   var WORKER = (typeof CONFIG !== 'undefined' && CONFIG.WORKER_URL) || '';
   var FX = {
-    sl: { checkQ:"Preverjam vprašanje …", answered:"Na tvoje vprašanje je odgovoril Bambi (klepet spodaj desno). Če želiš vseeno pisati meni, klikni »Pošlji povpraševanje« še enkrat.", enough:"✓ To mi zadostuje", enoughReply:"Super! Če boš še kaj potreboval, sem tukaj — ali pa mi pošlji povpraševanje.", anyway:"Vseeno pošlji povpraševanje", notSent:"Povpraševanje ni bilo poslano. Če želiš, ga lahko še vedno pošlješ.", badChars:"E-naslov ne sme vsebovati šumnikov ali presledkov (npr. joze.gorisek@gmail.com).", sending:"Pošiljam …", sent:"Hvala! Povpraševanje je poslano — oglasim se ti čim prej.", checking:"Preverjam in popravljam …", okFields:"Obvezna polja so izpolnjena.", fixFields:"Popravi označena polja.",
+    sl: { checkQ:"Preverjam vprašanje …", answered:"Na tvoje vprašanje je odgovoril Bambi v klepetu. Če želiš vseeno pisati meni, klikni »Pošlji rezervacijo« še enkrat.", enough:"✓ To mi zadostuje", enoughReply:"Super! Če te zanima še kaj, kar vprašaj.", anyway:"Vseeno pošlji rezervacijo", notSent:"Rezervacija ni bila poslana. Če želiš, jo lahko še vedno pošlješ.", badChars:"E-naslov ne sme vsebovati šumnikov ali presledkov (npr. joze.gorisek@gmail.com).", sending:"Pošiljam …", sent:"Hvala! Podatki so poslani. Oglasim se ti v 24 urah.", checking:"Preverjam in popravljam …", okFields:"Obvezna polja so izpolnjena.", fixFields:"Popravi označena polja.",
           needName:"Vpiši ime in priimek.", needSurname:"Dodaj še priimek (npr. Janez Novak).", needEmail:"Vpiši e-poštni naslov.",
           badEmail:"E-poštni naslov ni pravilen (npr. ime@primer.si).", recPhone:"Namig: s telefonom in krajem ti lahko odgovorim hitreje.",
-          noMsg:"Sporočilo je prazno — napiši nekaj besed in ga bom izboljšal.", improved:"Sporočilo je izboljšano — preberi ga in po potrebi popravi.",
+          noMsg:"Sporočilo je prazno. Napiši nekaj besed in ga izboljšam.", improved:"Sporočilo je izboljšano. Preberi ga in po potrebi popravi.",
           undo:"Razveljavi", undone:"Vrnjeno izvirno sporočilo.", same:"Sporočilo je že v redu.", nameFixed:"Ime zapisano kot:",
-          unavailable:"AI popravek trenutno ni na voljo. Obvezna polja so preverjena — obrazec lahko vseeno pošlješ." },
-    en: { checkQ:"Checking your question …", answered:"Bambi answered your question in the chat (bottom right). To write to me anyway, click “Send inquiry” again.", enough:"✓ That answers it", enoughReply:"Great! I\'m here if you need anything else — or send me an inquiry.", anyway:"Send the inquiry anyway", notSent:"The inquiry was not sent. You can still send it if you like.", badChars:"The email address cannot contain accented letters or spaces (e.g. john.smith@gmail.com).", sending:"Sending …", sent:"Thank you! Your inquiry has been sent — I\'ll get back to you soon.", checking:"Checking and improving …", okFields:"All required fields are filled in.", fixFields:"Please fix the marked fields.",
+          unavailable:"AI popravek trenutno ni na voljo. Obvezna polja so preverjena, obrazec lahko vseeno pošlješ." },
+    en: { checkQ:"Checking your question …", answered:"Bambi answered your question in the chat. To write to me anyway, click “Send reservation” again.", enough:"✓ That answers it", enoughReply:"Great! If you'd like to know anything else, just ask.", anyway:"Send the reservation anyway", notSent:"The reservation was not sent. You can still send it if you like.", badChars:"The email address cannot contain accented letters or spaces (e.g. john.smith@gmail.com).", sending:"Sending …", sent:"Thank you! Your details have been sent. I'll get back to you within 24 hours.", checking:"Checking and improving …", okFields:"All required fields are filled in.", fixFields:"Please fix the marked fields.",
           needName:"Enter your first and last name.", needSurname:"Please add your last name too (e.g. John Smith).", needEmail:"Enter your email address.",
           badEmail:"That email address doesn't look right (e.g. name@example.com).", recPhone:"Tip: with a phone number and town I can reply faster.",
-          noMsg:"The message is empty — write a few words and I'll polish them.", improved:"Message improved — read it and adjust if needed.",
+          noMsg:"The message is empty. Write a few words and I'll polish them.", improved:"Message improved. Read it and adjust if needed.",
           undo:"Undo", undone:"Original message restored.", same:"The message is already fine.", nameFixed:"Name written as:",
-          unavailable:"AI help isn't available right now. Required fields are checked — you can still send the form." },
-    hr: { checkQ:"Provjeravam pitanje …", answered:"Bambi je odgovorio na tvoje pitanje u chatu (dolje desno). Ako ipak želiš pisati meni, ponovno klikni »Pošalji upit«.", enough:"✓ To mi je dovoljno", enoughReply:"Super! Ako trebaš još nešto, tu sam — ili mi pošalji upit.", anyway:"Ipak pošalji upit", notSent:"Upit nije poslan. Ako želiš, još ga uvijek možeš poslati.", badChars:"Email adresa ne smije sadržavati dijakritičke znakove ili razmake (npr. ivan.horvat@gmail.com).", sending:"Šaljem …", sent:"Hvala! Upit je poslan — javit ću se uskoro.", checking:"Provjeravam i popravljam …", okFields:"Obavezna polja su ispunjena.", fixFields:"Popravi označena polja.",
+          unavailable:"AI help isn't available right now. The required fields are checked, so you can still send the form." },
+    hr: { checkQ:"Provjeravam pitanje …", answered:"Bambi je odgovorio na tvoje pitanje u chatu. Ako ipak želiš pisati meni, ponovno klikni »Pošalji rezervaciju«.", enough:"✓ To mi je dovoljno", enoughReply:"Super! Ako te zanima još nešto, samo pitaj.", anyway:"Ipak pošalji rezervaciju", notSent:"Rezervacija nije poslana. Ako želiš, još je uvijek možeš poslati.", badChars:"Email adresa ne smije sadržavati dijakritičke znakove ili razmake (npr. ivan.horvat@gmail.com).", sending:"Šaljem …", sent:"Hvala! Podaci su poslani. Javit ću ti se u roku 24 sata.", checking:"Provjeravam i popravljam …", okFields:"Obavezna polja su ispunjena.", fixFields:"Popravi označena polja.",
           needName:"Upiši ime i prezime.", needSurname:"Dodaj i prezime (npr. Ivan Horvat).", needEmail:"Upiši e-mail adresu.",
           badEmail:"E-mail adresa nije ispravna (npr. ime@primjer.hr).", recPhone:"Savjet: s telefonom i mjestom mogu brže odgovoriti.",
-          noMsg:"Poruka je prazna — napiši nekoliko riječi i poboljšat ću je.", improved:"Poruka je poboljšana — pročitaj je i po potrebi ispravi.",
+          noMsg:"Poruka je prazna. Napiši nekoliko riječi i poboljšat ću je.", improved:"Poruka je poboljšana. Pročitaj je i po potrebi ispravi.",
           undo:"Poništi", undone:"Vraćena izvorna poruka.", same:"Poruka je već u redu.", nameFixed:"Ime zapisano kao:",
-          unavailable:"AI pomoć trenutno nije dostupna. Obavezna polja su provjerena — obrazac možeš ipak poslati." },
-    it: { checkQ:"Controllo la domanda …", answered:"Bambi ha risposto alla tua domanda nella chat (in basso a destra). Per scrivermi comunque, clicca di nuovo «Invia richiesta».", enough:"✓ Mi basta", enoughReply:"Perfetto! Se ti serve altro sono qui — oppure inviami una richiesta.", anyway:"Invia comunque la richiesta", notSent:"La richiesta non è stata inviata. Puoi ancora inviarla, se vuoi.", badChars:"L\'indirizzo email non può contenere lettere accentate o spazi (es. mario.rossi@gmail.com).", sending:"Invio …", sent:"Grazie! La richiesta è stata inviata — ti risponderò presto.", checking:"Controllo e miglioro …", okFields:"Tutti i campi obbligatori sono compilati.", fixFields:"Correggi i campi evidenziati.",
+          unavailable:"AI pomoć trenutno nije dostupna. Obavezna polja su provjerena, obrazac možeš ipak poslati." },
+    it: { checkQ:"Controllo la domanda …", answered:"Bambi ha risposto alla tua domanda nella chat. Per scrivermi comunque, clicca di nuovo «Invia la prenotazione».", enough:"✓ Mi basta", enoughReply:"Perfetto! Se vuoi sapere altro, chiedi pure.", anyway:"Invia comunque la prenotazione", notSent:"La prenotazione non è stata inviata. Puoi ancora inviarla, se vuoi.", badChars:"L\'indirizzo email non può contenere lettere accentate o spazi (es. mario.rossi@gmail.com).", sending:"Invio …", sent:"Grazie! I dati sono stati inviati. Ti rispondo entro 24 ore.", checking:"Controllo e miglioro …", okFields:"Tutti i campi obbligatori sono compilati.", fixFields:"Correggi i campi evidenziati.",
           needName:"Inserisci nome e cognome.", needSurname:"Aggiungi anche il cognome (es. Mario Rossi).", needEmail:"Inserisci l'indirizzo email.",
           badEmail:"L'indirizzo email non sembra corretto (es. nome@esempio.it).", recPhone:"Suggerimento: con telefono e località posso rispondere prima.",
-          noMsg:"Il messaggio è vuoto — scrivi qualche parola e lo migliorerò.", improved:"Messaggio migliorato — leggilo e modificalo se serve.",
+          noMsg:"Il messaggio è vuoto. Scrivi qualche parola e lo migliorerò.", improved:"Messaggio migliorato. Leggilo e modificalo se serve.",
           undo:"Annulla", undone:"Messaggio originale ripristinato.", same:"Il messaggio va già bene.", nameFixed:"Nome scritto come:",
-          unavailable:"L'aiuto IA non è disponibile al momento. I campi obbligatori sono controllati — puoi comunque inviare il modulo." },
-    de: { checkQ:"Ich prüfe die Frage …", answered:"Bambi hat deine Frage im Chat beantwortet (unten rechts). Um mir trotzdem zu schreiben, klicke erneut auf „Anfrage senden“.", enough:"✓ Das reicht mir", enoughReply:"Super! Wenn du noch etwas brauchst, bin ich da — oder schick mir eine Anfrage.", anyway:"Anfrage trotzdem senden", notSent:"Die Anfrage wurde nicht gesendet. Du kannst sie trotzdem noch senden.", badChars:"Die E-Mail-Adresse darf keine Umlaute oder Leerzeichen enthalten (z. B. max.mueller@gmail.com).", sending:"Wird gesendet …", sent:"Danke! Ihre Anfrage wurde gesendet — ich melde mich bald.", checking:"Ich prüfe und verbessere …", okFields:"Alle Pflichtfelder sind ausgefüllt.", fixFields:"Bitte die markierten Felder korrigieren.",
+          unavailable:"L'aiuto IA non è disponibile al momento. I campi obbligatori sono controllati, puoi comunque inviare il modulo." },
+    de: { checkQ:"Ich prüfe die Frage …", answered:"Bambi hat Ihre Frage im Chat beantwortet. Wenn Sie mir trotzdem schreiben möchten, klicken Sie noch einmal auf „Reservierung senden“.", enough:"✓ Das reicht mir", enoughReply:"Super! Wenn du noch etwas wissen möchtest, frag einfach.", anyway:"Reservierung trotzdem senden", notSent:"Die Reservierung wurde nicht gesendet. Sie können sie trotzdem noch senden.", badChars:"Die E-Mail-Adresse darf keine Umlaute oder Leerzeichen enthalten (z. B. max.mueller@gmail.com).", sending:"Wird gesendet …", sent:"Danke! Ihre Daten sind gesendet. Ich melde mich innerhalb von 24 Stunden.", checking:"Ich prüfe und verbessere …", okFields:"Alle Pflichtfelder sind ausgefüllt.", fixFields:"Bitte die markierten Felder korrigieren.",
           needName:"Bitte Vor- und Nachnamen eingeben.", needSurname:"Bitte auch den Nachnamen angeben (z. B. Max Müller).", needEmail:"Bitte E-Mail-Adresse eingeben.",
           badEmail:"Die E-Mail-Adresse scheint nicht korrekt (z. B. name@beispiel.de).", recPhone:"Tipp: Mit Telefon und Ort kann ich schneller antworten.",
-          noMsg:"Die Nachricht ist leer — schreiben Sie ein paar Worte, ich verbessere sie.", improved:"Nachricht verbessert — bitte lesen und bei Bedarf anpassen.",
+          noMsg:"Die Nachricht ist leer. Schreiben Sie ein paar Worte, ich verbessere sie.", improved:"Nachricht verbessert. Bitte lesen und bei Bedarf anpassen.",
           undo:"Rückgängig", undone:"Ursprüngliche Nachricht wiederhergestellt.", same:"Die Nachricht ist bereits in Ordnung.", nameFixed:"Name geschrieben als:",
-          unavailable:"Die KI-Hilfe ist gerade nicht verfügbar. Pflichtfelder sind geprüft — Sie können das Formular trotzdem senden." }
+          unavailable:"Die KI-Hilfe ist gerade nicht verfügbar. Die Pflichtfelder sind geprüft, Sie können das Formular trotzdem senden." }
   };
   function t() { return FX[document.documentElement.lang] || FX.sl; }
   var $ = function (id) { return document.getElementById(id); };
@@ -1086,8 +849,7 @@ Nivo hrane: PRAZNO - dopolni!</div>
       });
       var d = res.ok ? await res.json() : null;
       if (!d || !d.ok) throw new Error('worker');
-      form.innerHTML = '<div id="fmSent" role="status" style="text-align:center;padding:28px 8px;font-size:18px;line-height:1.55;color:#EFEDE4">' +
-        '<div style="font-size:40px;color:#E9C37B;margin-bottom:10px">✓</div>' + esc(t().sent) + '</div>';
+      form.innerHTML = '<div id="fmSent" role="status"><b aria-hidden="true">✓</b>' + esc(t().sent) + '</div>';
     } catch (err) {
       submitBtn.textContent = btnLabel(); submitBtn.disabled = false; sending = false;
       setFallbackLang();
@@ -1100,7 +862,7 @@ Nivo hrane: PRAZNO - dopolni!</div>
      once per page; a second click on the submit button always sends. Any
      error or a slow answer (> 8 s) just sends the form as usual. */
   async function askBambi(text) {
-    // A pre-written message (reserve / test unit / offer) is always a lead: straight to Miha.
+    // A pre-written message (reservation / regular sale / camera) is always a lead: straight to Miha.
     if (msg.dataset.preset || $('fmNews').checked) return false;
     if (triaged || !WORKER || !text || !window.hfBambiAnswer) return false;
     triaged = true;
@@ -1191,24 +953,30 @@ Nivo hrane: PRAZNO - dopolni!</div>
 </script>
 
 <script>
-/* Pre-written messages: "Rezerviraj testni kos" -> test, "Obvesti me, ko bo na
-   voljo" -> offer, "Rezerviraj" in the top bar -> reserve (sub-pages send
-   ?m=reserve). Only fills the box when it is empty or still holds one of these
-   texts, so nothing the visitor typed is ever overwritten. X clears the box. */
+/* Pre-written messages: "Rezerviraj" in the top bar and on the first screen -> reserve (sub-pages send ?m=reserve),
+   "Obvesti me, ko bo na voljo" -> offer (older links send ?m=test), "Obvesti me o kameri" -> camera. Only fills the
+   box when it is empty or still holds one of these texts, so nothing the visitor typed is overwritten. X clears the box. */
 (function () {
-  var M = {sl:{camera:'Zdravo, zanima me krmilnica HuntersFeeder z vgrajeno kamero. Prosim, obvestite me, ko bo na voljo.',test:'Zdravo, zanima me če so na voljo še testni kosi?',offer:'Zdravo, zanima me če so kosi že v redni prodaji in če lahko dobim ponudbo za krmilnico HuntersFeeder?',reserve:'Zdravo, rad bi opravil rezervacijo za krmilnik HuntersFeeder.',clear:'Izbriši sporočilo'},en:{camera:'Hi, I am interested in the HuntersFeeder feeder with a built-in camera. Please let me know when it is available.',test:'Hi, are there any test units still available?',offer:'Hi, are the units already in regular sale, and could I get an offer for the HuntersFeeder feeder?',reserve:'Hi, I would like to make a reservation for the HuntersFeeder feeder.',clear:'Clear message'},hr:{camera:'Pozdrav, zanima me hranilica HuntersFeeder s ugrađenom kamerom. Molim vas, javite mi kad bude dostupna.',test:'Pozdrav, zanima me ima li još dostupnih testnih primjeraka?',offer:'Pozdrav, zanima me jesu li uređaji već u redovnoj prodaji i mogu li dobiti ponudu za hranilicu HuntersFeeder?',reserve:'Pozdrav, želio bih rezervirati hranilicu HuntersFeeder.',clear:'Obriši poruku'},it:{camera:'Salve, mi interessa la mangiatoia HuntersFeeder con fotocamera integrata. Per favore, avvisatemi quando sarà disponibile.',test:'Salve, sono ancora disponibili unità di prova?',offer:'Salve, le unità sono già in vendita regolare e posso ricevere un\'offerta per la mangiatoia HuntersFeeder?',reserve:'Salve, vorrei prenotare la mangiatoia HuntersFeeder.',clear:'Cancella messaggio'},de:{camera:'Hallo, ich interessiere mich für den HuntersFeeder-Futterautomaten mit eingebauter Kamera. Bitte benachrichtigen Sie mich, wenn er erhältlich ist.',test:'Hallo, sind noch Testgeräte verfügbar?',offer:'Hallo, sind die Geräte schon im regulären Verkauf und kann ich ein Angebot für den HuntersFeeder-Futterautomaten bekommen?',reserve:'Hallo, ich möchte einen HuntersFeeder-Futterautomaten reservieren.',clear:'Nachricht löschen'}};
+  var M = {
+    sl: { reserve: 'Zdravo, želim rezervirati krmilnico HuntersFeeder.', offer: 'Zdravo, zanima me krmilnica HuntersFeeder iz redne prodaje. Prosim, obvestite me, ko bo na voljo.', camera: 'Zdravo, zanima me krmilnica HuntersFeeder z vgrajeno kamero. Prosim, obvestite me, ko bo na voljo.', clear: 'Izbriši sporočilo' },
+    en: { reserve: 'Hi, I would like to reserve the HuntersFeeder feeder.', offer: 'Hi, I am interested in the HuntersFeeder feeder from the regular sale. Please let me know when it is available.', camera: 'Hi, I am interested in the HuntersFeeder feeder with a built-in camera. Please let me know when it is available.', clear: 'Clear message' },
+    hr: { reserve: 'Pozdrav, želim rezervirati hranilicu HuntersFeeder.', offer: 'Pozdrav, zanima me hranilica HuntersFeeder iz redovne prodaje. Molim vas, javite mi kad bude dostupna.', camera: 'Pozdrav, zanima me hranilica HuntersFeeder s ugrađenom kamerom. Molim vas, javite mi kad bude dostupna.', clear: 'Obriši poruku' },
+    it: { reserve: 'Salve, vorrei prenotare la mangiatoia HuntersFeeder.', offer: 'Salve, mi interessa la mangiatoia HuntersFeeder della vendita regolare. Per favore, avvisatemi quando sarà disponibile.', camera: 'Salve, mi interessa la mangiatoia HuntersFeeder con fotocamera integrata. Per favore, avvisatemi quando sarà disponibile.', clear: 'Cancella messaggio' },
+    de: { reserve: 'Hallo, ich möchte einen HuntersFeeder-Futterautomaten reservieren.', offer: 'Hallo, ich interessiere mich für den HuntersFeeder-Futterautomaten aus dem regulären Verkauf. Bitte benachrichtigen Sie mich, wenn er erhältlich ist.', camera: 'Hallo, ich interessiere mich für den HuntersFeeder-Futterautomaten mit eingebauter Kamera. Bitte benachrichtigen Sie mich, wenn er erhältlich ist.', clear: 'Nachricht löschen' }
+  };
   var msg = document.getElementById('fmMsg'), x = document.getElementById('fmClear');
   if (!msg || !x) return;
   function lang() { return M[document.documentElement.lang] ? document.documentElement.lang : 'sl'; }
   function isPreset(v) {
     v = v.trim(); if (!v) return true;
-    return Object.keys(M).some(function (l) { return ['test','offer','reserve','camera'].some(function (k) { return M[l][k] === v; }); });
+    return Object.keys(M).some(function (l) { return ['offer', 'reserve', 'camera'].some(function (k) { return M[l][k] === v; }); });
   }
   function sync() {
     x.hidden = !msg.value.trim();
     x.setAttribute('aria-label', M[lang()].clear); x.title = M[lang()].clear;
   }
   function fill(k) {
+    if (k === 'test') k = 'offer';
     if (!M.sl[k] || !isPreset(msg.value)) return;
     msg.value = M[lang()][k]; msg.dataset.preset = k; sync();
   }
@@ -1224,163 +992,6 @@ Nivo hrane: PRAZNO - dopolni!</div>
   var q = new URLSearchParams(location.search).get('m');
   if (q) fill(q);
   sync();
-})();
-</script>
-<!-- ==========================================================
-     Share QR. A breathing QR button top-left, just under the nav (the
-     corner itself is the logo). Tap -> full screen: thank-you line, the QR,
-     the link with a copy button. Tap the QR -> Share / Save / Cancel.
-     Tap anywhere around it (or Esc) -> back to the page.
-     Self-contained: its own texts in five languages, follows hf-lang-change.
-========================================================== -->
-<style>
-#qrBtn{position:fixed;left:22px;top:86px;z-index:70;width:56px;height:56px;padding:6px;border-radius:14px;
-  background:#fff;border:1px solid rgba(233,195,123,.8);cursor:pointer;
-  animation:qrBreath 3.2s ease-in-out infinite}
-#qrBtn img{width:100%;height:100%;display:block;image-rendering:auto}
-#qrBtn:focus-visible{outline:2px solid #E9C37B;outline-offset:3px}
-@keyframes qrBreath{
-  0%,100%{transform:scale(1);box-shadow:0 0 6px 1px rgba(233,195,123,.35)}
-  50%{transform:scale(1.06);box-shadow:0 0 22px 6px rgba(233,195,123,.7)}}
-@media (max-width:640px){#qrBtn{left:16px;top:76px;width:50px;height:50px;padding:5px}}
-#qrOv{position:fixed;inset:0;z-index:200;display:none;flex-direction:column;align-items:center;justify-content:center;
-  gap:22px;padding:24px 16px;background:rgba(8,11,9,.96);text-align:center}
-#qrOv.on{display:flex}
-#qrOv .thx{max-width:30ch;margin:0;font-family:'Bricolage Grotesque',sans-serif;font-weight:700;
-  font-size:clamp(20px,4.6vw,30px);line-height:1.25;color:#EFEDE4}
-#qrOv .code{position:relative;background:#fff;border-radius:22px;padding:18px;cursor:pointer;border:0;
-  box-shadow:0 0 40px 6px rgba(233,195,123,.35)}
-#qrOv .code img{display:block;width:min(70vw,52vh,360px);height:auto;image-rendering:auto}
-#qrOv .lnk{display:flex;align-items:center;gap:8px;max-width:100%;background:#131A15;
-  border:1px solid rgba(233,195,123,.45);border-radius:999px;padding:6px 6px 6px 16px}
-#qrOv .lnk a{color:#E9C37B;font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#qrOv .lnk button{flex:0 0 auto;display:flex;align-items:center;gap:6px;cursor:pointer;border:0;border-radius:999px;
-  background:#E9C37B;color:#171204;font:inherit;font-size:14px;font-weight:700;padding:8px 14px}
-#qrOv .lnk button svg{width:16px;height:16px}
-#qrOv .menu{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:none;flex-direction:column;
-  min-width:200px;background:#131A15;border:1px solid rgba(255,255,255,.14);border-radius:16px;overflow:hidden;
-  box-shadow:0 20px 50px -10px rgba(0,0,0,.8)}
-#qrOv .menu.on{display:flex}
-#qrOv .menu button{cursor:pointer;border:0;background:none;color:#EFEDE4;font:inherit;font-size:16px;font-weight:600;
-  padding:15px 20px;text-align:center;border-top:1px solid rgba(255,255,255,.08)}
-#qrOv .menu button:first-child{border-top:0}
-#qrOv .menu button:hover{background:#1B2419;color:#E9C37B}
-#qrOv .menu button.cancel{color:#B9BCAE}
-#qrOv .toast{min-height:1.3em;font-size:14px;color:#9FD08A}
-</style>
-
-<button id="qrBtn" type="button" aria-label="QR"><img src="Slike/qr/qr-huntersfeeder.svg" alt=""></button>
-
-<div id="qrOv" role="dialog" aria-modal="true">
-  <p class="thx" id="qrThx"></p>
-  <div class="code" id="qrCode" role="button" tabindex="0">
-    <img src="Slike/qr/qr-huntersfeeder.svg" alt="QR">
-    <div class="menu" id="qrMenu">
-      <button type="button" data-q="share" id="qrShare"></button>
-      <button type="button" data-q="save" id="qrSave"></button>
-      <button type="button" data-q="cancel" class="cancel" id="qrCancel"></button>
-    </div>
-  </div>
-  <div class="lnk">
-    <a id="qrUrl" href="#"></a>
-    <button type="button" id="qrCopy">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a1 1 0 0 1 1-1h10"/></svg>
-      <span id="qrCopyT"></span>
-    </button>
-  </div>
-  <div class="toast" id="qrToast" aria-live="polite"></div>
-</div>
-
-<script>
-(function () {
-  var URL_ = "https://huntersfeeder.com/";
-  var T = {
-    sl: { thx: "Hvala, ker ste se odločili deliti moje trdo delo. To mi veliko pomeni.", copy: "Kopiraj", copied: "Povezava kopirana",
-          share: "Deli", save: "Shrani", cancel: "Prekliči", btn: "Deli spletno stran (QR koda)" },
-    en: { thx: "Thank you for choosing to share my hard work. It means a lot to me.", copy: "Copy", copied: "Link copied",
-          share: "Share", save: "Save", cancel: "Cancel", btn: "Share this website (QR code)" },
-    hr: { thx: "Hvala što ste odlučili podijeliti moj trud. To mi puno znači.", copy: "Kopiraj", copied: "Poveznica kopirana",
-          share: "Podijeli", save: "Spremi", cancel: "Odustani", btn: "Podijeli web stranicu (QR kod)" },
-    it: { thx: "Grazie per aver scelto di condividere il mio duro lavoro. Significa molto per me.", copy: "Copia", copied: "Link copiato",
-          share: "Condividi", save: "Salva", cancel: "Annulla", btn: "Condividi il sito (codice QR)" },
-    de: { thx: "Danke, dass Sie meine harte Arbeit teilen. Das bedeutet mir sehr viel.", copy: "Kopieren", copied: "Link kopiert",
-          share: "Teilen", save: "Speichern", cancel: "Abbrechen", btn: "Website teilen (QR-Code)" }
-  };
-  var $ = function (id) { return document.getElementById(id); };
-  var ov = $("qrOv"), menu = $("qrMenu"), toast = $("qrToast"), t = T.sl, timer;
-
-  function lang(l) {
-    t = T[l] || T.sl;
-    $("qrThx").textContent = t.thx; $("qrCopyT").textContent = t.copy;
-    $("qrShare").textContent = t.share; $("qrSave").textContent = t.save; $("qrCancel").textContent = t.cancel;
-    $("qrBtn").setAttribute("aria-label", t.btn); $("qrBtn").title = t.btn;
-  }
-  $("qrUrl").textContent = URL_.replace(/^https:\/\//, "").replace(/\/$/, "");
-  $("qrUrl").href = URL_;
-  lang(document.documentElement.lang);
-  document.addEventListener("hf-lang-change", function (e) { lang(e.detail); });
-
-  function say(msg) { toast.textContent = msg; clearTimeout(timer); timer = setTimeout(function () { toast.textContent = ""; }, 2200); }
-  function open() { ov.classList.add("on"); document.body.style.overflow = "hidden"; $("qrCode").focus(); }
-  $("qrCode").addEventListener("keydown", function (e) {
-    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); menu.classList.toggle("on"); }
-  });
-  function close() { ov.classList.remove("on"); menu.classList.remove("on"); document.body.style.overflow = ""; $("qrBtn").focus(); }
-
-  function copy() {
-    var done = function () { say(t.copied); };
-    if (navigator.clipboard && window.isSecureContext) {
-      navigator.clipboard.writeText(URL_).then(done, fallback);
-    } else fallback();
-    function fallback() {
-      var ta = document.createElement("textarea");
-      ta.value = URL_; ta.style.position = "fixed"; ta.style.opacity = "0";
-      document.body.appendChild(ta); ta.select();
-      try { document.execCommand("copy"); done(); } catch (e) {}
-      ta.remove();
-    }
-  }
-
-  function save() {
-    var a = document.createElement("a");
-    a.href = "Slike/qr/HuntersFeeder-QR.png"; a.download = "HuntersFeeder-QR.png";
-    document.body.appendChild(a); a.click(); a.remove();
-  }
-
-  /* Share the QR image together with the link where the phone allows files,
-     otherwise just the link; no share sheet at all (desktop) -> copy. */
-  function share() {
-    var data = { title: "HuntersFeeder", text: "HuntersFeeder", url: URL_ };
-    if (!navigator.share) { copy(); return; }
-    fetch("Slike/qr/HuntersFeeder-QR.png").then(function (r) { return r.blob(); }).then(function (b) {
-      var f = new File([b], "HuntersFeeder-QR.png", { type: "image/png" });
-      if (navigator.canShare && navigator.canShare({ files: [f] })) data.files = [f];
-    }).catch(function () {}).then(function () {
-      navigator.share(data).catch(function () {});
-    });
-  }
-
-  $("qrBtn").addEventListener("click", open);
-  ov.addEventListener("click", function (e) {
-    var q = e.target.closest("[data-q]");
-    if (q) {
-      e.stopPropagation(); menu.classList.remove("on");
-      if (q.dataset.q === "share") share();
-      else if (q.dataset.q === "save") save();
-      return;
-    }
-    if (e.target.closest("#qrCode")) { menu.classList.toggle("on"); return; }
-    if (e.target.closest("#qrCopy")) { copy(); return; }
-    if (e.target.closest("#qrUrl")) { e.preventDefault(); copy(); return; }
-    if (e.target.closest(".lnk")) return;
-    if (menu.classList.contains("on")) { menu.classList.remove("on"); return; }
-    close();
-  });
-  document.addEventListener("keydown", function (e) {
-    if (e.key === "Escape" && ov.classList.contains("on")) {
-      if (menu.classList.contains("on")) menu.classList.remove("on"); else close();
-    }
-  });
 })();
 </script>
 </body>

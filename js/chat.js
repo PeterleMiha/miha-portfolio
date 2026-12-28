@@ -22,7 +22,9 @@ const CONFIG = {
 
 (function () {
 
-  /* ---------- Text shown in the chat window, per language ---------- */
+  /* ---------- Text shown in the chat window, per language ----------
+     quick: four questions with ready answers (no AI, nothing is counted against the Worker's limits). The facts are
+     the owner's (2026-12-28); the same ones stand in data/knowledge.md, change both. */
   const chatText = {
     sl: {
       unclear: 'Ne razumem popolnoma, mogoče misliš', topics: [['Delovanje', 'Kako deluje HuntersFeeder?'], ['Cena', 'Koliko stane HuntersFeeder?'], ['Nastavitev', 'Kako nastavim napravo?']],
@@ -30,7 +32,14 @@ const CONFIG = {
       sub: "virtualni pomočnik HuntersFeeder",
       note: "Pogovori se shranjujejo za izboljšanje odgovorov.",
       placeholder: "Vprašaj me karkoli o napravi...",
-      greeting: "Zdravo, sem virtualni pomočnik Bambi! 🦌 Kaj te zanima?",
+      hi: "Zdravo, sem Bambi! 🦌", ask: "Kaj te zanima?",
+      more: "Kaj te še zanima?",      // in the panel beside the form
+      close: "Zapri",
+      quickLabel: "Pogosta vprašanja",
+      quick: [["Koliko zdrži baterija?", "1 mesec in več na eni polnitvi. Napolniš jo prek USB."],
+        ["Na kateri sod gre?", "Na vsak sod z ravnim dnom. Na druge krmilne sisteme se ne pritrdi."],
+        ["Ali rabim internet?", "Ne. Krmi sama po urniku in ti piše SMS. Internet potrebuješ samo za račun na spletu."],
+        ["Kdaj bo naprodaj?", "Testna serija je razprodana. Pusti e-pošto v obrazcu in Miha se ti oglasi."]],
       hint: "Vprašaj me karkoli 🌲",
       send: "Pošlji",
       typing: "Razmišljam...",
@@ -45,7 +54,14 @@ const CONFIG = {
       sub: "HuntersFeeder virtual assistant",
       note: "Chats are saved to improve the answers.",
       placeholder: "Ask me anything about the device...",
-      greeting: "Hi, I'm Bambi, your virtual assistant! 🦌 What would you like to know?",
+      hi: "Hi, I'm Bambi! 🦌", ask: "What would you like to know?",
+      more: "What else would you like to know?",      // in the panel beside the form
+      close: "Close",
+      quickLabel: "Common questions",
+      quick: [["How long does the battery last?", "1 month and more on a single charge. You charge it over USB."],
+        ["Which barrel does it fit?", "Any barrel with a flat bottom. It cannot be mounted on other feeder systems."],
+        ["Do I need internet?", "No. It feeds by itself on schedule and texts you. You only need internet for the online account."],
+        ["When will it be on sale?", "The test series is sold out. Leave your email in the form and Miha will get back to you."]],
       hint: "Ask me anything 🌲",
       send: "Send",
       typing: "Thinking...",
@@ -60,7 +76,14 @@ const CONFIG = {
       sub: "virtualni pomoćnik HuntersFeeder",
       note: "Razgovori se spremaju radi poboljšanja odgovora.",
       placeholder: "Pitajte me bilo što o uređaju...",
-      greeting: "Bok, ja sam virtualni pomoćnik Bambi! 🦌 Što te zanima?",
+      hi: "Bok, ja sam Bambi! 🦌", ask: "Što te zanima?",
+      more: "Što te još zanima?",      // in the panel beside the form
+      close: "Zatvori",
+      quickLabel: "Česta pitanja",
+      quick: [["Koliko traje baterija?", "1 mjesec i više na jedno punjenje. Puniš je preko USB-a."],
+        ["Na koju bačvu ide?", "Na svaku bačvu s ravnim dnom. Na druge sustave za hranjenje ne može se pričvrstiti."],
+        ["Trebam li internet?", "Ne. Hrani sama po rasporedu i piše ti SMS. Internet trebaš samo za račun na webu."],
+        ["Kada će biti u prodaji?", "Testna serija je rasprodana. Ostavi e-poštu u obrascu i Miha će ti se javiti."]],
       hint: "Pitaj me bilo što 🌲",
       send: "Pošalji",
       typing: "Razmišljam...",
@@ -75,7 +98,14 @@ const CONFIG = {
       sub: "assistente virtuale HuntersFeeder",
       note: "Le conversazioni vengono salvate per migliorare le risposte.",
       placeholder: "Chiedimi qualsiasi cosa sul dispositivo...",
-      greeting: "Ciao, sono Bambi, il tuo assistente virtuale! 🦌 Cosa ti interessa?",
+      hi: "Ciao, sono Bambi! 🦌", ask: "Cosa ti interessa?",
+      more: "Cos'altro vuoi sapere?",      // in the panel beside the form
+      close: "Chiudi",
+      quickLabel: "Domande frequenti",
+      quick: [["Quanto dura la batteria?", "1 mese e oltre con una sola carica. La ricarichi via USB."],
+        ["Su quale fusto si monta?", "Su qualsiasi fusto con fondo piatto. Non si può fissare ad altri sistemi di foraggiamento."],
+        ["Mi serve internet?", "No. Distribuisce da sola a orario e ti scrive un SMS. Internet serve solo per l'account online."],
+        ["Quando sarà in vendita?", "La serie di prova è esaurita. Lascia la tua email nel modulo e Miha ti risponderà."]],
       hint: "Chiedimi qualsiasi cosa 🌲",
       send: "Invia",
       typing: "Sto pensando...",
@@ -90,7 +120,14 @@ const CONFIG = {
       sub: "virtueller Assistent von HuntersFeeder",
       note: "Gespräche werden gespeichert, um die Antworten zu verbessern.",
       placeholder: "Frag mich alles über das Gerät...",
-      greeting: "Hallo, ich bin Bambi, dein virtueller Assistent! 🦌 Was möchtest du wissen?",
+      hi: "Hallo, ich bin Bambi! 🦌", ask: "Was möchtest du wissen?",
+      more: "Was möchtest du noch wissen?",      // in the panel beside the form
+      close: "Schließen",
+      quickLabel: "Häufige Fragen",
+      quick: [["Wie lange hält der Akku?", "1 Monat und mehr mit einer Ladung. Du lädst ihn über USB."],
+        ["Auf welches Fass passt er?", "Auf jedes Fass mit flachem Boden. An andere Fütterungssysteme lässt er sich nicht montieren."],
+        ["Brauche ich Internet?", "Nein. Er füttert von selbst nach Zeitplan und schreibt dir SMS. Internet brauchst du nur für das Online-Konto."],
+        ["Wann kommt er in den Verkauf?", "Die Testserie ist ausverkauft. Lass deine E-Mail im Formular da, und Miha meldet sich bei dir."]],
       hint: "Frag mich einfach 🌲",
       send: "Senden",
       typing: "Ich denke nach...",
@@ -107,9 +144,9 @@ const CONFIG = {
      the same buttons when the model forgets (or the Worker is older). The
      button opens the burger menu, pulses the right item, then follows it
      (top bar's window.hfMenuShow), so the visitor also learns where it is. */
-  const GO = { features: 'f', how: 'h', price: 'p', pricing: 'p', faq: 'q', contact: 'c',
+  const GO = { features: 'f', how: 'h', price: 'p', pricing: 'p', faq: 'c', contact: 'c',
                gallery: 'g', app: 'a', manual: 'm' };
-  const GO_HREF = { f: '#prednosti', h: '#delovanje', p: '#cena', q: '#faq', c: '#kontakt',
+  const GO_HREF = { f: '#prednosti', h: '#delovanje', p: '#cena', c: '#kontakt',
                     g: 'galerija/index.html', a: 'app/index.html', m: 'manual.html' };
   const GO_WORDS = [
     ['m', /navodil|priro[čc]nik|manual|anleitung|handbuch|istruzion|upute|uputstv|kako (jo |ga )?(nastavim|za[žz]enem|pove[žz]em|vklopim)|v delovanje|setup|einricht/],
@@ -195,23 +232,26 @@ const CONFIG = {
     const wrap = document.createElement('div');
     wrap.id = 'hfChatWidget';
     wrap.innerHTML = `
-      <button id="hfChatToggle" aria-label="Open chat">
+      <button type="button" id="hfChatToggle" aria-expanded="false">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
              stroke-linecap="round" stroke-linejoin="round" width="26" height="26">
           <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>
         </svg>
       </button>
-      <div id="hfChatWindow" class="hidden">
+      <div id="hfChatWindow" class="hidden" role="dialog" aria-labelledby="hfChatTitle">
         <div id="hfChatHeader">
           <span class="hfTitleWrap"><span id="hfChatTitle">Bambi</span><span id="hfChatSub"></span></span>
-          <button id="hfChatClose" aria-label="Close chat">&times;</button>
+          <button type="button" id="hfChatClose">&times;</button>
         </div>
-        <div id="hfChatNote"></div>
-        <div id="hfChatMessages"></div>
-        <form id="hfChatForm">
-          <input id="hfChatInput" type="text" autocomplete="off" />
-          <button type="submit" id="hfChatSend">Send</button>
-        </form>
+        <div id="hfChatTalk">
+          <div id="hfChatMessages" role="log" aria-live="polite"></div>
+          <div id="hfChatQuick" role="group"></div>
+          <form id="hfChatForm">
+            <input id="hfChatInput" type="text" autocomplete="off" />
+            <button type="submit" id="hfChatSend"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
+          </form>
+          <p id="hfChatNote"></p>
+        </div>
       </div>
     `;
     document.body.appendChild(wrap);
@@ -223,15 +263,18 @@ const CONFIG = {
     document.getElementById('hfChatSub').textContent = t.sub;
     document.getElementById('hfChatNote').textContent = t.note;
     document.getElementById('hfChatToggle').setAttribute('aria-label', t.title + ' — ' + t.sub);
-    document.getElementById('hfChatInput').placeholder = t.placeholder;
-    document.getElementById('hfChatSend').textContent = t.send;
+    const inp = document.getElementById('hfChatInput'), send = document.getElementById('hfChatSend');
+    inp.placeholder = t.placeholder; inp.setAttribute('aria-label', t.placeholder);
+    send.setAttribute('aria-label', t.send); send.title = t.send;
+    document.getElementById('hfChatClose').setAttribute('aria-label', t.close);
   }
 
   function addMessage(text, who, extraClass) {
     const box = document.getElementById('hfChatMessages');
     const bubble = document.createElement('div');
     bubble.className = 'hfMsg hfMsg' + who + (extraClass ? ' ' + extraClass : '');
-    bubble.textContent = text;
+    if (extraClass === 'hfTyping') { bubble.innerHTML = '<i></i><i></i><i></i>'; bubble.setAttribute('aria-label', text); }
+    else bubble.textContent = text;
     box.appendChild(bubble);
     box.scrollTop = box.scrollHeight;
     return bubble;
@@ -295,7 +338,8 @@ const CONFIG = {
   function flushLog() {
     clearTimeout(idleTimer);
     const slice = history.slice(loggedUpTo);
-    if (!CONFIG.LOG_URL || !slice.some(m => m.role === 'user')) return;
+    /* only ready questions (canned) so far: nothing to learn from, no email */
+    if (!CONFIG.LOG_URL || !slice.some(m => m.role === 'user' && !m.canned)) return;
     loggedUpTo = history.length;
     logPart += 1;
     const transcript = slice.map(m =>
@@ -416,7 +460,7 @@ const CONFIG = {
     let said = false;
     try { said = sessionStorage.getItem('hf_deer_said') === '1'; } catch (e) {}
     function talk() {
-      if (said || document.body.classList.contains('hf-chat-open')) return;
+      if (said || document.body.classList.contains('hf-chat-open') || getComputedStyle(stage).visibility === 'hidden') return;
       said = true;
       try { sessionStorage.setItem('hf_deer_said', '1'); } catch (e) {}
       say.textContent = chatText[currentLang()].hint;
@@ -470,32 +514,98 @@ const CONFIG = {
     const closeBtn = document.getElementById('hfChatClose');
     const form = document.getElementById('hfChatForm');
     const input = document.getElementById('hfChatInput');
+    const talk = document.getElementById('hfChatTalk'), box = document.getElementById('hfChatMessages'), quick = document.getElementById('hfChatQuick');
+    const touch = 'ontouchstart' in window;
     try { initDeer(toggle); } catch (e) { /* the deer is decoration only */ }
 
-    const greeting = chatText[currentLang()].greeting;
-    const greetBubble = addMessage(greeting, 'bot');
-    history.push({ role: 'bot', text: greeting });
+    /* two bubbles: hello, then the question; in the panel beside the form the question is "what else ..." (css shows the right one) */
+    const greeting = () => { const t = chatText[currentLang()]; return t.hi + ' ' + t.ask; };
+    const helloBubble = addMessage('', 'bot'), askBubble = addMessage('', 'bot', 'hfAsk');
+    askBubble.innerHTML = '<span class="hfInWin"></span><span class="hfInPanel"></span>';
+    function paintGreeting() {
+      const t = chatText[currentLang()];
+      helloBubble.textContent = t.hi;
+      askBubble.firstChild.textContent = t.ask; askBubble.lastChild.textContent = t.more;
+    }
+    paintGreeting();
+    history.push({ role: 'bot', text: greeting() });
     loggedUpTo = history.length;   // the greeting itself is not worth an email
 
-    // Tells index.html's floating "Zanima me" CTA to get out of the way
-    // while the chat is open, instead of the two overlapping.
+    /* ---------- One conversation, two places ----------
+       On a computer the home page has a panel beside the contact form (#bambi, the frame is in css/stran.css). While it is
+       on the screen, the conversation (#hfChatTalk) stands in it and the round button, its window and the deer step aside
+       (css: body.pri). It returns to the window only when that is opened, so nothing jumps while the visitor scrolls. */
+    const slot = document.getElementById('bamSlot'), panel = document.getElementById('bambi');
+    const inPanel = () => document.body.classList.contains('pri');
+    function place(where) {
+      if (!where || talk.parentNode === where) return;
+      const typing = document.activeElement === input, y = box.scrollTop;   // moving a node loses both
+      where.appendChild(talk);
+      box.scrollTop = y;
+      if (typing) input.focus({ preventScroll: true });
+    }
+    if (slot && panel && 'IntersectionObserver' in window) {
+      new IntersectionObserver((e) => {
+        const on = e[e.length - 1].isIntersecting;
+        document.body.classList.toggle('pri', on);
+        if (on) { const typing = document.activeElement === input; if (!win.classList.contains('hidden')) setOpen(false); place(slot); if (typing) input.focus({ preventScroll: true }); }
+      }, { threshold: .15 }).observe(panel);
+    }
+
     function setOpen(isOpen) {
+      if (isOpen && inPanel()) { if (!touch) input.focus({ preventScroll: true }); return; }
+      if (isOpen) place(win);
       win.classList.toggle('hidden', !isOpen);
       toggle.classList.toggle('hfActive', isOpen);
+      toggle.setAttribute('aria-expanded', String(isOpen));
       document.body.classList.toggle('hf-chat-open', isOpen);
       document.dispatchEvent(new CustomEvent('hf-chat-toggle', { detail: isOpen }));
       // Focus on open, but not on touch devices: there, focusing an input
       // pops the keyboard immediately, which is an unrequested extra
       // motion on top of the window appearing. Desktop keeps the
       // convenience since there's no keyboard animation to fight.
-      if (isOpen && !('ontouchstart' in window)) input.focus();
+      if (isOpen) { box.scrollTop = box.scrollHeight; if (!touch) input.focus({ preventScroll: true }); }
     }
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !win.classList.contains('hidden') && !document.querySelector('dialog[open]')) { setOpen(false); toggle.focus(); } });
+
+    /* the four ready questions; a used one disappears, in the small window all of them after the first question */
+    const used = new Set();
+    function paintQuick() {
+      const t = chatText[currentLang()];
+      quick.setAttribute('aria-label', t.quickLabel);
+      quick.innerHTML = '';
+      t.quick.forEach(([q], i) => {
+        if (used.has(i)) return;
+        const b = document.createElement('button');
+        b.type = 'button'; b.textContent = q;
+        b.addEventListener('click', () => readyAnswer(i));
+        quick.appendChild(b);
+      });
+      quick.hidden = !quick.children.length;
+    }
+    function readyAnswer(i) {
+      const [q, a] = chatText[currentLang()].quick[i];
+      used.add(i); paintQuick(); talk.classList.add('begun');
+      addMessage(q, 'user');
+      history.push({ role: 'user', text: q, canned: true });
+      if (!touch) input.focus({ preventScroll: true });     // the used button is gone, the keyboard stays in the chat
+      const dots = addMessage(chatText[currentLang()].typing, 'bot', 'hfTyping');
+      setTimeout(() => {
+        dots.remove();
+        const bubble = addMessage(a, 'bot');
+        if (i === 3 && !inPanel()) addGoButtons(bubble, ['c']);     // "leave your email in the form": beside the panel it is already there
+        history.push({ role: 'bot', text: a, canned: true });
+        scheduleLog();
+      }, 700);
+    }
+    paintQuick();
 
     toggle.addEventListener('click', () => setOpen(win.classList.contains('hidden')));
     closeBtn.addEventListener('click', () => setOpen(false));
     document.addEventListener('hf-chat-close', () => setOpen(false));
 
     async function ask(text) {
+      talk.classList.add('begun');
       addMessage(text, 'user');
       history.push({ role: 'user', text });
 
@@ -555,6 +665,7 @@ const CONFIG = {
        then the row is disabled. The exchange is logged like any chat. */
     window.hfBambiAnswer = function (question, answer, actions) {
       setOpen(true);
+      talk.classList.add('begun');
       addMessage(question, 'user');
       history.push({ role: 'user', text: question });
       const go = parseGo(answer);
@@ -581,7 +692,6 @@ const CONFIG = {
         });
         document.getElementById('hfChatMessages').appendChild(row);
       }
-      const box = document.getElementById('hfChatMessages');
       box.scrollTop = box.scrollHeight;
       scheduleLog();
     };
@@ -590,11 +700,8 @@ const CONFIG = {
        has written anything, the greeting follows the language too. */
     document.addEventListener('hf-lang-change', () => {
       applyWidgetLanguage();
-      if (history.length === 1) {
-        const g = chatText[currentLang()].greeting;
-        greetBubble.textContent = g;
-        history[0].text = g;
-      }
+      paintQuick();
+      if (history.length === 1) { paintGreeting(); history[0].text = greeting(); }
     });
   }
 

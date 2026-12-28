@@ -1,110 +1,105 @@
-/* HuntersFeeder chat widget styles — loaded on index.html and manual.html */
+/* HuntersFeeder: Bambi's chat, on the home page only (index.html).
+   One conversation (#hfChatTalk) in two places: the window over the round button (#hfChatWindow) and, on a computer, the
+   panel beside the contact form (#bamSlot; its frame .bam/.okno is in css/stran.css). js/chat.js moves it between them.
+   Body classes: tel = the phone of the first screen is visible, pri = the panel beside the form is visible,
+   dol = a phone, scrolling up or at the end of the page (js/stran.js). */
 
-#hfChatWidget { position: fixed; bottom: 90px; right: 20px; z-index: 60; }
+body { --tg: 90px; }                    /* the button's height above the edge: the deer walks under it */
+body.tel { --tg: 24px; }                /* beside the phone of the first screen there is no deer */
+#hfChatWidget { position: fixed; bottom: var(--tg); right: 22px; z-index: 60; transition: bottom .35s; }
 
 #hfChatToggle {
-  width: 60px; height: 60px; border-radius: 50%;
+  width: 60px; height: 60px; border-radius: 50%; padding: 0;
   border: none; cursor: pointer;
   display: flex; align-items: center; justify-content: center;
-  color: #2a1a0d;
-  background: rgba(191, 110, 48, 0.35);
-  transition: background 0.4s ease;
-  animation: hfGlow 3s ease-in-out infinite;
+  color: #2b1405; background: #f7893b; box-shadow: 0 10px 26px -8px #000;
+  transition: background .2s, opacity .25s, visibility .25s;
 }
-#hfChatToggle:hover { background: rgba(191, 110, 48, 0.55); }
-#hfChatToggle.hfActive { background: #7a3f18; color: #fff; }
-
-@keyframes hfGlow {
-  0%, 100% {
-    box-shadow: 0 0 6px rgba(191, 110, 48, 0.35), 0 0 12px rgba(191, 110, 48, 0.2);
-    background: rgba(191, 110, 48, 0.3);
-  }
-  50% {
-    box-shadow: 0 0 22px rgba(191, 110, 48, 0.85), 0 0 40px rgba(191, 110, 48, 0.5);
-    background: #8a4a1e;
-  }
-}
+#hfChatToggle:hover { background: #ffa25f; }
+#hfChatToggle.hfActive { background: #22452b; color: #fff; }
 
 #hfChatWindow {
-  position: fixed; bottom: 160px; right: 20px;
-  width: 320px; max-width: 90vw; height: 440px; max-height: 70vh;
-  background: #111315; border: 1px solid #2A2E2A; border-radius: 16px;
+  position: fixed; bottom: calc(var(--tg) + 72px); right: 22px;
+  width: 380px; max-width: calc(100vw - 28px); height: 560px; max-height: calc(100vh - var(--tg) - 164px); max-height: calc(100dvh - var(--tg) - 164px);
+  background: #F0EDE4; color: #16261a; border-radius: 22px;
   display: flex; flex-direction: column; overflow: hidden;
-  box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+  box-shadow: 0 24px 60px rgba(0,0,0,.75);
 }
 #hfChatWindow.hidden { display: none; }
 
 #hfChatHeader {
-  background: #7a3f18; color: #fff; padding: 12px 16px;
+  background: #22452b; color: #fff; padding: 10px 8px 10px 20px;
   display: flex; align-items: center; justify-content: space-between;
-  font-weight: 600;
 }
-#hfChatClose {
-  background: none; border: none; color: #fff; font-size: 22px;
-  line-height: 1; cursor: pointer; padding: 0 4px;
-}
+.hfTitleWrap { display: flex; flex-direction: column; line-height: 1.25; }
+#hfChatTitle { font-size: 20px; font-weight: 700; }
+#hfChatSub { font-size: 14.5px; color: #d3ddd0; }
+#hfChatClose { width: 46px; height: 46px; border-radius: 50%; background: none; border: none; color: #fff; font-size: 30px; line-height: 1; cursor: pointer; padding: 0; }
+#hfChatClose:hover { background: rgba(255,255,255,.14); }
 
+#hfChatTalk { flex: 1; min-height: 0; display: flex; flex-direction: column; font-family: 'Instrument Sans', 'Segoe UI', system-ui, sans-serif; }
 #hfChatMessages {
-  flex: 1; overflow-y: auto; padding: 12px;
-  display: flex; flex-direction: column; gap: 8px;
+  flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 18px 16px 10px;
+  display: flex; flex-direction: column; gap: 9px;
 }
-.hfMsg { max-width: 82%; padding: 8px 12px; border-radius: 12px; font-size: 14px; line-height: 1.45; white-space: pre-wrap; }
-.hfMsguser { align-self: flex-end; background: #EBC57E; color: #0B0D0E; }
-.hfMsgbot  { align-self: flex-start; background: #1f2224; color: #e5e5e5; }
-.hfMsgbot.hfTyping { opacity: 0.6; font-style: italic; }
+.hfMsg { max-width: 88%; padding: 10px 15px; border-radius: 17px; font-size: 16.5px; line-height: 1.42; white-space: pre-wrap; overflow-wrap: anywhere; animation: hfIn .3s; }
+.hfMsguser { align-self: flex-end; background: #E9C37B; color: #171204; border-bottom-right-radius: 5px; font-weight: 600; }
+.hfMsgbot  { align-self: flex-start; background: #fff; color: #16261a; border-bottom-left-radius: 5px; }
+.hfAsk { font: 700 21px/1.25 'Bricolage Grotesque', 'Segoe UI', sans-serif; }
+#hfChatWindow .hfInPanel, #bamSlot .hfInWin { display: none; }
+.hfTyping { display: flex; gap: 5px; align-items: center; min-height: 42px; }
+.hfTyping i { width: 8px; height: 8px; border-radius: 50%; background: #7c867d; animation: hfDots 1.1s infinite; }
+.hfTyping i:nth-child(2) { animation-delay: .18s; }
+.hfTyping i:nth-child(3) { animation-delay: .36s; }
+@keyframes hfDots { 50% { opacity: .3; } }
+@keyframes hfIn { from { opacity: 0; transform: translateY(8px); } }
 
-#hfChatForm { display: flex; border-top: 1px solid #2A2E2A; }
+/* four ready questions; in the small window they go after the first one */
+#hfChatQuick { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 16px 14px; }
+#hfChatQuick[hidden], #hfChatWindow .begun #hfChatQuick { display: none; }
+#hfChatQuick button { min-height: 44px; padding: 6px 15px; border-radius: 22px; border: 1.5px solid #22452b; background: none; color: #16261a; font: 600 16px/1.2 'Instrument Sans', 'Segoe UI', sans-serif; cursor: pointer; }
+@media (hover: hover) { #hfChatQuick button:hover { background: #22452b; color: #fff; } }
+
+#hfChatForm { display: flex; gap: 8px; align-items: center; padding: 10px 12px 6px; background: #fff; border-top: 1px solid #cfcbbd; }
 #hfChatInput {
-  flex: 1; background: #1A1D1E; border: none; color: #fff;
-  padding: 10px 12px; font-size: 16px; outline: none;
-  /* 16px, not 14px: iOS Safari auto-zooms the page to focus any input
-     whose font-size is under 16px. The chat opens with input.focus()
-     called right away, so at 14px every open of the widget forced a
-     zoom-in on iPhone — this is what fixes that, not a viewport hack. */
+  flex: 1; min-width: 0; min-height: 46px; background: none; border: none; color: #16261a;
+  padding: 0 8px; font-family: inherit; font-size: 16.5px; outline: none;
+  /* never under 16px: iOS Safari auto-zooms the page to focus any input
+     whose font-size is smaller. */
 }
-#hfChatSend {
-  background: #EBC57E; color: #0B0D0E; border: none;
-  padding: 0 16px; font-weight: 600; cursor: pointer;
-}
-#hfChatSend:hover { background: #d6ad5c; }
+#hfChatInput::placeholder { color: #5f685f; opacity: 1; }
+#hfChatForm:focus-within { box-shadow: inset 0 0 0 2px #1a41b0; }
+#hfChatSend { flex: none; width: 46px; height: 46px; border-radius: 50%; border: none; padding: 0; background: #22452b; color: #fff; display: grid; place-items: center; cursor: pointer; }
+#hfChatSend svg { width: 22px; height: 22px; }
+#hfChatSend:hover { background: #2f5f3b; }
+#hfChatNote { margin: 0; padding: 0 20px 11px; background: #fff; color: #525c53; font-size: 13.5px; line-height: 1.35; }
+#hfChatWidget :focus-visible, #bamSlot :focus-visible { outline: 3px solid #1a41b0; outline-offset: 2px; }
+#hfChatHeader :focus-visible { outline-color: #F5D89E; }
+#hfChatInput:focus-visible { outline: none !important; }
 
-@media (prefers-reduced-motion: reduce) {
-  #hfChatToggle { animation: none; }
-}
-
-/* On a short phone viewport, height:440px + max-height:70vh together used
-   to reach nearly to the top of the screen, covering the whole page behind
-   it. Capping height at 60vh keeps the window's top edge lower, in the
-   bottom portion of the screen, whatever the device's height — bottom stays
-   at 160px (unchanged) so it still clears the toggle button underneath it. */
-@media (max-width: 480px) {
-  #hfChatWindow { height: 60vh; max-height: 60vh; }
-}
-
-/* Bambi header: name + small subtitle, and the privacy line under it */
-.hfTitleWrap { display: flex; flex-direction: column; line-height: 1.15; }
-#hfChatTitle { font-size: 16px; font-weight: 700; }
-#hfChatSub { font-size: 12px; font-weight: 500; opacity: .85; }
-#hfChatNote { font-size: 11.5px; color: #8b9187; padding: 7px 14px; border-bottom: 1px solid #2A2E2A; background: #0f1112; }
+/* the same conversation in the panel beside the form */
+#bamSlot #hfChatMessages { flex: none; min-height: 176px; max-height: 330px; padding: 20px 18px 8px; }
+#bamSlot .hfMsg { font-size: 17px; }
+#bamSlot .hfAsk { font-size: 23px; }
+#bamSlot #hfChatQuick { padding: 10px 18px 16px; }
 
 /* "Show me" buttons under a Bambi answer (js/chat.js addGoButtons) */
-.hfGo{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
-.hfGo button{display:inline-flex;align-items:center;gap:6px;font:inherit;font-size:13px;font-weight:600;
-  color:#171204;background:#E9C37B;border:0;border-radius:999px;padding:6px 12px 6px 9px;cursor:pointer;
-  transition:background .2s ease,transform .2s ease}
-.hfGo button:hover{background:#F5D89E;transform:translateY(-1px)}
-.hfGo button:focus-visible{outline:2px solid #E9C37B;outline-offset:2px}
-.hfGo svg{width:14px;height:14px}
+.hfGo{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.hfGo button{display:inline-flex;align-items:center;gap:6px;min-height:44px;font:inherit;font-size:16px;font-weight:600;
+  color:#171204;background:#E9C37B;border:0;border-radius:999px;padding:6px 16px 6px 12px;cursor:pointer;transition:background .2s ease}
+.hfGo button:hover{background:#F5D89E}
+.hfGo button:disabled{opacity:.5;cursor:default}
+.hfGo svg{width:16px;height:16px}
 
 /* Buttons after a contact-form answer (window.hfBambiAnswer) */
-.hfAct{display:flex;flex-direction:column;gap:7px;align-self:stretch;margin:2px 0 4px}
-.hfAct button{font:inherit;font-size:13.5px;font-weight:600;border-radius:12px;padding:9px 12px;cursor:pointer;
-  background:transparent;color:#E9C37B;border:1px solid rgba(233,195,123,0.55);text-align:center;transition:background .2s ease}
+.hfAct{display:flex;flex-direction:column;gap:8px;align-self:stretch;margin:2px 0 4px}
+.hfAct button{min-height:46px;font:inherit;font-size:16px;font-weight:600;border-radius:14px;padding:8px 14px;cursor:pointer;
+  background:transparent;color:#16261a;border:1.5px solid #22452b;text-align:center;transition:background .2s ease}
 .hfAct button.hfActMain{background:#E9C37B;color:#171204;border-color:#E9C37B}
-.hfAct button:hover:not(:disabled){background:rgba(233,195,123,0.16)}
+.hfAct button:hover:not(:disabled){background:rgba(34,69,43,.12)}
 .hfAct button.hfActMain:hover:not(:disabled){background:#F5D89E}
-.hfAct button:disabled{opacity:.45;cursor:default}
-.hfAct button.hfActChosen{opacity:1;box-shadow:0 0 0 2px #E9C37B}
+.hfAct button:disabled{opacity:.5;cursor:default}
+.hfAct button.hfActChosen{opacity:1;box-shadow:0 0 0 2px #22452b}
 
 /* ---- Bambi's roe buck: lives behind the right edge of the screen ---------
    #hfDeerStage hugs the right edge under the chat button and clips him, so
@@ -112,7 +107,7 @@
    moves #hfDeer with translateX; everything else is CSS.                   */
 #hfChatToggle { position: relative; z-index: 2; }
 #hfChatWindow { z-index: 3; }
-#hfDeerStage { position: fixed; right: 0; bottom: 14px; width: 132px; height: 74px; overflow: hidden;
+#hfDeerStage { transition: opacity .4s, visibility .4s; position: fixed; right: 0; bottom: 14px; width: 132px; height: 74px; overflow: hidden;
   pointer-events: none; z-index: 59; }
 #hfDeer { position: absolute; left: 0; bottom: 2px; width: 72px; height: 60px; will-change: transform; pointer-events: none; }
 @media (hover: hover) and (pointer: fine) { #hfDeer { pointer-events: auto; cursor: pointer; } }
@@ -159,8 +154,8 @@
 @keyframes hfHop { 0% { transform: translateY(0); } 40% { transform: translateY(-12px) rotate(-6deg); } 75% { transform: translateY(-2px) rotate(2deg); } 100% { transform: translateY(0); } }
 
 /* "ask me" bubble beside the chat button, once per visit */
-#hfDeerSay { position: fixed; right: 92px; bottom: 106px; z-index: 61; white-space: nowrap; pointer-events: none;
-  background: #F4EAD4; color: #1D1408; font: 600 13.5px/1.2 'Instrument Sans', system-ui, sans-serif;
+#hfDeerSay { position: fixed; right: 94px; bottom: calc(var(--tg) + 14px); z-index: 61; white-space: nowrap; pointer-events: none;
+  background: #F4EAD4; color: #1D1408; font: 600 15px/1.2 'Instrument Sans', system-ui, sans-serif;
   padding: 8px 12px; border-radius: 12px; box-shadow: 0 6px 18px rgba(0, 0, 0, .45);
   opacity: 0; transform: translateX(6px); transition: opacity .35s ease, transform .35s ease; }
 #hfDeerSay::after { content: ""; position: absolute; right: -5px; top: 50%; width: 10px; height: 10px; background: inherit;
@@ -168,11 +163,32 @@
 #hfDeerSay.on { opacity: 1; transform: none; }
 body.hf-chat-open #hfDeerSay { display: none; }
 
+/* when the deer and the button step aside */
+body.tel #hfDeerStage, body.tel #hfDeerSay { opacity: 0; visibility: hidden; }
+@media (min-width: 1000px) { body.pri #hfChatToggle, body.pri #hfDeerStage, body.pri #hfDeerSay { opacity: 0; visibility: hidden; } }
+/* where the page's content reaches almost to the edge the button is smaller and closer to it */
+@media (min-width: 1251px) and (max-width: 1610px) {
+  #hfChatWidget { right: 8px; }
+  #hfChatToggle { width: 52px; height: 52px; }
+  #hfDeerSay { right: 72px; }
+}
+/* a phone: only on the way up and at the end of the page, so that nothing covers the text while it is read */
+@media (max-width: 640px) {
+  body { --tg: 84px; }
+  body.tel { --tg: 16px; }
+  #hfChatWidget, #hfChatWindow { right: 14px; }
+  #hfChatToggle { width: 52px; height: 52px; }
+  #hfChatWindow { bottom: calc(var(--tg) + 62px); max-height: calc(100vh - var(--tg) - 142px); max-height: calc(100dvh - var(--tg) - 142px); }
+  #hfDeerSay { right: 76px; }
+  body:not(.dol) #hfChatToggle:not(.hfActive), body:not(.dol) #hfDeerStage, body:not(.dol) #hfDeerSay { opacity: 0; visibility: hidden; }
+  body.hf-chat-open { --tg: 16px; }
+  body.hf-chat-open #hfDeerStage { opacity: 0; visibility: hidden; }
+}
 @media (max-width: 520px) {
   #hfDeerStage { width: 112px; height: 64px; bottom: 12px; }
   #hfDeer { width: 60px; height: 50px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  #hfDeer, #hfDeer *, #hfDeerSay { animation: none !important; transition: none !important; }
+  #hfDeer, #hfDeer *, #hfDeerSay, #hfDeerStage, #hfChatWidget, .hfMsg, .hfTyping i { animation: none !important; transition: none !important; }
 }
-@media print { #hfDeerStage, #hfDeerSay { display: none; } }
+@media print { #hfDeerStage, #hfDeerSay, #hfChatWidget { display: none; } }

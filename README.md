@@ -156,6 +156,10 @@ sh tools/update-app-demo.sh ~/HuntersFeeder-V3
 - **Links in newsletters:** `galerija/#zadnja-vezja` opens the picture with that `data-id`. Do not remove a `data-id`.
 - **The steps** ("Kako jo postaviš"): `data-film` = the second of `vid/HuntersFeeder-720.mp4` where the step starts,
   `data-nav` = the step in the manual (`manual.html#korak-1` ... `#korak-9`).
+- **The clip on top** (`vid/uvod.mp4`, on a phone `vid/uvod-m.mp4`, 25.1 s) and the four step clips are cut picture by picture, a constant
+  30 pictures/s, with `plan/splet-predogled/orodja/zivo/rezi-video.mjs` in HuntersFeeder-V3. Never record a clip in the browser: whatever the
+  computer is late with stands still in the file. `poster` is exactly the first picture of the clip, `data-mir` the still picture for those whose
+  clip does not play. New shots mean new times for the phone beside it (`S` and `% 25.1` in `js/stran.js`, section 9) and a higher `?v=`.
 - **Buttons with a ready message:** `data-msg="reserve|offer|camera"`; from other pages `index.html?m=reserve#kontakt`.
 - **After a change** of a css or js file raise the number behind `?v=` in both pages.
 - Bambi: on a computer the chat also stands beside the contact form (`#bambi`), the same conversation as in the window.

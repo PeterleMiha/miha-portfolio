@@ -82,12 +82,21 @@
 
   /* ---------- 2 clips: play in view, can be stopped, still for those who asked for less motion ---------- */
   var KL = all("video[data-klip]"), UST = all(".ust"), off = still || varcno;
-  function klipi() {
-    KL.forEach(function (v) { if (off || v.dataset.proc !== "1" || D.hidden) v.pause(); else { var p = v.play(); if (p) p.catch(function (e) { if (e && e.name === "NotAllowedError") { off = true; klipi(); } }); } });
+  function klipi() {   // data-mir: the still picture for those whose clip does not play (less motion, data saver, an iPhone saving its battery)
+    KL.forEach(function (v) { if (off && v.dataset.mir && !v.currentTime) v.poster = v.dataset.mir; if (off || v.dataset.caka || v.dataset.proc !== "1" || D.hidden) v.pause(); else { var p = v.play(); if (p) p.catch(function (e) { if (e && e.name === "NotAllowedError") { off = true; klipi(); } }); } });
     UST.forEach(function (b) { b.innerHTML = off ? II : IP; naslov(b, T(off ? "igraj" : "ustavi")); });
   }
   KL.forEach(function (v) { gledaj(v, function (a) { v.dataset.proc = a ? "1" : "0"; klipi(); }, .25); });
-  UST.forEach(function (b) { b.addEventListener("click", function () { off = !off; klipi(); }); });
+  UST.forEach(function (b) { b.addEventListener("click", function () { off = !off; KL.forEach(function (v) { v.dataset.caka = ""; }); klipi(); }); });
+  // The clip starts when nothing can stop it any more; until then its first picture stands (the same picture, so nobody sees the wait):
+  // the page has been drawing evenly for 0.3 s (3 s at most) and the browser says that the clip can run through on this signal (12 s at most, or when nothing is being loaded).
+  // Safari waits by itself and loads nothing before play(), so there it is called at once.
+  KL.forEach(function (v) {
+    if (off || window.WebKitPlaybackTargetAvailabilityEvent) return;
+    var t = 0, mir = 0, p = 0, u = setInterval(function () { t += 100; if (v.dataset.caka && (t < 3000 && mir < 300 || t < 12000 && v.readyState < 4 && (v.networkState === 2 || t < 700))) return; clearInterval(u); v.dataset.caka = ""; klipi(); }, 100);
+    function risanje(n) { var d = n - p; p = n; mir = d < 45 ? mir + d : 0; if (v.dataset.caka) requestAnimationFrame(risanje); }
+    v.dataset.caka = "1"; v.preload = "auto"; requestAnimationFrame(risanje);
+  });
   D.addEventListener("visibilitychange", klipi); obJeziku(klipi);
 
   // the steps: the clip plays under the mouse or the keyboard; without a mouse the one in the middle of the screen plays
@@ -390,11 +399,11 @@
   /* ---------- 9 the phone beside the film: what it shows at which second (the feeder throws, the app counts, the SMS comes, HRANI 3 is answered, the app again) ---------- */
   var W = D.querySelector(".v12"); if (W) (function () {
     var v = W.querySelector("video"), F = W.querySelector(".tel1"), Z = W.querySelector(".zvok"), zad = "", ura = 0, prej = Date.now();
-    var S = [[0, "s0 krmi"], [2.4, "s0"], [3.9, "s1 sms tres"], [5.1, "s1 sms"], [8.5, "s2"], [10.6, "s2 d2"], [11.9, "s2 d2 d3"], [14.6, "s2 d2 d4"], [17.2, "s3"], [23.4, "s4"]];
+    var S = [[0, "s0 krmi"], [2.1, "s0"], [2.9, "s1 sms tres"], [4.1, "s1 sms"], [7.2, "s2"], [9.2, "s2 d2"], [10.3, "s2 d2 d3"], [12.4, "s2 d2 d4"], [14.8, "s3"], [20.2, "s4"]];   // the clip is 25.13 s long and throws at 0.5-1.8 s
     function kaz(t) { var c = S[0][1]; for (var i = 0; i < S.length && S[i][0] <= t; i++) c = S[i][1]; if (c !== zad) { zad = c; F.className = "tel1 " + c; } }
-    if (still) kaz(6); else { kaz(0); setInterval(function () { var n = Date.now(), d = Math.min(300, n - prej); prej = n; if (D.hidden) return; if (!v.paused && v.readyState > 2) ura = v.currentTime; else if (varcno || v.error || v.readyState < 3) ura = (ura + d / 1000) % 29.5; kaz(ura); }, 100); }
+    if (still) kaz(6); else { kaz(0); setInterval(function () { var n = Date.now(), d = Math.min(300, n - prej); prej = n; if (D.hidden) return; if (!v.paused && v.readyState > 2) ura = v.currentTime; else if (varcno || v.error || v.readyState < 3 || v.dataset.caka) ura = (ura + d / 1000) % 25.1; kaz(ura); }, 100); }
     function znak() { var on = !v.muted, t = T(on ? "zvok0" : "zvok1"); Z.setAttribute("aria-pressed", String(on)); Z.querySelector("span").textContent = t; naslov(Z, t); }
-    Z.addEventListener("click", function () { v.muted = !v.muted; v.volume = .8; if (!v.muted && off) { off = false; klipi(); } znak(); });
+    Z.addEventListener("click", function () { v.muted = !v.muted; v.volume = .8; if (!v.muted && (off || v.dataset.caka)) { off = false; v.dataset.caka = ""; klipi(); } znak(); });
     all("[data-film]").forEach(function (b) { b.addEventListener("click", function () { v.muted = true; znak(); }); }); obJeziku(znak);
     gledaj(F, function (a) { D.body.classList.toggle("tel", a); }, .05);   // the deer waits until the phone has left the screen
   })();

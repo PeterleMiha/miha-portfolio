@@ -108,8 +108,9 @@ assembles and tests every unit personally.
 - Most of the time the feeder sleeps to save power and wakes up for the schedule or
   when an SMS arrives.
 - Size of the controller: about 200 × 200 × 160 mm.
-- Hopper = your own barrel. The feeder has a standard mount and fits any barrel with a flat
-  bottom. It cannot be fitted to feeding systems that already exist. It stays on the barrel
+- Hopper = your own barrel. The feeder fits any barrel with a flat bottom and is fixed
+  with four screws. It is not yet compatible with the standard Herkules base; this is being
+  changed gradually (no date). For any other base or feeding system: ask Miha. It stays on the barrel
   lid: fill the barrel, close it with the clamp ring and turn it over, so the feeder is at the
   bottom, then hang it on a tree with a ratchet strap, out of reach of game. The amount of
   feed is up to you: as much as goes into your barrel. The barrel, the strap and the SIM

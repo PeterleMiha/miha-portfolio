@@ -52,8 +52,8 @@ HuntersFeeder je **samodejni krmilnik za divjad** za uporabo v gozdu, kjer ni el
   aplikacija se odpre v brskalniku, internet ni potreben in nič se ne namešča.
 - Napaja se iz **baterije** (litij-ionske celice). Večino časa globoko spi, da porabi čim manj.
 - Javi se sam, ko je kaj narobe: prazna posoda, prazna baterija, zataknjena veternica, morebitna kraja.
-- Posoda je **tvoj sod**: krmilnik ima standardno priklopitev in gre na vsak sod z ravnim dnom, ne pa na že obstoječe
-  krmilne sisteme. Ostane na pokrovu; sod napolniš, zapreš z obročem in obrneš, da je krmilnik na dnu. Sod, trak in
+- Posoda je **tvoj sod**: krmilnik gre na vsak sod z ravnim dnom, pritrdi se s štirimi vijaki. S standardnim podnožjem
+  Herkules še ni združljiv; to postopoma spreminjamo (datuma ni). Za druga podnožja in sisteme naj vpraša Miho. Ostane na pokrovu; sod napolniš, zapreš z obročem in obrneš, da je krmilnik na dnu. Sod, trak in
   kartico SIM priskrbiš sam.
 - Na eni polnitvi baterije dela **1 mesec in več** (izmerjeno pri razvijalcu; odvisno od krmljenj, SMS, signala in mraza).
 

@@ -450,6 +450,72 @@ PARTS.days = async () => {
   a.wake(); await sync(); await p.waitForTimeout(3600);
 };
 
+/* ================ export: developer mode: several days of the log in one file, for Claude ================ */
+PARTS.export = async () => {
+  await firmware("3.4.0"); await developer(); a.s.cfg["log.cloud_auto"] = true;
+  a.logBoot([]); a.wake(); await sync();
+  print("developer mode: 3 days, 7 days or all of the log in one file (owner, 2026-12-28)");
+  /* straight into the table, at noon of that day: 5 days back (4 has no log), one of them longer than ten pages of 200 */
+  const noon = d => { const x = new Date(); x.setHours(12, 0, 0, 0); x.setDate(x.getDate() - d); return Math.floor(x.getTime() / 1000); };
+  const iso = d => { const x = new Date(noon(d) * 1000); return x.getFullYear() + "-" + String(x.getMonth() + 1).padStart(2, "0") + "-" + String(x.getDate()).padStart(2, "0"); };
+  const put = (t, kind, txt) => k.env.DB.prepare("INSERT INTO device_term (device_id, t, k, f, a, b, txt) VALUES (?,?,?,?,?,?,?)").bind("HF-0A0001", t, kind, null, t, t + 1, txt).run();
+  const BOOT = "🚀 [BOOT] wake reason: RTC_TIMER — RTC timer: scheduled wake (esp cause=4)\n", LONG = 2350;
+  await put(noon(5), "ram", BOOT + "✅ [TEST] five days ago\n");
+  await put(noon(3), "ram", BOOT + "✅ [TEST] three days ago\n");
+  await put(noon(3) + 5, "file", "a saved session\n");
+  await put(noon(2), "ram", BOOT + "✅ [TEST] two days ago\n");
+  for (let i = 0; i < LONG; i++) await put(noon(2) + 60 + i, "ram", "[TEST] piece " + i + "\n");
+  await put(noon(1), "ram", BOOT + "⚠️ [TEST] a warning\n❌ [ERROR] E_MOTOR_JAM param=3\n❌ [ERROR] E_MOTOR_JAM param=3\n");
+  p = await open(); await go("/menu/dev"); await p.waitForTimeout(1500);
+  const save = async sel => { const [d] = await Promise.all([p.waitForEvent("download", { timeout: 20000 }).catch(() => null), p.locator(sel).click()]); return d ? { name: d.suggestedFilename(), txt: fs.readFileSync(await d.path(), "utf8").replace(/^\uFEFF/, "") } : { name: "", txt: "" }; };
+  const days = s => [...s.matchAll(/^# ===== day (\S+) =====$/gm)].map(m => m[1]);
+  ok(await p.locator("#tdays").isHidden(), "closed until it is wanted");
+  await p.locator("#taid").click(); await p.waitForTimeout(300);
+  const b = await p.locator("#tdays [data-n]").allTextContents();
+  ok(b.length === 3 && /3 dnevi/.test(b[0]) && /7 dni/.test(b[1]) && /Vse/.test(b[2]) && b.every(x => /(KB|MB)/.test(x)) && /dnevnikom: 3\b/.test(b[0]) && /dnevnikom: 5\b/.test(b[1]) && /7 dni/.test(await tx("#tdayk")),
+     "three choices: which days, how many have a log, how much; and how long the website keeps it", [b, await tx("#tdayk")]);
+  ok(await p.evaluate(() => [...document.querySelectorAll("#tdays [data-n]")].every(x => x.getBoundingClientRect().height >= 44 && x.getBoundingClientRect().right <= innerWidth) && document.documentElement.scrollWidth <= innerWidth), "a phone: 44 px or more, nothing over the edge");
+  await shot("14i-terminal-more-days");
+  let f = await save('#tdays [data-n="3"]');
+  ok(/_za-claude_3d_/.test(f.name) && /^# HuntersFeeder terminal export for Claude/.test(f.txt) && /HF-0A0001 "Srnjak 1"/.test(f.txt) && JSON.stringify(days(f.txt)) === JSON.stringify([iso(2), iso(1), iso(0)]) &&
+     /two days ago/.test(f.txt) && !/three days ago/.test(f.txt), "3 days: today and the two before it, in order, the feeder's own name in the header", [f.name, days(f.txt), f.txt.slice(0, 500)]);
+  ok((f.txt.match(/piece \d+/g) || []).length === LONG && new RegExp("piece " + (LONG - 1) + "\n").test(f.txt), "a day of " + LONG + " pieces is whole", (f.txt.match(/piece \d+/g) || []).length);
+  const idx = f.txt.split("\n").filter(l => /^# \d{4}-\d\d-\d\d \| line \d+/.test(l)), all = f.txt.split("\n");
+  ok(idx.length === 3 && idx.every(l => { const m = /^# (\S+) \| line (\d+)/.exec(l); return all[+m[2] - 1] === "# ===== day " + m[1] + " ====="; }), "the list of days on top points at the right lines", idx);
+  ok(idx.some(l => l.includes(iso(1)) && /1 wakes \| 1 warnings \| 2 errors \| 0 crashes \| E_MOTOR_JAM x2/.test(l)), "and says what each day had", idx);
+  ok(await until(() => /_za-claude_3d_/.test(document.getElementById("tdayp").textContent) && !document.querySelector("#tdays [data-n]:disabled"), "done", 5000), "the page says what was saved, the buttons work again", await tx("#tdayp"));
+  f = await save('#tdays [data-n="7"]');
+  ok(/_za-claude_7d_/.test(f.name) && JSON.stringify(days(f.txt)) === JSON.stringify([iso(5), iso(3), iso(2), iso(1), iso(0)]) && !/a saved session/.test(f.txt) && /1 pieces? of saved sessions/.test(f.txt),
+     "7 days: a day without a log is left out; the saved sessions are not in it, and it says so", [f.name, days(f.txt), f.txt.slice(0, 900)]);
+  await k.env.DB.prepare("UPDATE device_term_keep SET days = 31 WHERE device_id = ?").bind("HF-0A0001").run();
+  await put(noon(20), "ram", BOOT + "✅ [TEST] twenty days ago\n");
+  f = await save('#tdays [data-n="0"]');
+  ok(/_za-claude_vse_/.test(f.name) && days(f.txt)[0] === iso(20) && /twenty days ago/.test(f.txt) && days(f.txt).length === 6, "all: everything the website still has", [f.name, days(f.txt)]);
+  /* the filters and one chosen wake do not touch it */
+  await p.locator('#tcats [data-quick="only"]').click(); await p.waitForTimeout(200);
+  f = await save('#tdays [data-n="3"]');
+  ok(/two days ago/.test(f.txt), "a filter on the screen does not thin the file out");
+  await p.locator('#tcats [data-quick="all"]').click();
+  /* a piece that does not come: tried again, and if it never comes there is no file */
+  let miss = 1;
+  await p.context().route(/\/term\?after=[1-9]/, r => miss-- > 0 ? r.fulfill({ status: 503, headers: { "access-control-allow-origin": "*" }, body: "{}" }) : r.fallback());
+  f = await save('#tdays [data-n="3"]');
+  ok((f.txt.match(/piece \d+/g) || []).length === LONG, "one piece did not come: asked for again, the file is whole", f.name);
+  miss = 1e6;
+  f = await save('#tdays [data-n="3"]');
+  ok(!f.name && /ni prišel v celoti/.test(await tx("#tdayp")) && await p.locator("#tdays [data-n]:disabled").count() === 0, "it never comes: no file, and it says so", [f.name, await tx("#tdayp")]);
+  await p.context().unroute(/\/term\?after=[1-9]/);
+  /* one day as before, now to its end */
+  await p.locator('#tcal .cl-cd:not([disabled])').first().waitFor();
+  await p.evaluate(d => document.querySelector('#tcal [data-day="' + d + '"]') || document.getElementById("tmprev").click(), Math.floor((noon(2) - new Date().getTimezoneOffset() * 60) / 86400));
+  await p.locator('#tcal [data-day="' + Math.floor((noon(2) - new Date().getTimezoneOffset() * 60) / 86400) + '"]').click();
+  await until(() => /piece 0/.test(document.getElementById("tpre").textContent), "that day", 20000);
+  f = await save("#tai");
+  ok((f.txt.match(/piece \d+/g) || []).length === LONG, "Za Claude for one day: all " + LONG + " pieces (it used to stop at 2000 rows)", (f.txt.match(/piece \d+/g) || []).length);
+  await p.locator("#taid").click(); await p.waitForTimeout(200);
+  ok(await p.locator("#tdays").isHidden(), "a second tap closes it");
+};
+
 /* ================ history: developer mode: every setting, history, saved logs; the older feeder ================ */
 PARTS.history = async () => {
   await firmware("3.4.0"); await developer(); a.wake(); await sync();

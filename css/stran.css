@@ -486,9 +486,15 @@ h1 span{color:#E9C37B}
 .v12 .nap .lead b{color:#EFEDE4}
 .zvok{position:absolute;z-index:3;left:calc(var(--m) + 58px);bottom:22px;min-height:46px;display:inline-flex;align-items:center;gap:9px;padding:0 18px 0 14px;border-radius:23px;border:1px solid rgba(255,255,255,.45);background:rgba(8,12,9,.72);color:#EFEDE4;font:600 16px/1 "Instrument Sans",sans-serif;cursor:pointer}
 .zvok[aria-pressed=true]{border-color:#E9C37B;color:#E9C37B}
+/* (2026-12-30, owner: "mute unmute se ne vidi dobro") without sound it is gold, with its words also on a phone, and a ring calls three times */
+.zvok[aria-pressed=false]{background:#E9C37B;border-color:#E9C37B;color:#16120A;box-shadow:0 4px 18px #000a}
+.zvok[aria-pressed=false]::after{content:"";position:absolute;inset:-2px;border:2px solid #E9C37B;border-radius:inherit;opacity:0;pointer-events:none;animation:klic 2.2s ease-out 1.5s 3}
+@keyframes klic{0%{opacity:.85;transform:scale(1)}100%{opacity:0;transform:scale(1.2,1.6)}}
+@media(prefers-reduced-motion:reduce){.zvok[aria-pressed]::after{animation:none}}
 .zvok:focus-visible{outline:4px solid #E9C37B;outline-offset:3px}
 @media(hover:hover){
   .zvok:hover{background:#1a241c}
+  .zvok[aria-pressed=false]:hover{background:#F2D69F}
 }
 .tel1{position:absolute;z-index:4;right:var(--m);top:16px;width:var(--pw);aspect-ratio:270/560;container-type:inline-size;pointer-events:none;color:#111}
 .tel1 .oh{position:absolute;inset:0;background:#0b0d0c;border-radius:16.5cqw;padding:3.1cqw;box-shadow:0 0 0 1.5px #59635b,0 26px 60px #000c;will-change:transform}
@@ -601,8 +607,7 @@ h1 span{color:#E9C37B}
   .prsms .ik{width:32px;height:32px;border-radius:8px}
   .prsms .ik img{width:15px;height:20px}
   .prsms small{font-size:13px}
-  .zvok{left:72px;bottom:14px;padding:0 13px 0 11px}
-  .zvok span{display:none}
+  .zvok{left:72px;bottom:14px;gap:7px;padding:0 13px 0 10px;font-size:15px}
   .sodi{top:auto}
   .sodi svg{height:23.5cqh}
   .izd{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:none;gap:12px}
@@ -713,6 +718,9 @@ html:not([lang=sl]) .tel1 .ure{top:69.2%}
 @media(max-width:640px){
   html{scroll-padding-top:66px}
 }
+/* where the words of the sound button would lie under the phone beside the clip it is a gold circle (js/stran.js, mesto) */
+.zvok.kratko{padding:0 11px}
+.zvok.kratko span{display:none}
 @media print{
   .okr,.ust,.zvok,.kpav{display:none}
 }

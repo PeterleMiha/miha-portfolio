@@ -105,11 +105,16 @@
   KL.forEach(function (v) { gledaj(v, function (a) { v.dataset.proc = a ? "1" : "0"; klipi(); }, .25); });
   UST.forEach(function (b) { b.addEventListener("click", function () { off = !off; KL.forEach(function (v) { v.dataset.caka = ""; }); klipi(); }); });
   // The clip starts when nothing can stop it any more; until then its first picture stands (the same picture, so nobody sees the wait):
-  // the page has been drawing evenly for 0.3 s (3 s at most) and the browser says that the clip can run through on this signal (7 s at most, or when nothing is being loaded).
+  // the page has been drawing evenly for 0.3 s (1.5 s at most) and the browser says that the clip can run through on this signal, or 2 s of it are
+  // loaded ahead and the connection does not say it is slow (7 s at most, or when nothing is being loaded). (2026-12-30, owner: "video naj se začne
+  // nekje 3 sekunde prej": it waited for 0.3 s of even drawing, 3 s at most, and always for "run through"; a good connection now starts up to 1 s sooner.
+  // index.html loads it from the start. Only "can go on playing" was tried too: at 4 Mbit/s it stopped for 0.4 s right after the start.)
   // Safari waits by itself and loads nothing before play(), so there it is called at once.
+  var pocasi = ((navigator.connection || {}).downlink || 10) < 2;
+  function dovolj(v) { var B = v.buffered, k = B.length ? B.end(B.length - 1) - v.currentTime : 0; return v.readyState > 3 || !pocasi && v.readyState > 2 && k >= 2; }
   KL.forEach(function (v) {
     if (off || jabolko) return;
-    var t = 0, mir = 0, p = 0, u = setInterval(function () { t += 100; if (v.dataset.caka && (t < 3000 && mir < 300 || t < 7000 && v.readyState < 4 && (v.networkState === 2 || t < 700))) return; clearInterval(u); v.dataset.caka = ""; klipi(); }, 100);
+    var t = 0, mir = 0, p = 0, u = setInterval(function () { t += 100; if (v.dataset.caka && (t < 1500 && mir < 300 || t < 7000 && !dovolj(v) && (v.networkState === 2 || t < 700))) return; clearInterval(u); v.dataset.caka = ""; klipi(); }, 100);
     function risanje(n) { var d = n - p; p = n; mir = d < 45 ? mir + d : 0; if (v.dataset.caka) requestAnimationFrame(risanje); }
     v.dataset.caka = "1"; v.preload = "auto"; requestAnimationFrame(risanje);
   });
@@ -437,9 +442,37 @@
     var S = [[0, "s0 krmi"], [2.1, "s0"], [2.9, "s1 sms tres"], [4.1, "s1 sms"], [7.2, "s2"], [9.2, "s2 d2"], [10.3, "s2 d2 d3"], [12.4, "s2 d2 d4"], [14.8, "s3"], [20.2, "s4"]];   // the clip is 25.13 s long and throws at 0.5-1.8 s
     function kaz(t) { var c = S[0][1]; for (var i = 0; i < S.length && S[i][0] <= t; i++) c = S[i][1]; if (c !== zad) { zad = c; F.className = "tel1 " + c; } }
     if (still) kaz(6); else { kaz(0); setInterval(function () { var n = Date.now(), d = Math.min(300, n - prej); prej = n; if (D.hidden) return; if (v.hfP && v.hfP.tece()) ura = v.hfP.cas(); else if (!v.paused && v.readyState > 2) ura = v.currentTime; else if (varcno || zavrnjen || v.hfN || v.error || v.readyState < 3 || v.dataset.caka) ura = (ura + d / 1000) % 25.1; kaz(ura); }, 100); }
-    function znak() { var on = !v.muted, t = T(on ? "zvok0" : "zvok1"); Z.setAttribute("aria-pressed", String(on)); Z.querySelector("span").textContent = t; naslov(Z, t); }
+    function znak() { var on = !v.muted, t = T(on ? "zvok0" : "zvok1"); Z.setAttribute("aria-pressed", String(on)); Z.querySelector("span").textContent = t; naslov(Z, t); mesto(); }
+    // its words only where they do not go under the phone beside the clip (narrow phones, longer languages): otherwise a gold circle
+    function mesto() { Z.classList.remove("kratko"); var a = Z.getBoundingClientRect(), b = F.getBoundingClientRect(); if (b.left > a.left && a.right > b.left - 6 && b.bottom > a.top) Z.classList.add("kratko"); }
+    addEventListener("resize", mesto); if (D.fonts && D.fonts.ready) D.fonts.ready.then(mesto);
     Z.addEventListener("click", function () { v.muted = !v.muted; v.volume = .8; if (!v.muted && v.hfP) { v.currentTime = v.hfP.cas(); v.hfP.konec(); v.hfP = null; off = false; klipi(); } if (!v.muted && (off || v.dataset.caka)) { off = false; v.dataset.caka = ""; klipi(); } znak(); }); v.addEventListener("volumechange", znak);
     all("[data-film]").forEach(function (b) { b.addEventListener("click", function () { v.muted = true; znak(); }); }); obJeziku(znak);
+    /* (2026-12-30, owner: "na začetku ob skrolanju vklopi še zvok ... zvok počasi povečuj") The sound comes on by itself, once, rising over 4 s: at the first
+       tap, click or scrolling key while the clip is on the screen, or at a scroll once the page has had one of those. Browsers allow sound only after a tap,
+       a click or a key; a scroll alone is none (navigator.userActivation says whether there was one; Safari wants the tap itself). Whoever used the sound
+       button, stopped the clips or opened the film keeps what they chose. iPhone and iPad do not let a page change a film's loudness: there it comes at once. */
+    var sam = !still && !varcno, ua = navigator.userActivation, rasti = 0;
+    function glasneje(ms) {   // from silence to 0.8 in ms, as x*x: the ear hears loudness that way
+      clearInterval(rasti); rasti = 0; v.volume = 0; if (v.volume) return;   // iPhone: stays 1
+      var z = Date.now(); rasti = setInterval(function () { var x = Math.min(1, (Date.now() - z) / ms); if (v.muted) x = 1; v.volume = .8 * x * x; if (x >= 1) { clearInterval(rasti); rasti = 0; } }, 50);
+    }
+    function vklopi() {
+      if (!sam || v.dataset.proc !== "1" || D.hidden || off && !zavrnjen) return;
+      sam = false; var tekel = !v.paused; glasneje(4000); v.muted = false;
+      if (v.hfP) { v.currentTime = v.hfP.cas(); v.hfP.konec(); v.hfP = null; klipi(); }
+      if (v.dataset.caka) { v.dataset.caka = ""; klipi(); }
+      // a browser that does not allow it stops the clip instead: quiet again, and the next tap tries once more
+      setTimeout(function () { if (tekel && v.paused && v.hfHoce && !v.muted) { v.muted = true; sam = true; predvajaj(v, false, brez); } }, 250);
+    }
+    function dotik(e) {
+      if (e.target && e.target.closest && e.target.closest(".zvok,.ust,[data-film]")) { sam = false; return; }
+      if (e.type === "keydown" && !/^( |Spacebar|PageDown|PageUp|ArrowDown|ArrowUp|End|Home)$/.test(e.key)) return;
+      vklopi();
+    }
+    D.addEventListener("click", dotik, true); D.addEventListener("keydown", dotik, true);
+    if (ua && !jabolko) addEventListener("scroll", function () { if (sam && ua.hasBeenActive) vklopi(); }, { passive: true });
+    v.addEventListener("play", function () { if (!v.muted && !rasti) glasneje(1200); });   // back on the screen: it rises again, in a second
     gledaj(F, function (a) { D.body.classList.toggle("tel", a); }, .05);   // the deer waits until the phone has left the screen
   })();
 

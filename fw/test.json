@@ -1,14 +1,14 @@
 {
   "product": "HuntersFeeder",
-  "ver": "3.5.1-test5",
-  "file": "HuntersFeeder-3.5.1-test5.hfu",
-  "size": 1480617,
-  "sha256": "99db81d2c8e49ca46321c0228ac53adfa64939481c2b47837d9092a6b972360e",
-  "date": "2026-12-25",
+  "ver": "3.5.1-test6",
+  "file": "HuntersFeeder-3.5.1-test6.hfu",
+  "size": 1492345,
+  "sha256": "26fdf1e5f6d259d8d2b190344eb6e7867d78c2cab06b206c89989859db07d7e4",
+  "date": "2026-12-29",
   "key": 1,
   "notes": {
-    "sl": "TEST. Vse, kar gre ob krmilniku, tudi iz spletnega računa, z opozorilom pred spremembo. Popravljen BUDI. Preizkusi: BUDI trikrat, Osebe s spleta, »?« ob signalu.",
-    "en": "TEST. All you can do at the feeder, now also from your web account, with a warning before a change. BUDI fixed. Try: BUDI three times, Persons from the web, the ? by the signal."
+    "sl": "TEST. Popravljene napake iz dnevnikov: motor, urnik, ura, 2G, SMS, splet. Preizkusi: krmljenje po urniku, med HRANI 5 pošlji HRANI 1 in nato HRANI 2, INFO.",
+    "en": "TEST. Faults from the logs fixed: motor, schedule, clock, 2G, SMS, website. Try: a scheduled feed, HRANI 1 during HRANI 5 and then HRANI 2, INFO."
   },
   "test": true
 }

@@ -1,14 +1,14 @@
 {
   "product": "HuntersFeeder",
-  "ver": "3.5.1-test6",
-  "file": "HuntersFeeder-3.5.1-test6.hfu",
-  "size": 1492345,
-  "sha256": "26fdf1e5f6d259d8d2b190344eb6e7867d78c2cab06b206c89989859db07d7e4",
+  "ver": "3.5.1-test7",
+  "file": "HuntersFeeder-3.5.1-test7.hfu",
+  "size": 1493193,
+  "sha256": "ead842d94f1f10946907d6625104914fb92462ad466131055ed9f03f2d0f96db",
   "date": "2026-12-29",
   "key": 1,
   "notes": {
-    "sl": "TEST. Popravljene napake iz dnevnikov: motor, urnik, ura, 2G, SMS, splet. Preizkusi: krmljenje po urniku, med HRANI 5 pošlji HRANI 1 in nato HRANI 2, INFO.",
-    "en": "TEST. Faults from the logs fixed: motor, schedule, clock, 2G, SMS, website. Try: a scheduled feed, HRANI 1 during HRANI 5 and then HRANI 2, INFO."
+    "sl": "TEST. Kot test6, zraven pa: menjava baterijskega paketa ne da več lažne zagozditve ali previsoke napetosti. Preizkusi: HRANI 5, zamenjaj paket, HRANI 5, KALIBRIRAJ.",
+    "en": "TEST. As test6, and: another battery pack no longer gives a false jam or too many volts. Try: HRANI 5, change the pack, HRANI 5, KALIBRIRAJ."
   },
   "test": true
 }

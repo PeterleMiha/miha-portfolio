@@ -160,13 +160,17 @@ sh tools/update-app-demo.sh ~/HuntersFeeder-V3
   30 pictures/s, with `plan/splet-predogled/orodja/zivo/rezi-video.mjs` in HuntersFeeder-V3. Never record a clip in the browser: whatever the
   computer is late with stands still in the file. `poster` is exactly the first picture of the clip, `data-mir` the still picture for those whose
   clip does not play. New shots mean new times for the phone beside it (`S` and `% 25.1` in `js/stran.js`, section 9) and a higher `?v=`.
-- **Its sound** (owner, 2026-12-30; `js/stran.js`, section 9): it comes on by itself, once, rising from silence to 0.8 over 4 s, at the first
+- **Its sound** (owner, 2026-12-30; `js/stran.js`, section 9): it comes on by itself, once, rising from silence over 4 s, at the first
   tap, click or scrolling key while the clip is on the screen, or at a scroll after one of those. Browsers allow sound only after a tap, a
   click or a key, never after a scroll alone. Whoever used the sound button, stopped the clips or opened the film keeps what they chose; "less
-  motion" and data saver get no sound by themselves. iPhone and iPad do not let a page change a film's loudness: there it comes at once. Until
-  it is on, the button is gold with its words; where the words would lie under the drawn phone it is a gold circle. Test: `tF.mjs` in V3.
+  motion" and data saver get no sound by themselves. The button brings it from silence too, in 2.5 s. The rise is also in
+  the file: `vid/uvod*.mp4` is at 0.8 of the old loudness, rises over its first 3 s and falls over its last 1.2 s (`zvok-uvod.mjs` in V3, always
+  from a clip that `rezi-video.mjs` has just cut). iPhone and iPad do not let a page change a film's loudness: there the clip starts again from
+  its beginning when the sound comes on. Until it is on, the button is gold with its words; where the words would lie under the drawn phone it is a gold circle. Test: `tF.mjs` in V3.
 - **It starts** when the page has drawn evenly for 0.3 s (1.5 s at most) and the browser says it can run through, or 2 s of it are loaded
   ahead and the connection does not say it is slow (7 s at most). Only "can go on playing" stuttered at 4 Mbit/s; do not go back to it.
+  **The pictures lower on the page wait for it** (owner, 2026-12-30): write them as `<img data-src="..." loading="lazy">`. They get their `src` at the
+  first scroll down, 1.5 s after the clip runs, at once where no clip runs, and after 10 s in any case. At 4 Mbit/s the clip now starts at 2.1 s (4.5 s before).
 - **On a phone** (up to 820 px wide; `css/stran.css` section 7):
   - A phone that saves its battery refuses to play even a muted clip. Then `js/film.js` (loaded only in that case) draws the same file on a
     canvas over the video. It reads our own mp4 only: H.264 with the index in front, as `rezi-video.mjs` writes it. If that does not work either,

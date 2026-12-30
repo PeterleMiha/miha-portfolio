@@ -1,14 +1,14 @@
 {
   "product": "HuntersFeeder",
-  "ver": "3.5.1-test7",
-  "file": "HuntersFeeder-3.5.1-test7.hfu",
-  "size": 1493193,
-  "sha256": "ead842d94f1f10946907d6625104914fb92462ad466131055ed9f03f2d0f96db",
-  "date": "2026-12-29",
+  "ver": "3.5.1-test8",
+  "file": "HuntersFeeder-3.5.1-test8.hfu",
+  "size": 1497865,
+  "sha256": "15bad73befaf57aaaa9144be00716b0815578e08756f9f0983cd039678cd86e0",
+  "date": "2026-12-30",
   "key": 1,
   "notes": {
-    "sl": "TEST. Kot test6, zraven pa: menjava baterijskega paketa ne da več lažne zagozditve ali previsoke napetosti. Preizkusi: HRANI 5, zamenjaj paket, HRANI 5, KALIBRIRAJ.",
-    "en": "TEST. As test6, and: another battery pack no longer gives a false jam or too many volts. Try: HRANI 5, change the pack, HRANI 5, KALIBRIRAJ."
+    "sl": "TEST. Kot test7, zraven pa barve: Meni > Videz in barve. Preizkusi: zamenjaj temo in tri barve, izklopi in vklopi, odpri na drugem telefonu.",
+    "en": "TEST. As test7, and colours: Menu > Look and colours. Try: change the theme and the three colours, power off and on, open on another phone."
   },
   "test": true
 }

@@ -112,7 +112,8 @@ export const FEEDER_CFG = {
   "feed.g_fs": v => typeof v === "number" && v >= 0 && v <= 2000,
   "log.cloud_auto": bool,
   "log.save_on_fault": bool,
-  "log.keep_faults": int(1, 5)
+  "log.keep_faults": int(1, 5),
+  "app.look": v => typeof v === "string" && /^(light|dark)(,(#[0-9A-Fa-f]{6})?){3}$/.test(v)
 };
 const DEFAULTS = {
   "sched.enabled": true, "sched.mode": "fixed", "sched.time_local": "17:30", "sched.dusk_offset_min": -30, "sched.run_ms": 3000,
@@ -122,6 +123,7 @@ const DEFAULTS = {
 /* firmware 3.3: its own settings, and what a full simulated hopper holds (fs) */
 const DEFAULTS33 = { "log.cloud_lvl": 1, "ota.auto": false, "feed.barrel_kg": 0, "feed.g_fs": 0 };
 const DEFAULTS34 = { "log.cloud_auto": false, "log.save_on_fault": true, "log.keep_faults": 3 };
+const DEFAULTS351 = { "app.look": "light,,," };
 export const READY_S = 300;
 const SIM_HOPPER_FS = 120;
 const EVENTS_KEPT = 200;                  // the feeder's ring: the oldest unsent go first when it is full
@@ -189,7 +191,7 @@ export class SimFeeder {
   v33() { return verCmp(this.fw, "3.3.0") >= 0; }
   v34() { return verCmp(this.fw, "3.4.0") >= 0; }
   v351() { return verCmp(this.fw, "3.5.1") >= 0; }
-  cfgOk(k) { return FEEDER_CFG[k]; }
+  cfgOk(k) { return k === "app.look" && !this.v351() ? undefined : FEEDER_CFG[k]; }
   ready() { return this.v33() && (this.s.readyUntil || 0) > this.now() ? this.s.readyUntil - this.now() : 0; }
   /* an SMS BUDI from a person */
   wake() { if (this.v33()) { this.s.readyUntil = this.now() + READY_S; this.s.readyTell = true; this.save(); } }
@@ -197,7 +199,7 @@ export class SimFeeder {
   hop() {
     const s = this.s;
     if (!s.hop) s.hop = { used: 0, cap: 0, at: 0, sure: false, last: 0, in: SIM_HOPPER_FS };
-    for (const [k, v] of Object.entries(this.v34() ? Object.assign({}, DEFAULTS33, DEFAULTS34) : DEFAULTS33)) if (s.cfg[k] === undefined) s.cfg[k] = v;
+    for (const [k, v] of Object.entries(Object.assign({}, DEFAULTS33, this.v34() ? DEFAULTS34 : null, this.v351() ? DEFAULTS351 : null))) if (s.cfg[k] === undefined) s.cfg[k] = v;
     return s.hop;
   }
   level() { const h = this.hop(); return h.in <= 0 ? 0 : h.cap ? Math.max(0, Math.min(100, Math.round(100 - h.used / h.cap * 100))) : null; }
@@ -378,7 +380,7 @@ export class SimFeeder {
       if (this.after === "factory") {                  // (owner, 2026-12-24) keeps the SIM's PIN, the APN, the link and the developer password
         const keep = { pin: s.app.pin, apn: s.app.apn, dev: s.app.dev };
         s.app = Object.assign(newApp(), keep, { owner: { name: "", surname: "", phone: "" }, people: [], wifi: "" });
-        s.cfg = Object.assign({}, DEFAULTS, DEFAULTS33, DEFAULTS34, { "sys.name": "", "sched.enabled": false });
+        s.cfg = Object.assign({}, DEFAULTS, DEFAULTS33, DEFAULTS34, DEFAULTS351, { "sys.name": "", "sched.enabled": false });
         s.remote = true;
       }
       this.restart(this.after);

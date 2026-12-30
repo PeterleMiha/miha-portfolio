@@ -95,7 +95,7 @@ async function worker(route) {
   return json({ error: "not mocked " + p }, 404);
 }
 
-const browser = await chromium.launch({ executablePath: process.env.CHROME || ["C:/Program Files/Google/Chrome/Application/chrome.exe"].find(f => fs.existsSync(f)), headless: true });
+const browser = await chromium.launch({ executablePath: process.env.CHROME || ["C:/Program Files/Google/Chrome/Application/chrome.exe"].find(f => fs.existsSync(f)), headless: true, args: ["--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost"] });
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 1000 }, locale: "sl-SI" });
 await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: BASE });
 await ctx.addInitScript(() => {

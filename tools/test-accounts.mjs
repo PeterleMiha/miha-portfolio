@@ -2322,11 +2322,18 @@ console.log("the feeder run from its owner's account (firmware 3.5.1, /api/devic
   await sim.session(true);
   let r = await post("api", { m: "GET", p: "/api/users" });
   ok(r.status === 400 && r.json.error === "fw" && r.json.need === "3.5.1", "firmware 3.5.0 cannot: says from which version", r.json);
+  const look = v => api("POST", P + "/cfg", { set: { "app.look": v } });
+  r = await look("dark,,,"); ok(r.status === 400 && r.json.error === "fw" && r.json.need === "3.5.1" && !("app.look" in (await api("GET", P + "/now")).json.state), "the look of the app: 3.5.0 does not know it, so it is refused", r.json);
   sim.fw = sim.s.fw = "3.5.1";
   Object.assign(sim, new SimFeeder(sim.s, send, { fw: "3.5.1" }));
   await sim.session(true);
   let n = (await api("GET", P + "/now")).json;
   ok(n.calls === 1 && n.state["cloud.remote"] === true && (await api("GET", P)).json.calls === 1, "3.5.1: the page learns that it can", [n.calls, n.state["cloud.remote"]]);
+  ok(n.state["app.look"] === "light,,,", "...and how the feeder's app looks", n.state["app.look"]);
+  const no = []; for (const v of ["", "dark", "light,,", "blue,,,", "light,red,,", "light,#12345,,", "light,,,#1234567", "light,,,,", "light,,,#D95F27\"", 1, null]) if ((await look(v)).status !== 400) no.push(v);
+  ok(!no.length, "a look that is none is refused", no);
+  ok((await look("dark,#101722,,#E0A83a")).status === 200, "a theme with colours of one's own is taken"); await sim.session(true);
+  ok(sim.s.cfg["app.look"] === "dark,#101722,,#E0A83a" && (await api("GET", P + "/now")).json.cfg.pending.length === 0, "...and the feeder has it", sim.s.cfg["app.look"]);
   shift += 301000;
   await sim.session(true);
   ok(st(await post("api", { m: "GET", p: "/api/users" })) === "409 asleep", "a feeder that is not ready: refused, never kept for later");

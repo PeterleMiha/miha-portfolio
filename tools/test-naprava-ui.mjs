@@ -55,7 +55,7 @@ async function setup() {
   b.s.cfg["sys.name"] = "Jelen Krim";
   await b.session(true);
   const { chromium } = createRequire(path.join(process.cwd(), "x.js"))("playwright-core");
-  br = await chromium.launch({ executablePath: process.env.CHROME || ["C:/Program Files/Google/Chrome/Application/chrome.exe"].find(f => fs.existsSync(f)), headless: true });
+  br = await chromium.launch({ executablePath: process.env.CHROME || ["C:/Program Files/Google/Chrome/Application/chrome.exe"].find(f => fs.existsSync(f)), headless: true, args: ["--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost"] });
 }
 async function open(opt = {}, lang = "sl") {
   const cx = await br.newContext(Object.assign({ viewport: { width: 390, height: 844 }, locale: "sl-SI", hasTouch: true }, opt));
@@ -350,7 +350,7 @@ PARTS.service = async () => {
   print("firmware 3.4: the feeder measures its own parts");
   ok(/od različice 3\.4\.0/.test(await tx("#svms")), "an older feeder: it says from which version", await tx("#svms"));
   await go("/menu/settings"); await p.waitForTimeout(500);
-  ok(await p.locator("[data-row] [data-set]:disabled").count() === 3, "three settings wait for 3.4", await p.locator("[data-row] [data-set]:disabled").count());
+  ok(await p.locator("[data-row] [data-set]:disabled").count() === 4, "three settings wait for 3.4, the look for 3.5.1", await p.locator("[data-row] [data-set]:disabled").count());
   a.fw = a.s.fw = "3.4.0"; a.s.needFull = true; a.logBoot([]);
   await sync(); await p.waitForTimeout(4000);
   await go("/menu/service"); await p.waitForTimeout(900);
@@ -539,7 +539,7 @@ PARTS.history = async () => {
   p = await open();
   print("developer mode: every setting");
   await go("/menu/settings"); await p.waitForTimeout(500);
-  ok(await p.locator("[data-row]").count() === 23 && await p.locator("[data-row] [data-set]:disabled").count() === 0, "twenty-three settings, all can be changed", [await p.locator("[data-row]").count(), await p.locator("[data-row] [data-set]:disabled").count()]);
+  ok(await p.locator("[data-row]").count() === 24 && await p.locator("[data-row] [data-set]:disabled").count() === 1 && await p.locator('[data-set="app.look"]:disabled').count() === 1, "twenty-four settings, all but the look (3.5.1) can be changed", [await p.locator("[data-row]").count(), await p.locator("[data-row] [data-set]:disabled").count()]);
   ok(await p.evaluate(() => JSON.stringify([...document.querySelectorAll("[data-row]")].map(e => e.dataset.row).sort()) === JSON.stringify(HF.cloud.det.writable.slice().sort())), "exactly what the Worker lets the web change");
   await p.fill('[data-set="sched.run_ms"]', "7"); await p.locator('[data-set="sched.run_ms"]').blur();
   await p.selectOption('[data-set="sms.alert_level_others"]', "3");

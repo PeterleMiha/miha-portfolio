@@ -721,7 +721,7 @@ if (part) {
   time = st.time;
   ({ SIM_DEV_PASS, simTurns } = await import("./hf-sim-app.mjs"));
   k = await st.stack({ DEV_CODE: "Srna-42", ADMIN_EMAILS: "podjetje@example.si", ADMIN_PASS: "Hrast in jelen 1987" });
-  br = await chromium.launch({ executablePath: process.env.CHROME || ["C:/Program Files/Google/Chrome/Application/chrome.exe"].find(f => fs.existsSync(f)), headless: true });
+  br = await chromium.launch({ executablePath: process.env.CHROME || ["C:/Program Files/Google/Chrome/Application/chrome.exe"].find(f => fs.existsSync(f)), headless: true, args: ["--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost"] });
   try { await PARTS[part](); } catch (e) { ok(false, part + " stopped: " + String(e.stack || e).slice(0, 700)); }
   ok(errors.length === 0, "no script errors", errors.slice(0, 4));
   stops.forEach(f => f());

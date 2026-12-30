@@ -1617,13 +1617,16 @@ const CLOUD_CFG = {
      only while somebody watches; a session with a fault kept on the feeder's flash, and how many. */
   "log.cloud_auto": isBool,
   "log.save_on_fault": isBool,
-  "log.keep_faults": intIn(1, 5)
+  "log.keep_faults": intIn(1, 5),
+  /* (firmware 3.5.1) the app's look: theme, background, cards, buttons; an empty place = the theme's own */
+  "app.look": v => typeof v === "string" && /^(light|dark)(,(#[0-9A-Fa-f]{6})?){3}$/.test(v)
 };
 const SERVICE_MIN_FW = "3.4.0";           // the service report (svc.report) and these three
 /* A setting an older feeder does not know: it would never take it, and the key would wait
    (pending) forever. Refused here until the feeder runs this version. */
 const CFG_MIN_FW = { "log.cloud_lvl": "3.2.4", "ota.auto": READY_MIN_FW, "feed.barrel_kg": READY_MIN_FW, "feed.g_fs": READY_MIN_FW,
-                     "log.cloud_auto": SERVICE_MIN_FW, "log.save_on_fault": SERVICE_MIN_FW, "log.keep_faults": SERVICE_MIN_FW };
+                     "log.cloud_auto": SERVICE_MIN_FW, "log.save_on_fault": SERVICE_MIN_FW, "log.keep_faults": SERVICE_MIN_FW,
+                     "app.look": "3.5.1" };
 function fwAtLeast(fw, v) {
   const a = String(fw || "").split(/[.+-]/), b = v.split(".");
   for (let i = 0; i < 3; i++) { const x = Number(a[i]) || 0, y = Number(b[i]) || 0; if (x !== y) return x > y; }

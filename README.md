@@ -171,10 +171,18 @@ sh tools/update-app-demo.sh ~/HuntersFeeder-V3
   ahead and the connection does not say it is slow (7 s at most). Only "can go on playing" stuttered at 4 Mbit/s; do not go back to it.
   **The pictures lower on the page wait for it** (owner, 2026-12-30): write them as `<img data-src="..." loading="lazy">`. They get their `src` at the
   first scroll down, 1.5 s after the clip runs, at once where no clip runs, and after 10 s in any case. At 4 Mbit/s the clip now starts at 2.1 s (4.5 s before).
+- **"Prednosti" opens with all six together** (`.vsi`, phone and computer; owner, 2027-01-01). Once the section fills the screen for 2.8 s (`VSE` in
+  `js/stran.js`) the overview blurs and shrinks into the cards; a tap on a tile goes straight to that card. It shows once per visit of the page. The order
+  is corn thrown, by the clock and at dusk, SMS, then the rest: `data-na` is the place in the strip, `k` only names the texts. The overview and the minute share the symbols `mK ... mM`
+  (`<svg class="sim">`). Test: `tG.mjs` in V3.
 - **On a phone** (up to 820 px wide; `css/stran.css` section 7):
   - A phone that saves its battery refuses to play even a muted clip. Then `js/film.js` (loaded only in that case) draws the same file on a
     canvas over the video. It reads our own mp4 only: H.264 with the index in front, as `rezi-video.mjs` writes it. If that does not work either,
     a still picture stands and the first tap starts the clip. Data saver and "less motion" always wait for a tap.
+  - **Less text than on a computer** (owner, 2027-01-01: "odstranjevanje besedila naj bo samo za telefon"): the lead and the list in *Delovanje*, the
+    specification under the camera box and the sentence over the form are hidden by `css/stran.css`, not deleted; a computer shows them all. In their
+    place *Delovanje* has two lines (`.kra`) and the price **one minute in pictures** (`#min1`, seven scenes of inline SVG, section 10 of
+    `js/stran.js`): it runs only while it is on the screen, a tap on a bar goes to that scene, "less motion" shows it without moving.
   - "Prednosti" is as high as the screen under the bar. The cards are a strip that is pushed with the finger and moves on by itself; the picture
     takes the room the text leaves. After a change look at it in five languages, German and Italian are the longest.
   - The step nearest to the middle of the screen plays by itself, a tap stops it. The whole film opens with the link under the steps.

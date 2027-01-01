@@ -375,8 +375,10 @@ PARTS.service = async () => {
   ok(d.m.sensor.lv === "watch" && /Senzor dela/.test(d.m.sensor.head) && !d.m.sensor.bring.includes("iron"), "the same barrel, but the parts work: caked feed, no iron", d.m.sensor);
   d = await dx({ "feed.sensor_covered": true, "feed.used_fs": 5 }, { rep: repOf({ ir: { dark: [3900, 4000, 4095], lit: [4000, 4050, 4095] } }) });
   ok(d.m.sensor.lv === "watch" && /ponoči/.test(d.m.sensor.why.join(" ")), "light without the lamp: check again at night", d.m.sensor);
-  d = await dx({ "calib.motor_stuck": true }, { ls: [], rep: repOf({ motor: { jam: { t: N0, kind: 1, end: 3, pct: 0, target: 12000, best: 3400, best_dac: 96, pack_min: 3900, c: [] } } }) });
+  d = await dx({ "calib.motor_stuck": true }, { ls: [], rep: repOf({ motor: { jam: { t: N0, kind: 1, end: 3, pct: 0, target: 12000, best: 1200, best_dac: 96, pack_min: 3900, c: [] } } }) });
   ok(/Pretvornik/.test(d.m.motor.head) && d.bring.includes("booster") && d.bring.includes("iron"), "a jam known only from the report: the converter", d.m.motor);
+  d = await dx({ "calib.motor_stuck": true }, { ls: [], rep: repOf({ motor: { jam: { t: N0, kind: 1, end: 3, pct: 0, target: 12000, best: 3400, best_dac: 96, pack_min: 3900, c: [] } } }) });
+  ok(/Veternica/.test(d.m.motor.head) && /ni šla čez 5 V/.test(d.m.motor.why.join(" ")) && d.bring.includes("tools") && d.bring.includes("booster"), "3.4 V: under 5 V the motor is stuck (step 304)", d.m.motor);
   d = await dx({ "calib.motor_stuck": true }, { ls: [], rep: repOf({ motor: { jam: { t: N0, kind: 1, end: 3, pct: 0, target: 12000, best: 11600, best_dac: 140, pack_min: 3600, c: [] } } }) });
   ok(/Veternica/.test(d.m.motor.head) && !d.bring.includes("iron"), "or the impeller", d.m.motor);
   d = await dx({}, { rep: repOf({ batt: { adc_mv: 0 }, net: { rsrp: -121, rsrq: -17, snr: -5 }, fw: { last: { from: "3.4.0", to: "3.4.1", ok: false, check: "modem", detail: "no answer" } } }) });

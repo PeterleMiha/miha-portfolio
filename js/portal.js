@@ -48,7 +48,6 @@
       a_old: 'Krmilnik nima programa 3.1, zato portalu ne pošilja stanja. Posodobi ga prek domačega WiFi (Posodobitev programa).',
       a_jam: 'Motor je zagozden. Preveri izmetalnik in ga sprosti.',
       a_empty: 'Zalogovnik je prazen – hranjenje po urniku stoji, dokler ga ne napolniš.',
-      a_short: 'Motor ne dobi dovolj napetosti (želeno %W V, dobil %G V).',
       a_batt: 'Baterija je skoraj prazna (%P %).',
       a_late: 'Krmilnik se ni oglasil od %R. Preveri baterijo in signal.',
       a_good: 'Vse v redu.',
@@ -181,7 +180,6 @@
       a_old: 'This feeder does not run software 3.1, so it sends nothing to the portal. Update it over your home WiFi (Software update).',
       a_jam: 'The motor is jammed. Check the spinner and free it.',
       a_empty: 'The hopper is empty – scheduled feeding stops until you refill it.',
-      a_short: 'The motor does not get enough voltage (wanted %W V, got %G V).',
       a_batt: 'The battery is almost empty (%P %).',
       a_late: 'The feeder has not called in since %R. Check the battery and the signal.',
       a_good: 'All is well.',
@@ -661,8 +659,6 @@
       var al = el('div', 'alerts');
       if (s['calib.motor_stuck']) al.appendChild(alertBox('bad', t('a_jam')));
       if (s['feed.empty_lock']) al.appendChild(alertBox('bad', t('a_empty')));
-      if (v('calib.short_want_mv')) al.appendChild(alertBox('warn', t('a_short').replace('%W', num(v('calib.short_want_mv') / 1000, 1))
-                                                                          .replace('%G', num((v('calib.short_got_mv') || 0) / 1000, 1))));
       if (v('batt.pct') !== null && v('batt.pct') < 20) al.appendChild(alertBox('warn', t('a_batt').replace('%P', num(v('batt.pct')))));
       if (c === 'late') al.appendChild(alertBox('warn', t('a_late').replace('%R', ago(d.seen))));
       if (al.childNodes.length) p.appendChild(al);

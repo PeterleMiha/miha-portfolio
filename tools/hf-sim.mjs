@@ -569,7 +569,7 @@ export class SimFeeder {
       v: 1, id: s.id, t, fw: { ver: this.fw, built: "Dec 16 2026 12:00:00", slot: "app0" },
       sys: { up: 320, boots: s.boots || 1, reset: "DEEPSLEEP_WAKE", wake: "TIMER", heap: 121000, heap_min: 84000, heap_big: 69620 },
       batt: { mv, pct: Math.round(s.batt), adc_mv: mv, modem_mv: mv + 20, sag: [[t - 3600, mv, mv - 240, mv - 20, 11900, 1], [t - 90000, mv + 10, mv - 230, mv - 10, 11900, 1]] },
-      motor: { stuck: !!s.jam, health: 98, curve: true, points: 143, stop: 1, max_dac: 142, speed: s.cfg["motor.speed_pct"], want: 0, got: 0, idle_mv: 0,
+      motor: { stuck: !!s.jam, health: 98, curve: true, points: 143, stop: 1, max_dac: 142, speed: s.cfg["motor.speed_pct"], idle_mv: 0,
                run: { ago: 120, t: t - 120, kind: 1, end: 1, pct: 98, target: want, best: 11900, best_dac: 120, pack_min: mv - 240, c: [[90, 3800, mv - 40], [120, 11900, mv - 240]] } },
       ir: { ref: 310, empty: 418, ok: true, refused: 0, last: 305, covered: true, dark: [2, 4, 7], lit: [298, 305, 311] },
       net: { absent: false, ready: true, sim: "READY", reg: 1, op: "A1 SI", rat: "catm", band: 20, mode: 0, sig: 55, dbm: -79, state: "Online", rsrq: -11, rsrp: -96, rssi: -70, snr: 12, rev: "1951B16SIM7070" },

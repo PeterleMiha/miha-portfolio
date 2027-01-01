@@ -45,7 +45,7 @@ export function appState(f) {
     "cloud.check": "", "cloud.sync": "ok", "cloud.sync_ago_s": 3, "cloud.ready_s": f.ready(), "hw.modem": true, "batt.motor_ok": s.batt > 5, "batt.fresh": true, "batt.feed_min_mv": 3060,
     "batt.best_mv": Math.round((3.3 + s.batt / 100 * 0.9) * 1000), "batt.motor_v": 0.04, "batt.full_mv": 4180, "batt.empty_mv": 3000, "batt.low_mv": 3300, "batt.critical_mv": 2900, "batt.gasp_on": false, "batt.src": "modem",
     "batt.pack_mv": Math.round((3.3 + s.batt / 100 * 0.9) * 1000), "calib.curve_valid": true, "calib.curve_max_dac": 140, "calib.curve_points": 256, "calib.health_pct": a.health, "calib.running": sweeping(f),
-    ...(a.unjam && a.unjam !== "run" ? { "calib.unjam": a.unjam, "calib.unjam_pct": a.unjam === "free" ? 97 : 12 } : {}),
+    ...(a.unjam && a.unjam !== "run" ? { "calib.unjam": a.unjam, "calib.unjam_mv": a.unjam === "free" ? 11200 : 4300 } : {}),
     "calib.motor_ref_adc": 1240, "calib.motor_last_adc": 1198, "calib.ir_live": 305, "calib.ir_thr": 418, "calib.ir_full": 310, "calib.ir_clear": 310, "feed.motor_busy": sweeping(f), "feed.sensor_badref": false,
     "gnss.home_dist": "18 m", "gnss.sats_view": 0, "gnss.searching": false, "gnss.age_text": "2 h 14 m", "dev.unlocked": false, "sys.id": s.id, "sys.built": "Dec 24 2026 12:00:00", "sys.mac": "02:00:00:00:00:01",
     "sys.uptime_s": 320, "sys.restarts": s.boots || 1, "sys.reset_cause": "DEEPSLEEP_WAKE", "sys.free_heap": 121000, "sys.flash_pct": 75, "sms.today": 1, "time.now": now, "time.quality": "NITZ", "time.auto_calib": true,
@@ -151,7 +151,7 @@ export function appCall(f, m, path, q, body, dev) {
       for (let i = 0; i < 256; i++) { const v = i < 62 ? 20 : i < 102 ? 2200 : Math.min(8800, 2200 + (i - 102) * 174); mv.push(v); pk.push(i <= 140 ? 3560 - Math.round(v / 40) : 0); }
       settle(f);
       const run = sweeping(f) || (a.half > 0 && a.half-- > 0);      /* half: somebody next to it has just started one */
-      return [200, { valid: true, step: 1, points: 256, max_dac: 140, jam_pct: 80, sweeping: run, sweep_idx: run ? 20 + 20 * (f.now() - a.calibAt) : 141, mv, pk, measured: 141, stop: 2, paused_ms: 0, sag_mv: 3000, stop_v_mv: 13900,
+      return [200, { valid: true, step: 1, points: 256, max_dac: 140, sweeping: run, sweep_idx: run ? 20 + 20 * (f.now() - a.calibAt) : 141, mv, pk, measured: 141, stop: 2, paused_ms: 0, sag_mv: 3000, stop_v_mv: 13900,
                      knees: true, on_dac: 62, lo_dac: 102, hi_dac: 140, lo_mv: 2200, hi_mv: 8800, plateau_mv: 2200, v_min_mv: 2200, v_max_mv: 8800 }];
     }
     case "GET motor-trace":

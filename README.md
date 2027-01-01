@@ -171,12 +171,13 @@ sh tools/update-app-demo.sh ~/HuntersFeeder-V3
   ahead and the connection does not say it is slow (7 s at most). Only "can go on playing" stuttered at 4 Mbit/s; do not go back to it.
   **The pictures lower on the page wait for it** (owner, 2026-12-30): write them as `<img data-src="..." loading="lazy">`. They get their `src` at the
   first scroll down, 1.5 s after the clip runs, at once where no clip runs, and after 10 s in any case. At 4 Mbit/s the clip now starts at 2.1 s (4.5 s before).
-- **"Prednosti" opens with all six together** (`.vsi`, phone and computer; owner, 2027-01-01). Once the section fills the screen for 2.8 s (`VSE` in
+- **"Prednosti" opens with all six together** (`.vsi`, phone and computer; owner, 2027-01-01). Once the section fills the screen for 1.9 s (`VSE` in
   `js/stran.js`) the overview blurs and shrinks into the cards; a tap on a tile goes straight to that card. It shows once per visit of the page. The order
-  is corn thrown, by the clock and at dusk, SMS, then the rest: `data-na` is the place in the strip, `k` only names the texts. The overview and the minute share the symbols `mK ... mM`
-  (`<svg class="sim">`). Test: `tG.mjs` in V3.
+  is corn thrown, by the clock and at dusk, SMS, then the rest: `data-na` is the place in the strip, `k` only names the texts. The overview and the 30 seconds share the symbols `mK ... mM`
+  (`<svg class="sim">`). Test: `tG.mjs` in V3. All of it went 1.5 times faster the same day (owner: "še enkrat večjo hitrost, vsaj 1.3X hitreje"): a card stands
+  for `data-ms` (2.7 to 4.3 s), what moves on it is done after three quarters of that, and after a touch the strip rests for 5 s.
 - **The clock goes from day to night, the SMS comes in on a phone** (owner, 2027-01-01, second round; `css/stran.css` section 9, `js/stran.js` section 7).
-  In the overview and on the card the time runs from day to full night in 1.5 s, around the real dusk of that day in Slovenia; on the card the photo
+  In the overview and on the card the time runs from day to full night in 1 s, around the real dusk of that day in Slovenia; on the card the photo
   behind goes dark with it (`.noc`), then the offset from dusk does the same. The SMS lands on a drawn locked phone (`.tz`: today's date in the
   visitor's language, the doe of `srna2.webp` as wallpaper). In the overview the message stands right over the title, so a longer language pushes it
   up; on low pictures only its sign is left, then nothing. "Less motion": the clock stands at dusk. Test: `tG.mjs` in V3.
@@ -186,8 +187,8 @@ sh tools/update-app-demo.sh ~/HuntersFeeder-V3
     a still picture stands and the first tap starts the clip. Data saver and "less motion" always wait for a tap.
   - **Less text than on a computer** (owner, 2027-01-01: "odstranjevanje besedila naj bo samo za telefon"): the lead and the list in *Delovanje*, the
     specification under the camera box and the sentence over the form are hidden by `css/stran.css`, not deleted; a computer shows them all. In their
-    place *Delovanje* has two lines (`.kra`) and the price **one minute in pictures** (`#min1`, seven scenes of inline SVG, section 10 of
-    `js/stran.js`): it runs only while it is on the screen, a tap on a bar goes to that scene, "less motion" shows it without moving.
+    place *Delovanje* has two lines (`.kra`) and the price **the feeder in 30 seconds** (`#min1`, seven scenes of inline SVG, section 10 of
+    `js/stran.js`; the scenes' `data-ms` add up to 30,000, no caption has more than 2.8 words a second in any language): it runs only while it is on the screen, a tap on a bar goes to that scene, "less motion" shows it without moving.
   - "Prednosti" is as high as the screen under the bar. The cards are a strip that is pushed with the finger and moves on by itself; the picture
     takes the room the text leaves. After a change look at it in five languages, German and Italian are the longest.
   - The step nearest to the middle of the screen plays by itself, a tap stops it. The whole film opens with the link under the steps.

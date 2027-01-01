@@ -9,7 +9,7 @@
      5 larger view   pictures (.gs), the film ([data-film]), old newsletter links (#zadnja-vezja ...)
      6 sharing       the QR code                  7 the sky (the app's own drawing) and the setting
      8 the phone that types                       9 the phone beside the film
-     10 the feeder in one minute (phone only)
+     10 the feeder in 30 seconds (phone only)
    The form's logic is inline in index.html, Bambi is js/chat.js, the top bar js/topbar.js.
 
    The feeder's app and its SMS exist in Slovenian and English only: keys x_... are the words
@@ -161,14 +161,14 @@
      pushed left and right with the finger and moves on by itself (css: section 7 of stran.css).
      (owner, 2027-01-01: "nobody will wait or push left and right before they know what it is about") First all six at once (.vsi). When they have
      stood whole on the screen for VSE ms they blur, zoom out and the first card is there; a tap on a picture opens its card at once. Once a visit. ---------- */
-  var VSE = 2800;
+  var VSE = 1900;
   all("[data-dia]").forEach(function (d) {
     var S = all(".sl", d), n = S.length, B = all("[data-na]", d), run = !still, vid = false, nad = false, mir = 0, t = 0, i = -1, us = 0, p = d.querySelector(".pav"), k = d.querySelector(".kup"), ozko = matchMedia("(max-width:820px)");
     var Z = S[0].cloneNode(true); Z.classList.add("dv"); Z.classList.remove("on"); Z.setAttribute("aria-hidden", "true"); k.appendChild(Z); d.classList.add("zivo");   // the first card once more at the end: the strip has no end
     var V = d.querySelector(".vsi"), O = d.querySelector(".oder"), ck = 0; if (V) S[0].classList.remove("on");   // V: still open
     function zapri(q) {
       clearTimeout(ck); if (!V) return; var v = V, f = v.contains(D.activeElement); V = null; d.classList.remove("vse");
-      if (still) v.hidden = true; else { d.classList.add("prehod"); setTimeout(function () { d.classList.remove("prehod"); v.hidden = true; }, 1000); }
+      if (still) v.hidden = true; else { d.classList.add("prehod"); setTimeout(function () { d.classList.remove("prehod"); v.hidden = true; }, 670); }
       go(q, true); if (f) B[q].focus({ preventScroll: true });
     }
     function glej() { // whole on the screen (or as much of it as the screen can hold)?
@@ -185,11 +185,11 @@
     function go(q, takoj) { if (!ozko.matches) { kaz((q + n) % n); return; } k.scrollTo({ left: lega(q >= n ? Z : S[Math.max(0, q)]), behavior: still || takoj ? "instant" : "smooth" }); if (takoj) kaz(q % n); }
     function umiri() { if (!ozko.matches || nad) return; if (Math.abs(k.scrollLeft - lega(Z)) < 4) k.scrollTo({ left: 0, behavior: "instant" }); S.forEach(function (s, j) { if (j !== i) s.classList.remove("bil"); }); }
     k.addEventListener("scroll", function () { if (!ozko.matches || V) return; var m = 1e9, b = 0; S.concat(Z).forEach(function (s, j) { var x = Math.abs(lega(s) - k.scrollLeft); if (x < m) { m = x; b = j; } }); kaz(b % n); clearTimeout(us); us = setTimeout(umiri, 140); }, { passive: true });
-    // the finger has it: no moving on by itself while it is held, and 7 s after
-    k.addEventListener("touchstart", function () { nad = true; arm(); }, { passive: true }); ["touchend", "touchcancel"].forEach(function (e) { k.addEventListener(e, function () { nad = false; mir = Date.now() + 7000; arm(); clearTimeout(us); us = setTimeout(umiri, 140); }, { passive: true }); });
-    B.forEach(function (b) { b.addEventListener("click", function () { if (ozko.matches) mir = Date.now() + 7000; else run = false; go(+b.dataset.na); arm(); }); }); p.addEventListener("click", function () { run = !run; mir = 0; arm(); });
+    // the finger has it: no moving on by itself while it is held, and 5 s after
+    k.addEventListener("touchstart", function () { nad = true; arm(); }, { passive: true }); ["touchend", "touchcancel"].forEach(function (e) { k.addEventListener(e, function () { nad = false; mir = Date.now() + 5000; arm(); clearTimeout(us); us = setTimeout(umiri, 140); }, { passive: true }); });
+    B.forEach(function (b) { b.addEventListener("click", function () { if (ozko.matches) mir = Date.now() + 5000; else run = false; go(+b.dataset.na); arm(); }); }); p.addEventListener("click", function () { run = !run; mir = 0; arm(); });
     if (V) {
-      all("[data-vk]", V).forEach(function (b) { b.addEventListener("click", function () { if (ozko.matches) mir = Date.now() + 7000; else run = false; zapri(+b.dataset.vk); }); });
+      all("[data-vk]", V).forEach(function (b) { b.addEventListener("click", function () { if (ozko.matches) mir = Date.now() + 5000; else run = false; zapri(+b.dataset.vk); }); });
       addEventListener("scroll", glej, { passive: true }); addEventListener("resize", glej); D.addEventListener("visibilitychange", glej); glej();
     } else kaz(0);
     var sir = innerWidth; addEventListener("resize", function () { if (innerWidth === sir) return; sir = innerWidth; if (ozko.matches && !V) go(i, true); arm(); });
@@ -427,9 +427,9 @@
   })();
 
   // "at a time or at dusk" (owner, 2027-01-01: "the clock faster, so that one sees in the background that it goes from day to night"):
-  // in the card the time runs from day to night in 1.5 s, then the offset from dusk does the same; the app's sky and the photo behind go dark with it
+  // in the card the time runs from day to night in 1 s ("once more faster", the same day: T15), then the offset from dusk does the same; the app's sky and the photo behind go dark with it
   var dv = function (n) { return (n < 10 ? "0" : "") + n; }, ura = function (q) { return dv(Math.floor(q / 60) % 24) + ":" + dv(q % 60); }, mehko = function (x) { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
-  var mrk = new Date(nebo.dusk(Date.now(), null)), mr = mrk.getHours() * 60 + mrk.getMinutes(), DAN = mr - 300, NOC = mr + 100;   // minutes: full day, full night
+  var T15 = 1.5, mrk = new Date(nebo.dusk(Date.now(), null)), mr = mrk.getHours() * 60 + mrk.getMinutes(), DAN = mr - 300, NOC = mr + 100;   // minutes: full day, full night
   var N = D.querySelector(".nebo"), U = D.querySelector(".tfn.urn"); if (N) (function () {
     var sl = N.closest(".sl"), S = [N, U].map(function (e) { var s = nebo.draw("fixed", null); e.querySelector(".sk").appendChild(s.el); return s; }), F = sl.querySelector(".noc");
     var vid = false, t0 = 0, teceN = false, zad = "";
@@ -445,7 +445,7 @@
       else if (t < 6) { var o = t < 3.6 ? 100 - 220 * mehko((t - 2.9) / .6) : -120 + 220 * mehko((t - 3.7) / 1.5); kaz(mr + o, true, o); }
       else kaz(NOC - (NOC - DAN) * mehko((t - 6) / .5), false, 0);
     }
-    function krog(n) { if (!teceN) return; if (!sl.classList.contains("on") || !vid || D.hidden) { teceN = false; return; } if (!t0) t0 = n; var t = (n - t0) / 1000; if (t > 6.5) { t0 = n; t = 0; } ob(t); requestAnimationFrame(krog); }
+    function krog(n) { if (!teceN) return; if (!sl.classList.contains("on") || !vid || D.hidden) { teceN = false; return; } if (!t0) t0 = n; var t = (n - t0) / 1000 * T15; if (t > 6.5) { t0 = n; t = 0; } ob(t); requestAnimationFrame(krog); }
     function start() { if (still || teceN || !vid || !sl.classList.contains("on")) return; teceN = true; t0 = 0; requestAnimationFrame(krog); }
     kaz(still ? mr : DAN, false, 0); sl.addEventListener("dia", start); gledaj(N.closest("[data-dia]"), function (v) { vid = v; start(); }); D.addEventListener("visibilitychange", start);
   })();
@@ -458,7 +458,7 @@
       so.setAttribute("cy", 66 - Math.min(a, 24) * 2.3); so.setAttribute("cx", 92 + d * .2); so.setAttribute("opacity", a > -9 ? 1 : 0); lu.setAttribute("opacity", n); zv.setAttribute("opacity", n); tx.textContent = ura(Math.round(m / 10) * 10);
     }
     function krog(n) {
-      if (!vid || D.hidden || !Q.getClientRects().length) { tece = false; return; } if (!t0) t0 = n; var t = (n - t0) / 1000; if (t > 3) { t0 = n; t = 0; }
+      if (!vid || D.hidden || !Q.getClientRects().length) { tece = false; return; } if (!t0) t0 = n; var t = (n - t0) / 1000 * T15; if (t > 3) { t0 = n; t = 0; }
       kaz(t < 2.4 ? DAN + (NOC - DAN) * mehko((t - .25) / 1.4) : NOC + (1440 + DAN - NOC) * mehko((t - 2.4) / .6)); requestAnimationFrame(krog);
     }
     function start() { if (tece || !vid || D.hidden) return; tece = true; t0 = 0; requestAnimationFrame(krog); }
@@ -547,7 +547,7 @@
   // Bambi beside the form comes in from the right (the conversation itself is js/chat.js)
   var B = $("bambi"); if (B && !still) { B.classList.add("cak"); var bo = new IntersectionObserver(function (E) { if (E[E.length - 1].isIntersecting) { B.classList.remove("cak"); bo.disconnect(); } }, { threshold: .15 }); bo.observe($("hfForm")); }
 
-  /* ---------- 10 the feeder in one minute: seven drawn scenes, on a phone only (css: section 8). The mark under the scene is its clock: when it is
+  /* ---------- 10 the feeder in 30 seconds (data-ms of the seven scenes together), on a phone only (css: section 8). The mark under the scene is its clock: when it is
      full the next one comes. It runs while it is on the screen; a tap on the picture goes on, a mark opens its scene, the button stops it. ---------- */
   var M = $("min1"); if (M) (function () {
     var L = all("li", M), B = all("[data-m]", M), p = M.querySelector(".mpv"), i = 0, run = !still, vid = false, kon = false;

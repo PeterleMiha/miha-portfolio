@@ -175,6 +175,11 @@ sh tools/update-app-demo.sh ~/HuntersFeeder-V3
   `js/stran.js`) the overview blurs and shrinks into the cards; a tap on a tile goes straight to that card. It shows once per visit of the page. The order
   is corn thrown, by the clock and at dusk, SMS, then the rest: `data-na` is the place in the strip, `k` only names the texts. The overview and the minute share the symbols `mK ... mM`
   (`<svg class="sim">`). Test: `tG.mjs` in V3.
+- **The clock goes from day to night, the SMS comes in on a phone** (owner, 2027-01-01, second round; `css/stran.css` section 9, `js/stran.js` section 7).
+  In the overview and on the card the time runs from day to full night in 1.5 s, around the real dusk of that day in Slovenia; on the card the photo
+  behind goes dark with it (`.noc`), then the offset from dusk does the same. The SMS lands on a drawn locked phone (`.tz`: today's date in the
+  visitor's language, the doe of `srna2.webp` as wallpaper). In the overview the message stands right over the title, so a longer language pushes it
+  up; on low pictures only its sign is left, then nothing. "Less motion": the clock stands at dusk. Test: `tG.mjs` in V3.
 - **On a phone** (up to 820 px wide; `css/stran.css` section 7):
   - A phone that saves its battery refuses to play even a muted clip. Then `js/film.js` (loaded only in that case) draws the same file on a
     canvas over the video. It reads our own mp4 only: H.264 with the index in front, as `rezi-video.mjs` writes it. If that does not work either,

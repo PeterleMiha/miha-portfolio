@@ -41,7 +41,7 @@
   var APP = {
     sl: { x_info: "Bat 91%|Omr A1 100%|Hrana ZADOSTI|Avto DA cez 5h14m", x_poro2: "Hranjenje (SMS): 100% 3s|Zdravje motorja: 96%|Nivo hrane: ZADOSTI|Naslednje krmljenje: Cez 5h", x_hrani: "HRANI 3", x_hranim: "Hranjenje 3s" },
     en: { x_info: "Bat 91%|Net A1 100%|Food ENOUGH|Auto ON next 5h14m", x_poro2: "Feed (SMS): 100% 3s|Motor health: 96%|Food level: ENOUGH|Next feed: in 5h", x_hrani: "FEED 3", x_hranim: "Feeding 3s",
-          x_stop: "STOP", x_poro: "Feed (schedule): 100% 3s<br>Motor health: 96%<br>Food level: ENOUGH<br>Next feed: in 24h", x_porok: "Feed (schedule): 100% 3s<br>Food level: ENOUGH", x_prazno: "Feed (schedule): SKIPPED<br>Food level: EMPTY - refill!", x_bat: "Warning: battery 19%.",
+          x_stop: "STOP", x_poro: "Feed (schedule): 100% 3s<br>Motor health: 96%<br>Food level: ENOUGH<br>Next feed: in 24h", x_porok: "Feed (schedule): 100% 3s<br>Food level: ENOUGH", x_prazno: "Feed (schedule): SKIPPED<br>Food level: EMPTY - refill!", x_bat: "Warning: battery 19%.", x_niv: "Food level:<br>EMPTY",
           x_samo: "Automatic feeding at", x_ob: "At", x_mrak: "Dusk offset", x_zamik: "Offset", x_i1: "Lakeside", x_i2: "Beaver Valley", x_i3: "North Slope" }
   };
   var VRSTE = [["data-i18n", null], ["data-i18n-aria", "aria-label"], ["data-i18n-alt", "alt"]], SL = {}, lang = "sl", ob = [];
@@ -248,7 +248,8 @@
      The sun and the moon where they really stand over Slovenia at that minute, the moon in its real phase, an eclipse as one
      (Meeus, Astronomical Algorithms, ch. 25 and the largest terms of ch. 47). The view faces south.
          nebo.draw(kind, pos) -> { el, set(v) }: "fixed": v = minutes of the day, "dusk": v = minutes from dusk
-         nebo.dusk(ms, pos)   -> civil dusk of that day as the firmware counts it (src/dusk.cpp), ms */
+         nebo.dusk(ms, pos)   -> civil dusk of that day as the firmware counts it (src/dusk.cpp), ms
+         nebo.sun(m), nebo.cols(alt) -> how high the sun stands at minute m of today, the sky's two colours for that (only here, not in the app) */
   var nebo = (function () {
     function sv(tag, a) { var e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (var k in a) e.setAttribute(k, a[k]); return e; }
 
@@ -421,27 +422,50 @@
       } };
     }
 
-    return { draw: function (kind, pos) { return sky(kind, pos || SKYPOS); }, dusk: function (ms, pos) { return fwDusk(ms, pos || SKYPOS); } };
+    return { draw: function (kind, pos) { return sky(kind, pos || SKYPOS); }, dusk: function (ms, pos) { return fwDusk(ms, pos || SKYPOS); },
+      sun: function (m) { var x = new Date(); x.setHours(0, m, 0, 0); return skyAt(x.getTime(), SKYPOS).sun.alt; }, cols: skyCols };
   })();
 
-  // "at a time or at dusk": the sky of the app follows the setting, large on the left and in the phone
+  // "at a time or at dusk" (owner, 2027-01-01: "the clock faster, so that one sees in the background that it goes from day to night"):
+  // in the card the time runs from day to night in 1.5 s, then the offset from dusk does the same; the app's sky and the photo behind go dark with it
+  var dv = function (n) { return (n < 10 ? "0" : "") + n; }, ura = function (q) { return dv(Math.floor(q / 60) % 24) + ":" + dv(q % 60); }, mehko = function (x) { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+  var mrk = new Date(nebo.dusk(Date.now(), null)), mr = mrk.getHours() * 60 + mrk.getMinutes(), DAN = mr - 300, NOC = mr + 100;   // minutes: full day, full night
   var N = D.querySelector(".nebo"), U = D.querySelector(".tfn.urn"); if (N) (function () {
-    var sl = N.closest(".sl"), S = [N, U].map(function (e) { var s = nebo.draw("fixed", null); e.querySelector(".sk").appendChild(s.el); return s; });
-    var d = new Date(nebo.dusk(Date.now(), null)), mr = d.getHours() * 60 + d.getMinutes(), kon = Math.ceil((mr + 10) / 30) * 30, od = kon - 270, vid = false, t0 = 0, teceN = false, zad = "";
-    var dv = function (n) { return (n < 10 ? "0" : "") + n; }, e = function (x) { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+    var sl = N.closest(".sl"), S = [N, U].map(function (e) { var s = nebo.draw("fixed", null); e.querySelector(".sk").appendChild(s.el); return s; }), F = sl.querySelector(".noc");
+    var vid = false, t0 = 0, teceN = false, zad = "";
     function kaz(m, mrak, o) {
-      S.forEach(function (s) { s.set(m); }); var q = Math.round((mrak ? m : Math.round(m / 5) * 5)), u = dv(Math.floor(q / 60) % 24) + ":" + dv(q % 60), k = u + mrak + o; if (k === zad) return; zad = k;
+      S.forEach(function (s) { s.set(m); }); var a0 = nebo.sun(m), c = nebo.cols(a0); F.style.background = "linear-gradient(" + c[0] + "," + c[1] + ")"; F.style.opacity = (.8 * Math.max(0, Math.min(1, (6 - a0) / 16))).toFixed(3);
+      var q = Math.round(mrak ? m : Math.round(m / 5) * 5), u = ura(q), k = u + mrak + o; if (k === zad) return; zad = k;
       all(".ura", sl).forEach(function (x) { if (!mrak || x.closest(".zg")) x.textContent = u; });
       [N, U].forEach(function (x) { x.classList.toggle("mrak", mrak); var b = all(".sgm>span", x); b[0].classList.toggle("on", !mrak); b[1].classList.toggle("on", mrak); });
-      if (mrak) { var z = Math.round(o / 15) * 15, a = Math.abs(z); N.querySelector(".zam2").textContent = (z < 0 ? "−" : "+") + (a >= 60 ? Math.floor(a / 60) + " h " + (a % 60 ? a % 60 + " min" : "") : a + " min"); N.querySelector(".pl2 u").style.left = 50 + o / 240 * 50 + "%"; }
+      if (mrak) { var z = Math.round(o / 15) * 15, a = Math.abs(z); N.querySelector(".zam2").textContent = (z < 0 ? "\u2212" : "+") + (a >= 60 ? Math.floor(a / 60) + " h " + (a % 60 ? a % 60 + " min" : "") : a + " min"); N.querySelector(".pl2 u").style.left = 50 + o / 240 * 50 + "%"; }
     }
-    function ob(t) { // seconds: the time runs to the evening, then the offset from dusk is dragged back and forth
-      if (t < 4.1) kaz(od + (kon - od) * e((t - .4) / 3), false, 0); else { var o = t < 6 ? -90 * e((t - 4.7) / 1.2) : -90 + 120 * e((t - 6.1) / 1.7); kaz(mr + o, true, o); }
+    function ob(t) { // seconds
+      if (t < 2.6) kaz(DAN + (NOC - DAN) * mehko((t - .3) / 1.5), false, 0);
+      else if (t < 6) { var o = t < 3.6 ? 100 - 220 * mehko((t - 2.9) / .6) : -120 + 220 * mehko((t - 3.7) / 1.5); kaz(mr + o, true, o); }
+      else kaz(NOC - (NOC - DAN) * mehko((t - 6) / .5), false, 0);
     }
-    function krog(n) { if (!teceN) return; if (!sl.classList.contains("on") || !vid || D.hidden) { teceN = false; return; } if (!t0) t0 = n; var t = (n - t0) / 1000; if (t > 9.6) { t0 = n; t = 0; } ob(t); requestAnimationFrame(krog); }
+    function krog(n) { if (!teceN) return; if (!sl.classList.contains("on") || !vid || D.hidden) { teceN = false; return; } if (!t0) t0 = n; var t = (n - t0) / 1000; if (t > 6.5) { t0 = n; t = 0; } ob(t); requestAnimationFrame(krog); }
     function start() { if (still || teceN || !vid || !sl.classList.contains("on")) return; teceN = true; t0 = 0; requestAnimationFrame(krog); }
-    kaz(kon, false, 0); sl.addEventListener("dia", start); gledaj(N.closest("[data-dia]"), function (v) { vid = v; start(); }); D.addEventListener("visibilitychange", start);
+    kaz(still ? mr : DAN, false, 0); sl.addEventListener("dia", start); gledaj(N.closest("[data-dia]"), function (v) { vid = v; start(); }); D.addEventListener("visibilitychange", start);
   })();
+  // ... and the small picture of it among the six: day, night, and quickly through the morning to the next day, for as long as it is on the screen
+  var Q = D.querySelector(".vsi .dn"); if (Q && !still) (function () {
+    var st = all("stop", Q), so = Q.querySelector(".so"), lu = Q.querySelector(".lu"), zv = Q.querySelector(".zv"), tx = Q.querySelector("text"), vid = false, tece = false, t0 = 0;
+    function kaz(m) {
+      var a = nebo.sun(m), c = nebo.cols(a), n = Math.max(0, Math.min(1, (-a - 4) / 9)), d = m - mr; if (d > 720) d -= 1440;
+      st[0].setAttribute("stop-color", c[0]); st[1].setAttribute("stop-color", c[1]); st[2].setAttribute("stop-color", c[1]); st[3].setAttribute("stop-color", c[1]);
+      so.setAttribute("cy", 66 - Math.min(a, 24) * 2.3); so.setAttribute("cx", 92 + d * .2); so.setAttribute("opacity", a > -9 ? 1 : 0); lu.setAttribute("opacity", n); zv.setAttribute("opacity", n); tx.textContent = ura(Math.round(m / 10) * 10);
+    }
+    function krog(n) {
+      if (!vid || D.hidden || !Q.getClientRects().length) { tece = false; return; } if (!t0) t0 = n; var t = (n - t0) / 1000; if (t > 3) { t0 = n; t = 0; }
+      kaz(t < 2.4 ? DAN + (NOC - DAN) * mehko((t - .25) / 1.4) : NOC + (1440 + DAN - NOC) * mehko((t - 2.4) / .6)); requestAnimationFrame(krog);
+    }
+    function start() { if (tece || !vid || D.hidden) return; tece = true; t0 = 0; requestAnimationFrame(krog); }
+    gledaj(Q, function (v) { vid = v; start(); }, .6); D.addEventListener("visibilitychange", start);
+  })();
+  // the day on the locked phone is today, in the visitor's language
+  obJeziku(function () { var d = ""; try { d = new Date().toLocaleDateString({ sl: "sl-SI", en: "en-GB", hr: "hr-HR", it: "it-IT", de: "de-DE" }[lang], { weekday: "long", day: "numeric", month: "long" }); } catch (e) { } all(".tz .dan").forEach(function (x) { x.textContent = d; }); });
 
   /* ---------- 8 the phone that types: INFO and HRANI 3 (FEED 3), answered as the real feeder does (the reply comes when the motor stops) ---------- */
   var K = $("klepet"); if (K) (function () {

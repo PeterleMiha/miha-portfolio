@@ -68,15 +68,7 @@
     D.dispatchEvent(new CustomEvent("hf-lang-change", { detail: l }));   // the chat, the form and the top bar listen
   }
   window.hfSetLang = nastaviJezik;                          // the flag in the top bar calls this
-  /* 1) ?lang=xx in the address (shared links, search results)  2) the visitor's earlier choice
-     3) the browser's language, except for search engines, which always get Slovenian so that the
-     main address is indexed in Slovenian (the others have their own ?lang= addresses, see <head>) */
-  function zacetniJezik() {
-    var l = new URLSearchParams(location.search).get("lang");
-    if (LANGS.indexOf(l) < 0) { l = null; try { l = localStorage.getItem("hf_lang"); } catch (e) { } }
-    if (LANGS.indexOf(l) < 0) { var n = (navigator.language || "").slice(0, 2).toLowerCase(), bot = /bot|crawl|spider|slurp|inspection|lighthouse|preview|facebookexternalhit/i.test(navigator.userAgent); l = !bot && LANGS.indexOf(n) >= 0 ? n : "sl"; }
-    return l;
-  }
+  // which language at the start: js/jezik.js (by the country), loaded in <head>
 
   var IP = '<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M3 2h3.6v12H3zM9.4 2H13v12H9.4z"/></svg>', II = '<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M3.5 1.5v13l10.5-6.5z"/></svg>';
   function gledaj(e, f, t) { new IntersectionObserver(function (E) { f(E[E.length - 1].isIntersecting); }, { threshold: t || .3 }).observe(e); }
@@ -567,5 +559,5 @@
     gledaj(M, function (v) { vid = v; znak(); }, .55); D.addEventListener("visibilitychange", znak); obJeziku(znak); kaz(0);
   })();
 
-  nastaviJezik(zacetniJezik()); izNaslova();
+  (window.hfJezik ? window.hfJezik.ko : function (f) { f("sl"); })(function (l) { nastaviJezik(l); izNaslova(); });
 })();

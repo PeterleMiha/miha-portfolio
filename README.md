@@ -117,6 +117,18 @@ The Worker holds your Gemini key so it never appears in your website.
   row 10 minutes of rest, 40 a day; one address 15 a minute and 150 a day; everybody together 500 a
   day. The contact form's helpers count apart, and the form is sent whatever the limits say.
 
+## The language by the country (`js/jezik.js`)
+
+Owner, 2027-01-02: the site opens in the language of the country it is opened from. The file stands in `<head>` of every public page, before anything reads
+`hf_lang` (`naprava/` and `app/demo-*.html` are built elsewhere and do not have it).
+
+- Order: `?lang=xx` (this visit) → what the visitor chose with the flag or in the account's app → search engines: Slovenian → the country.
+- SI sl · HR, BA, RS, ME hr · IT, SM, VA it · DE, AT, LI, LU de · CH de or it by the browser · elsewhere the browser's language if we have it, else English.
+- The country: `loc=` from `/cdn-cgi/trace` on the Worker's address (Cloudflare answers it, no Worker code). It is not asked when the time zone and the
+  browser already name the same language. No answer in 1.2 s: the last language, the time zone, the browser.
+- A new public page needs `<script src="js/jezik.js?v=..."></script>` in `<head>`; with `js/stran.js` also `data-caka="1"`. Another country: one entry in `DRZAVE`.
+- Test: HuntersFeeder-V3, `plan/splet-predogled/orodja/zivo/tH.mjs` (parts A, B, C).
+
 ---
 
 ## App preview (`app/`)

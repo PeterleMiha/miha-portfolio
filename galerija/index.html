@@ -22,15 +22,11 @@
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=Instrument+Sans:wght@400;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../css/stran.css?v=20270101c">
 <link rel="stylesheet" href="../css/topbar.css?v=20261228a">
-<script>/* The texts in the markup are Slovenian. For the other languages the page waits (2.5 s at most) until js/stran.js has put the visitor's in. */
-(function (d) { var ok = /^(sl|en|hr|it|de)$/, l = new URLSearchParams(location.search).get("lang");
-  if (!ok.test(l || "")) { try { l = localStorage.getItem("hf_lang"); } catch (e) { l = ""; } }
-  if (!ok.test(l || "")) l = /bot|crawl|spider|slurp|inspection|lighthouse|preview|facebookexternalhit/i.test(navigator.userAgent) ? "sl" : (navigator.language || "").slice(0, 2).toLowerCase();
-  if (l !== "sl" && ok.test(l)) { d.classList.add("prevod"); setTimeout(function () { d.classList.remove("prevod"); }, 2500); }
-})(document.documentElement);</script>
+<!-- The texts in the markup are Slovenian. js/jezik.js finds the visitor's language (by country) and hides the page until js/stran.js has put it in. -->
+<script src="../js/jezik.js?v=20270102a" data-caka="1"></script>
 </head>
 <body>
-<script src="../js/topbar.js?v=20261228a" data-base="../" data-page="gallery" data-share="1"></script>
+<script src="../js/topbar.js?v=20270102a" data-base="../" data-page="gallery" data-share="1"></script>
 <main><section id="vrh" class="gu"><div class="in"><h1 data-i18n="gh_1">Od prve tiskanine do <span>krmilnice v gozdu.</span></h1><p class="lead" data-i18n="gh_l">Prave fotografije, posnetki in načrti. Krmilnico razvijam in sestavljam sam. Najnovejše je na vrhu, pritisni na sliko, da jo povečaš.</p></div></section>
 <nav class="kaz" data-i18n-aria="gk_a" aria-label="Poglavja galerije"><ul><li><a href="#gozd" data-i18n="c_gozd">V gozdu</a></li><li><a href="#vezja" data-i18n="c_vezja">Vezja</a></li><li><a href="#aplikacija" data-i18n="c_apl">Aplikacija in račun</a></li><li><a href="#ohisje" data-i18n="c_ohis">Ohišje</a></li><li><a href="#baterija" data-i18n="c_bat">Baterija</a></li><li><a href="#senzor" data-i18n="c_senz">Senzor za prazen sod</a></li><li><a href="#zacetek" data-i18n="c_zac">Začetek</a></li></ul></nav>
 <!-- One chapter = text on the left (.tx) and pictures on the right (.mr). A new picture: put name.webp into Slike/stran/, copy one line
@@ -340,6 +336,6 @@ window.HF_STRAN = { titles: {
   }
 } };
 </script>
-<script src="../js/stran.js?v=20270101c" data-base="../"></script>
+<script src="../js/stran.js?v=20270102a" data-base="../"></script>
 </body>
 </html>

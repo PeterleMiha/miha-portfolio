@@ -163,6 +163,7 @@
     fit();
   }
   function choose(l) {
+    if (window.hfJezik) window.hfJezik.izbran(l);                 /* chosen by hand: the country no longer decides (js/jezik.js) */
     if (typeof window.hfSetLang === 'function') { window.hfSetLang(l); }
     else {
       var s = selSel && document.querySelector(selSel);

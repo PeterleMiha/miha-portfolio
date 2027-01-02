@@ -7,7 +7,7 @@
 <title>HuntersFeeder – Pametna rešitev za sodobne lovce</title>
 <meta name="description" content="Avtomatska krmilnica za divjad: krmi po urniku in ti piše SMS, ko zmanjka hrane ali baterije. Upravljaš jo s telefonom od koderkoli, brez naročnine.">
 <!-- Search engines: one URL per language (?lang=xx), the canonical follows it.
-     Without ?lang the page is Slovenian for crawlers (js/stran.js, zacetniJezik). -->
+     Without ?lang the page is Slovenian for crawlers (js/jezik.js). -->
 <script>(function(){var l=new URLSearchParams(location.search).get('lang'),ok=['en','hr','it','de'];
 var c=document.createElement('link');c.rel='canonical';c.href='https://huntersfeeder.com/'+(ok.indexOf(l)>-1?'?lang='+l:'');document.head.appendChild(c);})();</script>
 <link rel="alternate" hreflang="sl" href="https://huntersfeeder.com/">
@@ -42,15 +42,11 @@ var c=document.createElement('link');c.rel='canonical';c.href='https://huntersfe
 <link rel="stylesheet" href="css/topbar.css?v=20261228a">
 <link rel="stylesheet" href="css/chat.css?v=20261228c">
 <noscript><style>.tel1,.ust,.zvok,.kpav,.pav{display:none!important}</style></noscript>
-<script>/* The texts in the markup are Slovenian. For the other languages the page waits (2.5 s at most) until js/stran.js has put the visitor's in. */
-(function (d) { var ok = /^(sl|en|hr|it|de)$/, l = new URLSearchParams(location.search).get("lang");
-  if (!ok.test(l || "")) { try { l = localStorage.getItem("hf_lang"); } catch (e) { l = ""; } }
-  if (!ok.test(l || "")) l = /bot|crawl|spider|slurp|inspection|lighthouse|preview|facebookexternalhit/i.test(navigator.userAgent) ? "sl" : (navigator.language || "").slice(0, 2).toLowerCase();
-  if (l !== "sl" && ok.test(l)) { d.classList.add("prevod"); setTimeout(function () { d.classList.remove("prevod"); }, 2500); }
-})(document.documentElement);</script>
+<!-- The texts in the markup are Slovenian. js/jezik.js finds the visitor's language (by country) and hides the page until js/stran.js has put it in. -->
+<script src="js/jezik.js?v=20270102a" data-caka="1"></script>
 </head>
 <body class="dom">
-<script src="js/topbar.js?v=20261228a" data-home="1" data-share="1"></script>
+<script src="js/topbar.js?v=20270102a" data-home="1" data-share="1"></script>
 <main>
 <section id="vrh" class="v11 v12"><h1 data-i18n="h_1">Krmišče, ki skrbi zase. <span>Ti samo loviš.</span></h1>
 <div class="pl" id="video"><video data-klip muted loop playsinline preload="metadata" poster="vid/uvod.jpg?v=20261228b" data-mir="vid/uvod-mir.jpg" data-i18n-aria="h_v" aria-label="Pravi posnetki: krmilnica raztrosi koruzo, aplikacija na telefonu, branje SMS, polnjenje soda, baterija"><source media="(max-width:820px)" src="vid/uvod-m.mp4?v=20261230b" type="video/mp4"><source src="vid/uvod.mp4?v=20261230b" type="video/mp4"></video><script>(function (v) { if (matchMedia("(max-width:820px)").matches) { v.poster = "vid/uvod-m.jpg?v=20261228b"; v.dataset.mir = "vid/uvod-mir-m.jpg"; } if (!(navigator.connection || {}).saveData && !matchMedia("(prefers-reduced-motion: reduce)").matches) v.preload = "auto"; })(document.currentScript.previousElementSibling);</script>
@@ -782,7 +778,7 @@ window.HF_STRAN = { titles: {
   }
 } };
 </script>
-<script src="js/stran.js?v=20270101c"></script>
+<script src="js/stran.js?v=20270102a"></script>
 <!-- Bambi: the chat button and window, and the panel beside the form -->
 <script src="js/chat.js?v=20261228c"></script>
 <!-- ==========================================================

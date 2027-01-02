@@ -131,6 +131,14 @@ Owner, 2027-01-02: the site opens in the language of the country it is opened fr
 
 ---
 
+## Words must not lie on words
+
+Owner, 2027-01-02: in Croatian a longer title lay on the corn graph. On a computer the drawing over a caption now takes only the height that the caption leaves
+(`--cap`, set by `js/stran.js` section 3, used in `css/stran.css` before section 7), in every language. After any change of text, size or language run
+HuntersFeeder-V3 `plan/splet-predogled/orodja/zivo/prekriv.mjs`: it goes through the whole site, the cards, scenes, menus and windows, and lists writing on writing, on a drawing, covered or cut off.
+
+---
+
 ## App preview (`app/`)
 
 The phone icon (bottom-left of the main page) opens `app/index.html`, which frames

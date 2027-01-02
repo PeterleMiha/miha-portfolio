@@ -58,9 +58,10 @@ An account on the website ("Moj račun") is optional and free; see section 12.
 
 ## 2. Who makes it
 
-HuntersFeeder is developed by Miha Peterle, a master's student of electrical engineering
-from Slovenia, who designed it himself — from the circuit boards to the software — and
-assembles and tests every unit personally.
+HuntersFeeder is developed by Miha Peterle, a student of electrical engineering from
+Slovenia, who designed it himself — from the circuit boards to the software — and
+assembles and tests every unit personally. About his studies say only that he is a
+student: nothing about a degree or the level of the studies.
 
 ## 3. What it can do
 

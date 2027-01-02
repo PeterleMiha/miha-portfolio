@@ -157,6 +157,8 @@
   all("[data-dia]").forEach(function (d) {
     var S = all(".sl", d), n = S.length, B = all("[data-na]", d), run = !still, vid = false, nad = false, mir = 0, t = 0, i = -1, us = 0, p = d.querySelector(".pav"), k = d.querySelector(".kup"), ozko = matchMedia("(max-width:820px)");
     var Z = S[0].cloneNode(true); Z.classList.add("dv"); Z.classList.remove("on"); Z.setAttribute("aria-hidden", "true"); k.appendChild(Z); d.classList.add("zivo");   // the first card once more at the end: the strip has no end
+    /* computer: the drawing over a caption gets the height the caption leaves (--cap, css: before section 7). A longer language had its title on the drawing (owner, 2027-01-02). */
+    if (window.ResizeObserver) S.forEach(function (s) { var v = s.querySelector(".viz"), c = s.querySelector("figcaption"), h = c.querySelector("h3"), r = new ResizeObserver(function () { s.style.setProperty("--cap", v.offsetHeight - c.offsetTop - h.offsetTop + "px"); }); r.observe(c); r.observe(v); });
     var V = d.querySelector(".vsi"), O = d.querySelector(".oder"), ck = 0; if (V) S[0].classList.remove("on");   // V: still open
     function zapri(q) {
       clearTimeout(ck); if (!V) return; var v = V, f = v.contains(D.activeElement); V = null; d.classList.remove("vse");
